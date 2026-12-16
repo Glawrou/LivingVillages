@@ -22,7 +22,7 @@ final class Scenarios {
         }
         switch (scenario) {
             case "profile" -> measure(helper, new ArrayList<>(), 1);
-            case "cycle" -> cycle(helper);
+            case "cycle", "cycle0", "cycle1", "cycle2", "cycle3" -> cycle(helper, scenario);
             case "checkpoint", "resume" -> RestartTest.run(helper, scenario.equals("resume"));
             default -> helper.fail("Unknown scenario");
         }
@@ -58,7 +58,7 @@ final class Scenarios {
         });
     }
 
-    private static void cycle(GameTestHelper helper) {
+    private static void cycle(GameTestHelper helper, String scenario) {
         for (int x = 6; x < 45; x += 6) {
             for (int z = 6; z < 45; z += 6) {
                 if (Math.abs(x - 24) < 10 && Math.abs(z - 24) < 10) continue;
@@ -74,6 +74,9 @@ final class Scenarios {
             Territory.surface(helper.getLevel(), center.getX() - 1, center.getZ()),
             Territory.surface(helper.getLevel(), center.getX() - 12, center.getZ()));
         var worker = helper.spawn(EntityTypes.VILLAGER, 23, 1, 24);
+        if (scenario.length() == 6) {
+            helper.runAfterDelay(1, () -> worker.getPersistentData().putInt("testTurn", Character.digit(scenario.charAt(5), 10)));
+        }
         observe(helper, worker, 0);
     }
 

@@ -8,6 +8,8 @@ Use JDK 25 and run each command from the repository root. The GameTest server cr
 | `gradlew.bat runGameTestServer -Pscenario=cycle` | An unemployed villager, one crafting table and a grove. The test holds the clock in working hours, saves and reloads the worker during construction, damages a finished wall and supplies a stone axe after the repair. It checks the second house and temporary storage cleanup. |
 | `gradlew.bat runGameTestServer -Pscenario=profile` | A growing group on a flat 48 by 48 test site. The server adds workers, lets them settle for 220 ticks per group and reports the last 100 ticks. |
 
+Append 0, 1, 2 or 3 to the scenario name to test a specific rotation. For example, `gradlew.bat runGameTestServer -Pscenario=cycle0` checks the original template orientation. The other numbers rotate the house clockwise in 90-degree steps.
+
 The outdoor test reached the second house by tick 23,000 in a sample run. The outdoor save check serializes the entity in the running server.
 
 ## Restart during replay

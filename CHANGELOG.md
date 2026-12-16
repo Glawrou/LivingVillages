@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- 0.0.5 fixes a worker getting stuck in a doorway after the path moved past it. Added individual outdoor tests for all four house rotations.
+
 - 0.0.8 now saves separate growth work for each planted site, honors random tick speed and skips replaced seedlings. Workers that waited for replay capacity get priority on the next tick. Added queue and reload checks.
 
 - 0.0.8 follow-up checks that all nine chunks are present without loading them. Two GameTest processes verify saved inventory and work across shutdown, plus a partially loaded boundary. Added restart instructions and ignored generated Eclipse launch files.

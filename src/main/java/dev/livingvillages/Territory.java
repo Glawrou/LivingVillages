@@ -43,13 +43,17 @@ record Territory(int x, int z) {
         }
         var path = worker.getNavigation().getPath();
         if (path == null || path.isDone()) return;
-        var pos = path.getNextNodePos();
-        if (!pos.closerToCenterThan(worker.position(), 2.5) || !level.isLoaded(pos)) return;
-        var state = level.getBlockState(pos);
-        if (state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock door
-            && door.type().canOpenByHand() && !door.isOpen(state)) {
-            door.setOpen(worker, level, state, pos, true);
-            data.putLong("opened", pos.asLong());
+        // Навигация может уже считать узел двери пройденным, пока житель ещё в проёме.
+        var feet = worker.blockPosition();
+        for (var pos : java.util.List.of(feet, path.getNextNodePos(), feet.north(), feet.south(), feet.east(), feet.west())) {
+            if (!pos.closerToCenterThan(worker.position(), 2.5) || !level.isLoaded(pos)) continue;
+            var state = level.getBlockState(pos);
+            if (state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock door
+                && door.type().canOpenByHand() && !door.isOpen(state)) {
+                door.setOpen(worker, level, state, pos, true);
+                data.putLong("opened", pos.asLong());
+                return;
+            }
         }
     }
 
@@ -113,7 +117,7 @@ record Territory(int x, int z) {
         }
         if (!Plots.of(level).reserve(worker.getUUID(), plot)) return false;
         data.putLong("plot", plot.asLong());
-        data.putInt("rotation", worker.getRandom().nextInt(4));
+        data.putInt("rotation", worker.getPersistentData().getIntOr("testTurn", worker.getRandom().nextInt(4)));
         data.putString("wood", Wood.forBiome(level.getBiome(plot).getRegisteredName()));
         return true;
     }
