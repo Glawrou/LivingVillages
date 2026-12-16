@@ -8,7 +8,7 @@ Java sources live in [dev.livingvillages](../src/main/java/dev/livingvillages). 
 | Shared worker state and visuals | Activity, WorkAction, WorkDisplay, WorkerRendering, DebugOverlay, ArmPose, mixin/VillagerModelMixin |
 | Daily life | Schedule, Routine, Resting, mixin/SleepCollisionMixin, Needs, Safety, FireWatch, FireResponse |
 | Land and movement | Access, Territory, PlotLayout, Plots, Groundwork, SiteClearance |
-| Forestry | Forestry, TreeApproach, TreeSurvey, Wood, Seedlings |
+| Forestry | Forestry, TreeApproach, TreeSurvey, LeafHarvest, Wood, Seedlings |
 | Stock and tools | Stock, Workshop, Recipe, Equipment |
 | Houses | Blueprint, HouseSites, HouseSign, HouseReport, HouseScreen, Construction, Upgrade, Rebuild, TemporaryStorage |
 | Background work | CatchUp, Economy |

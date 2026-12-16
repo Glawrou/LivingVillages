@@ -2,6 +2,10 @@
 
 ## 2026-12-17
 
+- Deposit surplus apples and saplings even when the worker has no logs to unload. Keep three apples and enough seedlings for one planting.
+
+- Track natural leaves supported by cut logs across saves for ten minutes. Send decay loot to the worker without spawning item entities, suppress overflow and leave player breaks and unrelated trees alone. Updated forestry documentation.
+
 - Require a visible adjacent position before crafting at a bench. Start the animation on arrival, with both arms circling at a constant rate, ten degrees from center and half a turn apart. Updated the design and roadmap.
 
 - Route to ground positions next to the trunk to avoid targeting the canopy. Share the horizontal reach check with ordinary navigation.

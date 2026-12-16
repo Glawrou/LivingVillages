@@ -219,6 +219,7 @@ final class Forestry implements Economy {
         }
         if (!bag.commit(() -> level.getBlockState(pos) == state && level.setBlock(pos, Blocks.AIR.defaultBlockState(),
             Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS))) return false;
+        if (log) LeafHarvest.of(level).felled(level, pos, worker.getUUID());
         WorkAction.broken(worker, data, pos, state);
         if (passage) {
             data.remove("passage");

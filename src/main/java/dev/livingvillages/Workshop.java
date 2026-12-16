@@ -191,7 +191,7 @@ final class Workshop implements Economy {
         var house = new Construction(worker, level, data, chest);
         if (house.advance(buildingTicks)) return true;
         if (!full && (data.contains("tree") || data.getBooleanOr("plant", false))) return false;
-        boolean carrying = bag.hasAnyMatching(stack -> !stack.is(wood.seed().asItem()) && !stack.is(Items.APPLE));
+        boolean carrying = bag.hasAnyMatching(stack -> !stack.isEmpty() && bag.countItem(stack.getItem()) > keep(stack));
         if (carrying || full) {
             if (full && "stock_full".equals(data.getStringOr("blocked", ""))
                 && !data.contains("route") && !data.getBooleanOr("replay", false) && worker.tickCount % 20 != 0) {
