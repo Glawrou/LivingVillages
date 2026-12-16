@@ -115,6 +115,8 @@ final class Workshop implements Economy {
         }
         if (chest == null) return restore(bag, store, false, workTicks);
         boolean full = data.getBooleanOr("full", false);
+        var rebuild = new Rebuild(worker, level, data, chest);
+        if (data.contains("moving")) return rebuild.advance(workTicks);
         var house = new Construction(worker, level, data, chest);
         if (house.advance(workTicks)) return true;
         if (!full && (data.contains("tree") || data.getBooleanOr("plant", false))) return false;
@@ -124,11 +126,29 @@ final class Workshop implements Economy {
             deposit(chest);
             if (data.getBooleanOr("full", false)) return true;
         }
+        if (!area.approach(worker, store, 1)) return true;
+        Equipment.visit(chest, data);
+        if (rebuild.advance(workTicks)) return true;
+        int upgrade = Equipment.nextTier(data);
+        if (data.getIntOr("tier", 0) > 0) {
+            for (var tool : Equipment.tools(wood)) {
+                if (tool.output() == Items.WOODEN_AXE && data.contains("axe")) continue;
+                if (chest.countItem(tool.output().asItem()) == 0 && tool.ready(chest)) {
+                    if (timed("tool_" + tool.output(), workTicks)) tool.craft(chest);
+                    return true;
+                }
+            }
+        }
         for (var recipe : Recipe.supplies(wood)) {
             int target = recipe.output() == wood.block("planks") ? 64 : Integer.getInteger("livingvillages.stock", 8);
             if (data.getIntOr("tier", 0) == 0) {
                 target = house.bill().getOrDefault(recipe.output().asItem(), 0);
                 if (recipe.output() == wood.block("planks")) target += 24;
+            }
+            if (upgrade > 0) {
+                var bill = Blueprint.get(upgrade, wood, data.getIntOr("rotation", 0)).bill();
+                target = bill.getOrDefault(recipe.output().asItem(), 0);
+                if (recipe.output() == wood.block("planks")) target += 32;
             }
             if (chest.countItem(recipe.output().asItem()) >= target || !recipe.ready(chest)) continue;
             if (!area.approach(worker, bench, 1)) return true;

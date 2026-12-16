@@ -43,6 +43,11 @@ final class WorkerTests {
         plan.bill().forEach((item, count) -> {
             for (int i = 0; i < count; i++) stock.addItem(new net.minecraft.world.item.ItemStack(item));
         });
+        var extra = new net.minecraft.world.SimpleContainer(1);
+        extra.addItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_AXE));
+        helper.assertTrue(!Rebuild.transfer(stock, extra), "Overwrote full chest");
+        Equipment.visit(extra, data);
+        helper.assertTrue(extra.isEmpty() && Equipment.axe(data).is(net.minecraft.world.item.Items.STONE_AXE), "Equip");
         var house = new Construction(worker, level, data, stock);
         for (var part : plan.parts()) {
             var pos = origin.offset(part.offset());

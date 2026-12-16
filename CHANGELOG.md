@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- 0.0.6 adds wooden tools, axe and shears selection, equipment checks, temporary chests and staged rebuilding. Game tests check a full destination and tool pickup.
+
 - 0.0.5 adds three NBT houses, rotated wood palettes, material bills, saved construction progress and repairs. Game tests check rotations, a complete hut and a missing wall.
 
 - 0.0.4 adds a personal chest, timed woodworking recipes, restocking and rebuilding the chest or table. Server checks cover plank costs and rebuilding a destroyed chest.

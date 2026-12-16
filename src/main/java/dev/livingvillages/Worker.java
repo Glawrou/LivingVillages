@@ -61,7 +61,7 @@ public final class Worker {
                 worker.getLookControl().setLookAt(player, 30, 30);
                 return;
             }
-            if (!data.contains("building") && !Routine.working(worker, level, data)) return;
+            if (!data.contains("building") && !data.contains("moving") && !Routine.working(worker, level, data)) return;
             if (!Territory.settle(worker, level, data)) return;
             var plot = net.minecraft.core.BlockPos.of(data.getLongOr("plot", 0));
             Territory.moveBench(worker, level, data, plot);
