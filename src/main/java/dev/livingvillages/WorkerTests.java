@@ -62,6 +62,23 @@ final class WorkerTests {
         stock.addItem(new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS));
         for (int i = 0; i < plan.parts().size(); i++) house.advance(2000);
         helper.assertTrue(stock.isEmpty() && level.getBlockState(wall).is(Blocks.OAK_PLANKS), "Wall repair");
+        data.putInt("efficiency", 80);
+        data.putInt("energy", 6000);
+        helper.assertTrue(Needs.speed(data) == 40, "Hunger penalty");
+        worker.setHealth(10);
+        worker.getInventory().addItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.APPLE));
+        helper.assertTrue(Needs.tick(worker, level, data), "No meal");
+        data.putLong("eating", 0);
+        Needs.tick(worker, level, data);
+        helper.assertTrue(worker.getHealth() >= 15 && data.getIntOr("apples", 0) == 1, "Meal recovery");
+        var plots = Plots.of(level);
+        helper.assertTrue(plots.reserve(worker.getUUID(), origin), "Plot unavailable");
+        data.putLong("bench", center.asLong());
+        plots.vacate(worker.getUUID(), data);
+        var successor = new net.minecraft.nbt.CompoundTag();
+        successor.putLong("bench", center.asLong());
+        plots.inherit(java.util.UUID.randomUUID(), successor, level);
+        helper.assertTrue(successor.getIntOr("tier", 0) == 1 && !successor.contains("axe"), "Estate inheritance");
         helper.succeed();
     }
 

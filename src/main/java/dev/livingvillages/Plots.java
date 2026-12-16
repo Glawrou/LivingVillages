@@ -24,9 +24,48 @@ final class Plots extends SavedData {
         return level.getDataStorage().computeIfAbsent(TYPE);
     }
 
+    void vacate(UUID owner, CompoundTag data) {
+        release(owner);
+        if (!records.contains(owner.toString()) || !data.contains("bench")) return;
+        var estate = new CompoundTag();
+        for (String key : List.of("plot", "bench", "tier", "wood", "rotation", "building", "target", "moving", "remove")) {
+            if (data.contains(key)) estate.put(key, data.get(key).copy());
+        }
+        estate.putString("owner", owner.toString());
+        records.put("vacant:" + data.getLongOr("bench", 0), estate);
+        setDirty();
+    }
+
+    void inherit(UUID owner, CompoundTag data, ServerLevel level) {
+        if (!data.contains("bench") || data.contains("plot")) return;
+        String key = "vacant:" + data.getLongOr("bench", 0);
+        if (!records.contains(key)) return;
+        var estate = records.getCompoundOrEmpty(key);
+        String previous = estate.getStringOr("owner", "");
+        var plot = BlockPos.of(estate.getLongOr("plot", 0));
+        for (int x : new int[]{3, 7, 9}) {
+            var pos = plot.offset(x, 0, 10);
+            if (!level.isLoaded(pos)) return;
+        }
+        for (int x : new int[]{3, 7, 9}) {
+            var box = level.getBlockEntity(plot.offset(x, 0, 10));
+            if (box != null && previous.equals(box.getPersistentData().getStringOr("livingvillages", ""))) {
+                box.getPersistentData().putString("livingvillages", owner.toString());
+                box.setChanged();
+            }
+        }
+        records.remove(previous);
+        records.remove(key);
+        records.putLong(owner.toString(), plot.asLong());
+        estate.remove("owner");
+        data.merge(estate);
+        setDirty();
+    }
+
     boolean reserve(UUID owner, BlockPos pos) {
         if (records.contains(owner.toString())) return false;
         for (String key : records.keySet()) {
+            if (key.startsWith("vacant:")) continue;
             BlockPos other = BlockPos.of(records.getLongOr(key, 0));
             if (Math.abs(other.getX() - pos.getX()) < 12 && Math.abs(other.getZ() - pos.getZ()) < 16) return false;
         }
@@ -37,6 +76,7 @@ final class Plots extends SavedData {
 
     boolean protectedAt(BlockPos pos) {
         for (String key : records.keySet()) {
+            if (key.startsWith("vacant:")) continue;
             BlockPos p = BlockPos.of(records.getLongOr(key, 0));
             int x = pos.getX() - p.getX(), z = pos.getZ() - p.getZ();
             if (x >= 0 && x < 12 && z >= 0 && z < 16) return true;

@@ -24,6 +24,14 @@ abstract class VillagerMixin {
         }
     }
 
+    @Inject(method = "die", at = @At("TAIL"))
+    private void leaveEstate(net.minecraft.world.damagesource.DamageSource source, CallbackInfo ci) {
+        Villager worker = (Villager)(Object)this;
+        if (Worker.matches(worker) && worker.isDeadOrDying() && worker.level() instanceof ServerLevel level) {
+            Worker.died(worker, level);
+        }
+    }
+
     @Inject(method = "mobInteract", at = @At("HEAD"), cancellable = true)
     private void greet(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> ci) {
         Villager worker = (Villager)(Object)this;

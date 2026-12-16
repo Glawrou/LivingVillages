@@ -33,6 +33,19 @@ public final class Worker {
         return root.getCompoundOrEmpty("livingvillages");
     }
 
+    /** Освобождает цели, сохраняет хозяйство и оставляет рабочий топор.
+     * @param worker погибший лесоруб
+     * @param level мир хозяйства
+     */
+    public static void died(Villager worker, ServerLevel level) {
+        var data = state(worker, level);
+        Plots.of(level).vacate(worker.getUUID(), data);
+        var axe = Equipment.axe(data);
+        if (!axe.isEmpty()) worker.spawnAtLocation(level, axe);
+        data.remove("axe");
+        worker.getInventory().clearContent();
+    }
+
     /** Останавливает жителя для приветствия.
      * @param worker лесоруб
      * @param level серверный мир
@@ -55,17 +68,19 @@ public final class Worker {
         try {
             CompoundTag data = state(worker, level);
             if (data.getIntOr("schema", 0) != 1) return;
+            Plots.of(level).inherit(worker.getUUID(), data, level);
             Workshop.close(worker, level, data);
             if (data.getLongOr("resume", 0) > level.getGameTime()
                 && level.getEntity(data.getIntOr("visitor", -1)) instanceof Player player) {
                 worker.getLookControl().setLookAt(player, 30, 30);
                 return;
             }
+            if (Safety.react(worker, level, data) || Needs.tick(worker, level, data)) return;
             if (!data.contains("building") && !data.contains("moving") && !Routine.working(worker, level, data)) return;
             if (!Territory.settle(worker, level, data)) return;
             var plot = net.minecraft.core.BlockPos.of(data.getLongOr("plot", 0));
             Territory.moveBench(worker, level, data, plot);
-            long ticks = data.getIntOr("efficiency", 90);
+            long ticks = Needs.speed(data);
             if (!new Workshop(worker, level, data).advance(ticks)) new Forestry(worker, level, data).advance(ticks);
         } finally {
             profiler.pop();

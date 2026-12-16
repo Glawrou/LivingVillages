@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- 0.0.7 adds hunger, meals, healing, danger responses and estate succession. Server checks cover food, work speed and inheriting a house without the old equipment.
+
 - 0.0.6 adds wooden tools, axe and shears selection, equipment checks, temporary chests and staged rebuilding. Game tests check a full destination and tool pickup.
 
 - 0.0.5 adds three NBT houses, rotated wood palettes, material bills, saved construction progress and repairs. Game tests check rotations, a complete hut and a missing wall.
