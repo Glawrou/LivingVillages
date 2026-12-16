@@ -50,8 +50,7 @@ final class CatchUp {
         if (pending <= 0 || !data.contains("plot")) return false;
         var plot = BlockPos.of(data.getLongOr("plot", 0));
         var area = Territory.around(plot);
-        if (!level.hasChunksAt(new BlockPos(area.x(), plot.getY(), area.z()),
-            new BlockPos(area.x() + 47, plot.getY(), area.z() + 47))) return false;
+        if (!area.loaded(level)) return false;
         var budget = BUDGETS.computeIfAbsent(level, ignored -> new Budget());
         if (!budget.acquire(level.getGameTime())) return false;
         data.putBoolean("replay", true);

@@ -11,7 +11,12 @@ neoForge {
         gameTestServer {
             type = 'gameTestServer'
             systemProperty 'livingvillages.tests', 'true'
-            systemProperty 'livingvillages.scenario', providers.gradleProperty('scenario').getOrElse('suite')
+            def scenario = providers.gradleProperty('scenario').getOrElse('suite')
+            systemProperty 'livingvillages.scenario', scenario
+            if (scenario in ['checkpoint', 'resume']) {
+                programArgument '--universe'
+                programArgument 'lv-test-' + scenario
+            }
         }
         client { client() }
         server { server(); programArgument '--nogui' }

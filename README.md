@@ -15,7 +15,7 @@ The prototype targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25
 
 ## Testing and settings
 
-Run `gradlew.bat runGameTestServer -Pscenario=cycle` for the outdoor test or `gradlew.bat runGameTestServer -Pscenario=profile` for a short server benchmark. Run them one at a time.
+Run `gradlew.bat runGameTestServer -Pscenario=cycle` for the outdoor test or `gradlew.bat runGameTestServer -Pscenario=profile` for a short server benchmark. Run them one at a time. The [two-process restart test](docs/TESTING.md) checks saved work after a server shutdown.
 
 Use JVM options on the server, for example `-Dlivingvillages.stock=12`. These are prototype defaults.
 

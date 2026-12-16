@@ -8,7 +8,16 @@ Use JDK 25 and run each command from the repository root. The GameTest server cr
 | `gradlew.bat runGameTestServer -Pscenario=cycle` | An unemployed villager, one crafting table and a grove. The test holds the clock in working hours, saves and reloads the worker during construction, damages a finished wall and supplies a stone axe after the repair. It checks the second house and temporary storage cleanup. |
 | `gradlew.bat runGameTestServer -Pscenario=profile` | A growing group on a flat 48 by 48 test site. The server adds workers, lets them settle for 220 ticks per group and reports the last 100 ticks. |
 
-The outdoor test reached the second house by tick 23,000 in a sample run. The save check serializes the entity in the running server. A full process restart remains a separate check.
+The outdoor test reached the second house by tick 23,000 in a sample run. The outdoor save check serializes the entity in the running server.
+
+## Restart during replay
+
+Run these commands in order. Each command starts a separate Minecraft GameTest process. The second command requires a successful first run.
+
+1. `gradlew.bat runGameTestServer -Pscenario=checkpoint` creates a test plot, an owner and a chest with three logs. It spends 20 of 60 pending work ticks and shuts down after making four planks.
+2. `gradlew.bat runGameTestServer -Pscenario=resume` copies the saved overworld into a fresh test world before loading the region. It checks the worker UUID, profession, registered land, two logs, four planks and 40 remaining work ticks. The final inventory must contain exactly 12 planks. Extra replay must do nothing. Health and hunger must stay unchanged.
+
+GameTest resets the folders `run/lv-test-checkpoint` and `run/lv-test-resume` on their respective runs. Keep personal worlds outside those folders. The fixture uses temporary player tickets for the saved region. A separate boundary check verifies that a partially loaded area consumes no pending work and leaves the neighboring chunk unloaded. This test exercises a normal server shutdown. An interrupted disk write remains untested.
 
 ## Server sample on 2026-12-16
 

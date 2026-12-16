@@ -7,4 +7,5 @@ run/
 .classpath
 .project
 .settings/
+.eclipse/
 bin/

@@ -23,6 +23,7 @@ final class Scenarios {
         switch (scenario) {
             case "profile" -> measure(helper, new ArrayList<>(), 1);
             case "cycle" -> cycle(helper);
+            case "checkpoint", "resume" -> RestartTest.run(helper, scenario.equals("resume"));
             default -> helper.fail("Unknown scenario");
         }
     }

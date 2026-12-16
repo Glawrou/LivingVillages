@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- 0.0.8 follow-up checks that all nine chunks are present without loading them. Two GameTest processes verify saved inventory and work across shutdown, plus a partially loaded boundary. Added restart instructions and ignored generated Eclipse launch files.
+
 - 0.1.0 packages the prototype and adds installation, template and testing guides. Added outdoor and load scenarios, door handling, bed lookup, replay conflict checks and danger tests. The outdoor test covers a save during construction, repair and a second house.
 
 - 0.0.9 tests three neighboring job sites, competing plot and tree claims, and release of a target. The roadmap explains why village structures are excluded from automatic ownership.

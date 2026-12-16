@@ -14,6 +14,16 @@ record Territory(int x, int z) {
         return new Territory((center.getX() & ~15) - 16, (center.getZ() & ~15) - 16);
     }
 
+    boolean loaded(ServerLevel level) {
+        var chunks = level.getChunkSource();
+        for (int i = 0; i < 3; i++) {
+            for (int k = 0; k < 3; k++) {
+                if (chunks.getChunkNow((x >> 4) + i, (z >> 4) + k) == null) return false;
+            }
+        }
+        return true;
+    }
+
     boolean contains(BlockPos p) {
         return p.getX() >= x && p.getX() < x + 48 && p.getZ() >= z && p.getZ() < z + 48;
     }

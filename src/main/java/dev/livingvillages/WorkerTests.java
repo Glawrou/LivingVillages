@@ -16,10 +16,12 @@ final class WorkerTests {
 
     static void install(IEventBus bus) {
         String scenario = System.getProperty("livingvillages.scenario", "suite");
+        if (!net.neoforged.neoforge.server.loading.ServerModLoader.isGameTestServer()) return;
         if (!scenario.equals("suite")) {
             var run = TESTS.register(scenario, () -> (Consumer<GameTestHelper>)helper -> Scenarios.run(helper, scenario));
             TESTS.register(bus);
             bus.addListener((RegisterGameTestsEvent event) -> {
+                if (scenario.equals("resume")) RestartTest.restore();
                 var id = Identifier.parse("livingvillages:arena");
                 var env = event.registerEnvironment(id);
                 event.registerTest(run.key().identifier(), new FunctionGameTestInstance(run.key(),
