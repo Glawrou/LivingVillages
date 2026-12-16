@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- 0.0.6 calculates temporary capacity, builds extra chests from surplus materials and recovers only empty boxes. Added an overflow test and updated storage notes.
+
 - 0.0.2 synchronizes a temporary tool or building block with the right arm without creating inventory items. Client checks cover hand placement. Server tests check cleanup and item counts.
 
 - 0.0.2 adds separate English and Russian Minecraft client checks for translated names, the profession texture and arm poses. The test harness stays out of the release JAR.

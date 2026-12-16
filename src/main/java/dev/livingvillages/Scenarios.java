@@ -21,12 +21,52 @@ final class Scenarios {
             for (int z = 0; z < 48; z++) helper.setBlock(x, 0, z, Blocks.GRASS_BLOCK);
         }
         switch (scenario) {
+            case "capacity" -> capacity(helper);
             case "terrain" -> terrain(helper);
             case "profile" -> measure(helper, new ArrayList<>(), 1);
             case "cycle", "cycle0", "cycle1", "cycle2", "cycle3" -> cycle(helper, scenario);
             case "checkpoint", "resume" -> RestartTest.run(helper, scenario.equals("resume"));
             default -> helper.fail("Unknown scenario");
         }
+    }
+
+    private static void capacity(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var plot = helper.absolutePos(new BlockPos(16, 1, 16));
+        var worker = helper.spawn(EntityTypes.VILLAGER, 17, 1, 26);
+        var data = Worker.state(worker, level);
+        data.putLong("plot", plot.asLong());
+        data.putInt("tier", 1);
+        data.putInt("axe", 2);
+        helper.assertTrue(Plots.of(level).reserve(worker.getUUID(), plot), "Plot unavailable");
+        var chest = new net.minecraft.world.SimpleContainer(27);
+        var plan = Blueprint.get(2, new Wood("oak"), 0);
+        for (var e : plan.bill().entrySet()) {
+            for (int i = 0; i < e.getValue(); i++) chest.addItem(new net.minecraft.world.item.ItemStack(e.getKey()));
+        }
+        chest.addItem(new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS, 16));
+        var rebuild = new Rebuild(worker, level, data, chest);
+        helper.assertTrue(rebuild.advance(2000) && TemporaryStorage.count(data) == 2, "Initial capacity");
+        var store = new TemporaryStorage(worker, level, data);
+        var boxes = store.contents();
+        for (int i = 0; i < 54; i++) boxes.setItem(i, new net.minecraft.world.item.ItemStack(Blocks.STONE, 64));
+        rebuild.advance(2000);
+        helper.assertTrue(TemporaryStorage.count(data) == 2 && "storage_materials".equals(data.getStringOr("blocked", "")),
+            "Spent reserved materials");
+        chest.addItem(new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS, 8));
+        rebuild.advance(2000);
+        helper.assertTrue(TemporaryStorage.count(data) == 3 && store.contents().getContainerSize() == 81, "No expansion");
+        helper.assertTrue(store.contents().countItem(Blocks.STONE.asItem()) == 54 * 64
+            && chest.countItem(Blocks.OAK_PLANKS.asItem()) == plan.bill().get(Blocks.OAK_PLANKS.asItem()), "Lost stacks");
+        var destination = new net.minecraft.world.SimpleContainer(27);
+        store.recover(destination, store.contents());
+        helper.assertTrue(TemporaryStorage.count(data) == 3 && destination.countItem(Blocks.STONE.asItem()) == 27 * 64
+            && store.contents().countItem(Blocks.STONE.asItem()) == 27 * 64, "Overflow lost");
+        var second = new net.minecraft.world.SimpleContainer(30);
+        for (int i = 0; i < 3; i++) store.recover(second, store.contents());
+        helper.assertTrue(TemporaryStorage.count(data) == 0 && second.countItem(Blocks.CHEST.asItem()) == 3
+            && second.countItem(Blocks.STONE.asItem()) == 27 * 64, "Cleanup lost materials");
+        helper.succeed();
     }
 
     private static void terrain(GameTestHelper helper) {

@@ -31,7 +31,7 @@ final class Plots extends SavedData {
         if (!records.contains(owner.toString()) || !data.contains("bench")) return;
         var estate = new CompoundTag();
         for (String key : List.of("plot", "bench", "tier", "wood", "rotation", "building", "target", "moving", "remove",
-            "grade", "cutCount", "earthIndex", "earthTime")) {
+            "grade", "cutCount", "earthIndex", "earthTime", "boxes", "expand")) {
             if (data.contains(key)) estate.put(key, data.get(key).copy());
         }
         estate.putString("owner", owner.toString());
@@ -46,12 +46,12 @@ final class Plots extends SavedData {
         var estate = records.getCompoundOrEmpty(key);
         String previous = estate.getStringOr("owner", "");
         var plot = BlockPos.of(estate.getLongOr("plot", 0));
-        for (int x : new int[]{3, 7, 9}) {
-            var pos = plot.offset(x, 0, 10);
-            if (!level.isLoaded(pos)) return;
-        }
-        for (int x : new int[]{3, 7, 9}) {
-            var box = level.getBlockEntity(plot.offset(x, 0, 10));
+        var positions = new ArrayList<BlockPos>();
+        positions.add(plot.offset(3, 0, 10));
+        for (int i = 0; i < TemporaryStorage.count(estate); i++) positions.add(TemporaryStorage.position(plot, i));
+        if (positions.stream().anyMatch(pos -> !level.isLoaded(pos))) return;
+        for (var pos : positions) {
+            var box = level.getBlockEntity(pos);
             if (box != null && previous.equals(box.getPersistentData().getStringOr("livingvillages", ""))) {
                 box.getPersistentData().putString("livingvillages", owner.toString());
                 box.setChanged();
