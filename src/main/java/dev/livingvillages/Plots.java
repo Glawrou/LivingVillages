@@ -13,6 +13,8 @@ final class Plots extends SavedData {
         Identifier.parse("livingvillages:plots"), () -> new Plots(new CompoundTag()),
         CompoundTag.CODEC.xmap(Plots::new, plots -> plots.records.copy()));
     private final CompoundTag records;
+    private final Map<UUID, TreeSurvey> surveys = new LinkedHashMap<>();
+    private long nextExpiry;
     private final Map<BlockPos, Lease> targets = new HashMap<>();
     private record Lease(UUID owner, long expires) {}
 
@@ -84,15 +86,32 @@ final class Plots extends SavedData {
         return false;
     }
 
+    void survey(UUID owner, TreeSurvey survey) {
+        if (surveys.size() >= 128) surveys.remove(surveys.keySet().iterator().next());
+        surveys.put(owner, survey);
+    }
+
+    TreeSurvey survey(UUID owner) {
+        return surveys.get(owner);
+    }
+
+    void finishSurvey(UUID owner) {
+        surveys.remove(owner);
+    }
+
     boolean claim(UUID owner, BlockPos target, long now) {
         Lease current = targets.get(target);
         if (current != null && current.expires > now && !current.owner.equals(owner)) return false;
         targets.put(target, new Lease(owner, now + 200));
-        if (targets.size() > 64) targets.values().removeIf(lease -> lease.expires <= now);
+        if (now >= nextExpiry) {
+            targets.values().removeIf(lease -> lease.expires <= now);
+            nextExpiry = now + 200;
+        }
         return true;
     }
 
     void release(UUID owner) {
+        surveys.remove(owner);
         targets.values().removeIf(lease -> lease.owner.equals(owner));
     }
 }

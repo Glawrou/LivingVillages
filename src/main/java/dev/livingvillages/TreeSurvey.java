@@ -1,0 +1,136 @@
+package dev.livingvillages;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.*;
+
+final class TreeSurvey {
+    private final BlockPos base;
+    private final Block trunk;
+    private final Territory area;
+    private final Set<BlockPos> roots = new HashSet<>();
+    private final List<BlockPos> logs = new ArrayList<>();
+    private final List<BlockPos> crown = new ArrayList<>();
+    private final Set<BlockPos> seen = new HashSet<>();
+    private int nextLog;
+    private int nextLeaf;
+    private boolean invalid;
+
+    TreeSurvey(ServerLevel level, BlockPos base, Territory area) {
+        this.base = base;
+        this.area = area;
+        trunk = level.getBlockState(base).getBlock();
+        roots.add(base);
+        if (trunk == Blocks.DARK_OAK_LOG || trunk == Blocks.PALE_OAK_LOG
+            || trunk == Blocks.JUNGLE_LOG || trunk == Blocks.SPRUCE_LOG) findSquare(level);
+        seen.addAll(roots);
+        logs.addAll(roots);
+    }
+
+    private void findSquare(ServerLevel level) {
+        for (int x : new int[]{-1, 1}) {
+            for (int z : new int[]{-1, 1}) {
+                var rest = List.of(base.offset(x, 0, 0), base.offset(0, 0, z), base.offset(x, 0, z));
+                if (rest.stream().allMatch(p -> accessible(level, p) && level.getBlockState(p).is(trunk)
+                    && level.getBlockState(p.above()).is(trunk) && level.getBlockState(p.below()).is(BlockTags.DIRT))) {
+                    roots.addAll(rest);
+                    return;
+                }
+            }
+        }
+    }
+
+    private boolean accessible(ServerLevel level, BlockPos p) {
+        return area.contains(p) && level.isLoaded(p) && !Plots.of(level).protectedAt(p);
+    }
+
+    private boolean otherTree(ServerLevel level, BlockPos p) {
+        if (roots.contains(p.atY(base.getY()))) return false;
+        BlockPos q = p;
+        while (q.getY() >= base.getY() - 3 && level.getBlockState(q.below()).is(trunk)) q = q.below();
+        return level.getBlockState(q.below()).is(BlockTags.DIRT);
+    }
+
+    private void branches(ServerLevel level, BlockPos log) {
+        for (BlockPos cursor : BlockPos.betweenClosed(log.offset(-1, -1, -1), log.offset(1, 1, 1))) {
+            if (cursor.getY() <= base.getY() || cursor.getY() - base.getY() > 48
+                || Math.abs(cursor.getX() - base.getX()) > 7 || Math.abs(cursor.getZ() - base.getZ()) > 7
+                || seen.contains(cursor) || !accessible(level, cursor) || !level.getBlockState(cursor).is(trunk)) continue;
+            BlockPos pos = cursor.immutable();
+            if (!otherTree(level, pos) && seen.add(pos)) logs.add(pos);
+        }
+    }
+
+    private void leaves(ServerLevel level, BlockPos source, int distance) {
+        if (distance >= 6) return;
+        for (Direction direction : Direction.values()) {
+            var p = source.relative(direction);
+            if (seen.contains(p) || !accessible(level, p)) continue;
+            var state = level.getBlockState(p);
+            if (!naturalLeaf(state)) continue;
+            // Расстояние до ближайшего ствола не должно уменьшаться при обходе кроны.
+            int depth = state.getValueOrElse(LeavesBlock.DISTANCE, 7);
+            if (depth == distance + 1 && seen.add(p)) crown.add(p);
+        }
+    }
+
+    static boolean naturalLeaf(BlockState state) {
+        return state.is(BlockTags.LEAVES) && !state.getValueOrElse(LeavesBlock.PERSISTENT, true);
+    }
+
+    boolean step(ServerLevel level) {
+        for (int n = 0; n < 8; n++) {
+            if (logs.size() > 384 || crown.size() > 1536) {
+                invalid = true;
+                return true;
+            }
+            if (nextLog < logs.size()) {
+                var log = logs.get(nextLog++);
+                if (!accessible(level, log) || !level.getBlockState(log).is(trunk)) {
+                    invalid = true;
+                    return true;
+                }
+                branches(level, log);
+                leaves(level, log, 0);
+            } else if (nextLeaf < crown.size()) {
+                var leaf = crown.get(nextLeaf++);
+                if (accessible(level, leaf)) leaves(level, leaf, level.getBlockState(leaf).getValueOrElse(LeavesBlock.DISTANCE, 7));
+            } else return true;
+        }
+        return false;
+    }
+
+    boolean reserve(ServerLevel level, UUID owner, CompoundTag data) {
+        if (invalid || crown.isEmpty()) return false;
+        var plots = Plots.of(level);
+        long now = level.getGameTime();
+        for (var root : roots) {
+            if (!plots.claim(owner, root, now)) {
+                plots.release(owner);
+                return false;
+            }
+        }
+        logs.sort(Comparator.comparingInt((BlockPos p) -> p.getY()).thenComparingLong(p -> p.asLong()));
+        long[] positions = new long[logs.size() + crown.size()];
+        int i = 0;
+        for (var p : logs) positions[i++] = p.asLong();
+        for (var p : crown) positions[i++] = p.asLong();
+        data.putInt("logs", logs.size());
+        data.putInt("roots", roots.size());
+        data.putString("trunk", BuiltInRegistries.BLOCK.getKey(trunk).toString());
+        data.putLongArray("tree", positions);
+        data.putInt("cut", 0);
+        data.putLong("started", now);
+        data.putString("task", "cut");
+        return true;
+    }
+}

@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LeavesBlock;
+
 import java.util.*;
 
 final class Forestry implements Economy {
@@ -48,25 +48,13 @@ final class Forestry implements Economy {
             if (!accessible(top) || !level.getBlockState(top).is(BlockTags.LOGS)) continue;
             var base = top;
             while (top.getY() - base.getY() < 48 && level.getBlockState(base.below()).is(BlockTags.LOGS)) base = base.below();
-            if (top.getY() - base.getY() < 2 || !level.getBlockState(base.below()).is(BlockTags.DIRT)) continue;
+            var ground = level.getBlockState(base.below());
+            if (top.getY() - base.getY() < 2 || (!ground.is(BlockTags.DIRT)
+                && !ground.is(Blocks.MANGROVE_ROOTS) && !ground.is(Blocks.MUDDY_MANGROVE_ROOTS))) continue;
             if (!claim(base)) continue;
-            List<Long> logs = new ArrayList<>(), leaves = new ArrayList<>();
-            for (var p = base; p.getY() <= top.getY(); p = p.above()) logs.add(p.asLong());
-            for (var p : BlockPos.betweenClosed(top.offset(-3, -4, -3), top.offset(3, 2, 3))) {
-                if (accessible(p) && naturalLeaf(p) && claim(p.immutable())) leaves.add(p.asLong());
-            }
-            if (leaves.isEmpty()) {
-                plots.release(worker.getUUID());
-                continue;
-            }
-            data.putInt("logs", logs.size());
-            data.putString("trunk", net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(base).getBlock()).toString());
-            logs.addAll(leaves);
-            data.putLongArray("tree", logs.stream().mapToLong(Long::longValue).toArray());
-            data.putInt("cut", 0);
-            data.putLong("started", level.getGameTime());
-            data.putString("task", "cut");
-            break;
+            plots.survey(worker.getUUID(), new TreeSurvey(level, base, area));
+            data.putInt("scan", cursor % 2304);
+            return;
         }
         data.putInt("scan", cursor % 2304);
         if (cursor >= 2304 && !data.contains("tree")) {
@@ -79,14 +67,29 @@ final class Forestry implements Economy {
         }
     }
 
-    private boolean naturalLeaf(BlockPos pos) {
-        var state = level.getBlockState(pos);
-        return state.is(BlockTags.LEAVES) && !state.getValueOrElse(LeavesBlock.PERSISTENT, true);
+    private boolean claimRoots(long[] tree) {
+        int count = Math.min(data.getIntOr("roots", 1), tree.length);
+        for (int i = 0; i < count; i++) if (!claim(BlockPos.of(tree[i]))) return false;
+        return true;
+    }
+
+    private void findTree() {
+        UUID owner = worker.getUUID();
+        var survey = plots.survey(owner);
+        if (survey == null) {
+            scan();
+            return;
+        }
+        if (!survey.step(level)) return;
+        plots.finishSurvey(owner);
+        if (!survey.reserve(level, owner, data)) plots.release(owner);
     }
 
     private void clearTree(boolean plant) {
         plots.release(worker.getUUID());
         data.remove("tree");
+        data.remove("approachTicks");
+        data.remove("roots");
         data.remove("progress");
         data.putBoolean("plant", plant);
         data.putString("task", "idle");
@@ -99,7 +102,7 @@ final class Forestry implements Economy {
     @Override
     public boolean advance(long workTicks) {
         if (data.getBooleanOr("plant", false) && plant()) return true;
-        if (!data.contains("tree")) scan();
+        if (!data.contains("tree")) findTree();
         if (!data.contains("tree")) return false;
         long[] tree = data.getLongArray("tree").orElseThrow();
         int index = data.getIntOr("cut", 0);
@@ -108,8 +111,8 @@ final class Forestry implements Economy {
             return false;
         }
         var pos = BlockPos.of(tree[index]);
-        if (!accessible(pos) || !claim(BlockPos.of(tree[0])) || !claim(pos)
-            || level.getGameTime() - data.getLongOr("started", 0) > 2400) {
+        if (!accessible(pos) || !claimRoots(tree) || !claim(pos)
+            || data.getIntOr("approachTicks", 0) > 400) {
             clearTree(false);
             return false;
         }
@@ -118,11 +121,15 @@ final class Forestry implements Economy {
         boolean expectedLog = index < data.getIntOr("logs", tree.length);
         if (log != expectedLog || (log && data.contains("trunk")
             && !data.getStringOr("trunk", "").equals(net.minecraft.core.registries.BuiltInRegistries.BLOCK
-                .getKey(state.getBlock()).toString())) || (!log && !naturalLeaf(pos))) {
+                .getKey(state.getBlock()).toString())) || (!log && !TreeSurvey.naturalLeaf(state))) {
             data.putInt("cut", index + 1);
             return false;
         }
-        if (!area.approach(worker, pos, 1)) return false;
+        if (!area.approach(worker, pos, 1)) {
+            data.putInt("approachTicks", data.getIntOr("approachTicks", 0) + 1);
+            return false;
+        }
+        data.remove("approachTicks");
         boolean shear = !log && data.getIntOr("tier", 0) == 3 && data.getBooleanOr("shears", false)
             && worker.getInventory().countItem(state.getBlock().asItem()) < 16;
         var tool = shear ? new ItemStack(net.minecraft.world.item.Items.SHEARS) : Equipment.axe(data);

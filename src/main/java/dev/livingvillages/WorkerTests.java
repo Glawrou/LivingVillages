@@ -33,6 +33,7 @@ final class WorkerTests {
         var test = TESTS.register("profession", () -> WorkerTests::profession);
         var harvest = TESTS.register("harvest", () -> WorkerTests::harvest);
         var build = TESTS.register("build", () -> WorkerTests::build);
+        var tree = TESTS.register("canopy", () -> WorkerTests::canopy);
         var survival = TESTS.register("survival", () -> WorkerTests::survival);
         var neighbors = TESTS.register("neighbors", () -> WorkerTests::neighbors);
         TESTS.register(bus);
@@ -43,6 +44,8 @@ final class WorkerTests {
                 new TestData<>(env, id, 100, 0, true)));
             event.registerTest(build.key().identifier(), new FunctionGameTestInstance(build.key(),
                 new TestData<>(env, id, 100, 0, true)));
+            event.registerTest(tree.key().identifier(), new FunctionGameTestInstance(tree.key(),
+                new TestData<>(env, id, 100, 0, true)));
             event.registerTest(survival.key().identifier(), new FunctionGameTestInstance(survival.key(),
                 new TestData<>(env, id, 100, 0, true)));
             event.registerTest(neighbors.key().identifier(), new FunctionGameTestInstance(neighbors.key(),
@@ -50,6 +53,37 @@ final class WorkerTests {
             event.registerTest(test.key().identifier(), new FunctionGameTestInstance(test.key(),
                 new TestData<>(env, id, 520, 0, true)));
         });
+    }
+
+    private static void canopy(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var base = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 2));
+        for (int x = 1; x <= 2; x++) {
+            for (int z = 2; z <= 3; z++) {
+                helper.setBlock(x, 0, z, Blocks.DIRT);
+                for (int y = 1; y <= 3; y++) helper.setBlock(x, y, z, Blocks.DARK_OAK_LOG);
+            }
+        }
+        helper.setBlock(3, 3, 2, Blocks.DARK_OAK_LOG);
+        helper.setBlock(4, 0, 2, Blocks.DIRT);
+        for (int y = 1; y <= 3; y++) helper.setBlock(4, y, 2, Blocks.DARK_OAK_LOG);
+        var leaf = Blocks.DARK_OAK_LEAVES.defaultBlockState()
+            .setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1);
+        helper.setBlock(3, 4, 2, leaf);
+        helper.setBlock(4, 4, 2, leaf);
+        helper.setBlock(2, 4, 2, leaf.setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+        var survey = new TreeSurvey(level, base, Territory.around(base));
+        helper.assertTrue(!survey.step(level), "Survey exceeded per-tick budget");
+        helper.assertTrue(survey.step(level), "Unexpected survey work");
+        var owner = java.util.UUID.randomUUID();
+        var data = new net.minecraft.nbt.CompoundTag();
+        helper.assertTrue(survey.reserve(level, owner, data), "Survey rejected");
+        long[] targets = data.getLongArray("tree").orElseThrow();
+        helper.assertTrue(data.getIntOr("logs", 0) == 13 && data.getIntOr("roots", 0) == 4
+            && targets.length == 14 && targets[13] == base.offset(2, 3, 0).asLong(), "Mixed canopies or lost branch");
+        helper.assertTrue(!Plots.of(level).claim(java.util.UUID.randomUUID(), base.east(), level.getGameTime()), "Unreserved root");
+        Plots.of(level).release(owner);
+        helper.succeed();
     }
 
     private static void survival(GameTestHelper helper) {

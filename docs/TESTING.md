@@ -40,6 +40,6 @@ Use two clients with English and Russian selected. Compare names, arm movement, 
 ## Known limits
 
 - The test templates use a flat site and outdoor storage. The worker searches for a flat site and skips obstructed sites. It does not grade uneven ground.
-- Harvesting works best on straight trunks. Branches, neighboring canopies, giant trees and mangrove roots need more testing.
+- Tree surveys check up to eight positions per step and trace the leaf distance from connected logs. The test covers a 2 by 2 trunk, a branch, a neighboring trunk and player-placed leaves. Surveys skip oversized trees above 384 logs or 1,536 leaves.
 - The replay budget is saved with the worker. Replay checks the current blocks and containers and waits for the whole work area to load. Growth attempts use the random tick speed and saved planting positions. Replay visits one seedling per step and skips replaced blocks. It caps the backlog at 128 attempts per position. There is no cross-chunk transaction journal for crashes during a world save.
 - Temporary storage is limited to two chests. A full destination keeps remaining items in storage until space is available. Imported village houses are disabled.
