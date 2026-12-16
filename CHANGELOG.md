@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- Fixed idle lumberjacks on snowy sites. Workstations, temporary storage and saplings can replace snow and grass while avoiding fluids. Use spruce in windswept hills and update workers still waiting for the first bench move. Added snowy bench and chest regression checks.
+
 - Restore a missing personal chest with its original orientation and owner. Added checks for removing and returning building supplies, repairing both door halves with one item and rebuilding both workstations while keeping the axe.
 
 - Tested two days of missed work across a real chunk unload and reload. The server test checks the saved owner, work budget, finished house, log balance, health and hunger.

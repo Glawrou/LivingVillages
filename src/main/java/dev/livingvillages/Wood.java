@@ -8,7 +8,7 @@ record Wood(String type) {
     static String forBiome(String biome) {
         if (biome.contains("dark_forest")) return "dark_oak";
         if (biome.contains("pale_garden")) return "pale_oak";
-        if (biome.contains("taiga") || biome.contains("grove") && !biome.contains("cherry")) return "spruce";
+        if (biome.contains("windswept_hills") || biome.contains("taiga") || biome.contains("grove") && !biome.contains("cherry")) return "spruce";
         for (String type : new String[]{"birch", "jungle", "mangrove", "cherry"}) {
             if (biome.contains(type)) return type;
         }

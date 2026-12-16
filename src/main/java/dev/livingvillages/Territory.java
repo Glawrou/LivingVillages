@@ -102,6 +102,10 @@ record Territory(int x, int z) {
         return false;
     }
 
+    static boolean replaceable(ServerLevel level, BlockPos pos) {
+        return level.isLoaded(pos) && level.getBlockState(pos).canBeReplaced() && level.getFluidState(pos).isEmpty();
+    }
+
     static BlockPos surface(ServerLevel level, int x, int z) {
         return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
     }
@@ -152,8 +156,11 @@ record Territory(int x, int z) {
         if (data.getIntOr("tier", 0) > 0) return;
         var bench = BlockPos.of(data.getLongOr("bench", plot.asLong()));
         var dest = PlotLayout.of(data).bench();
+        if (data.getIntOr("tier", 0) == 0 && "minecraft:windswept_hills".equals(data.getStringOr("biome", ""))
+            && !data.contains("building") && !data.contains("scan") && !data.contains("tree")
+            && !bench.equals(dest) && "oak".equals(data.getStringOr("wood", ""))) data.putString("wood", "spruce");
         if (bench.equals(dest) || !level.hasChunkAt(bench) || !level.hasChunkAt(dest)
-            || !level.getBlockState(bench).is(Blocks.CRAFTING_TABLE) || !level.getBlockState(dest).isAir()) return;
+            || !level.getBlockState(bench).is(Blocks.CRAFTING_TABLE) || !replaceable(level, dest)) return;
         if (!level.setBlockAndUpdate(bench, Blocks.AIR.defaultBlockState())) return;
         if (!level.setBlockAndUpdate(dest, Blocks.CRAFTING_TABLE.defaultBlockState())) {
             level.setBlockAndUpdate(bench, Blocks.CRAFTING_TABLE.defaultBlockState());

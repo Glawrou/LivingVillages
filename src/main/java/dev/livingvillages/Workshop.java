@@ -47,7 +47,7 @@ final class Workshop implements Economy {
     }
 
     private boolean restore(Container inventory, BlockPos pos, boolean table, long ticks) {
-        if (!level.getBlockState(pos).isAir()) return true;
+        if (!Territory.replaceable(level, pos)) return true;
         var plank = wood.block("planks");
         int cost = table ? 4 : 8;
         if (inventory.countItem(plank.asItem()) < cost) {
@@ -63,10 +63,10 @@ final class Workshop implements Economy {
             var part = data.getIntOr("tier", 0) == 0 ? null : Blueprint.current(data).chests().stream()
                 .filter(chest -> PlotLayout.of(data).origin().offset(chest.offset()).equals(pos))
                 .findFirst().orElseThrow();
-            stock.commit(() -> level.getBlockState(pos).isAir() && sites.placeChest(pos, part));
+            stock.commit(() -> Territory.replaceable(level, pos) && sites.placeChest(pos, part));
             return true;
         }
-        if (!stock.commit(() -> level.getBlockState(pos).isAir()
+        if (!stock.commit(() -> Territory.replaceable(level, pos)
             && level.setBlockAndUpdate(pos, Blocks.CRAFTING_TABLE.defaultBlockState()))) return true;
         data.putLong("bench", pos.asLong());
         worker.getBrain().setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), pos));
@@ -160,7 +160,7 @@ final class Workshop implements Economy {
     private boolean repairChest(Container chest, long ticks) {
         for (var part : Blueprint.current(data).chests()) {
             var pos = PlotLayout.of(data).origin().offset(part.offset());
-            if (!level.isLoaded(pos) || !level.getBlockState(pos).isAir()) continue;
+            if (!level.isLoaded(pos) || !Territory.replaceable(level, pos)) continue;
             var stock = new Stock(chest);
             if (!stock.take(Blocks.CHEST, 1) && !stock.take(wood.block("planks"), 8)) return false;
             if (area.approach(worker, pos, 1) && timed("chest", ticks)) stock.commit(() -> sites.placeChest(pos, part));

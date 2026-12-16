@@ -49,7 +49,7 @@ final class Forestry implements Economy {
             var base = top;
             while (top.getY() - base.getY() < 48 && level.getBlockState(base.below()).is(BlockTags.LOGS)) base = base.below();
             var ground = level.getBlockState(base.below());
-            if (top.getY() - base.getY() < 2 || (!ground.is(BlockTags.DIRT)
+            if (top.getY() - base.getY() < 2 || (!ground.is(BlockTags.DIRT) && !ground.is(Blocks.GRASS_BLOCK) && !ground.is(Blocks.DIRT)
                 && !ground.is(Blocks.MANGROVE_ROOTS) && !ground.is(Blocks.MUDDY_MANGROVE_ROOTS))) continue;
             if (!claim(base)) continue;
             plots.survey(worker.getUUID(), new TreeSurvey(level, base, area));
@@ -172,7 +172,7 @@ final class Forestry implements Economy {
         for (int x = 0; x < width; x++) {
             for (int z = 0; z < width; z++) {
                 var p = pos.offset(x, 0, z);
-                if (!accessible(p) || !level.getBlockState(p).isAir() || !seed.canSurvive(level, p) || !claim(p)) {
+                if (!accessible(p) || !Territory.replaceable(level, p) || !seed.canSurvive(level, p) || !claim(p)) {
                     data.remove("plantPos");
                     if (index == 99) data.remove("plant");
                     return true;

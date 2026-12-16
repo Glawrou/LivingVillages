@@ -66,7 +66,7 @@ final class TemporaryStorage {
         if (first + amount > LIMIT || !Plots.of(level).owns(worker.getUUID(), plot)) return false;
         for (int i = first; i < first + amount; i++) {
             var pos = position(data, i);
-            if (!level.isLoaded(pos) || !level.getBlockState(pos).isAir()) return false;
+            if (!level.isLoaded(pos) || !Territory.replaceable(level, pos)) return false;
         }
         return stock.commit(() -> {
             for (int i = first; i < first + amount; i++) {

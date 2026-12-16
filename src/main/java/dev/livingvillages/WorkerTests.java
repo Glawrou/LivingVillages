@@ -155,7 +155,14 @@ final class WorkerTests {
         var origin = center.offset(-4, 0, -4);
         data.putLong("plot", origin.asLong());
         var lot = PlotLayout.of(data);
-        level.setBlockAndUpdate(lot.bench(), Blocks.CRAFTING_TABLE.defaultBlockState());
+        var oldBench = origin.offset(4, 0, 4);
+        level.setBlockAndUpdate(oldBench, Blocks.CRAFTING_TABLE.defaultBlockState());
+        level.setBlockAndUpdate(lot.bench().below(), Blocks.GRASS_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(lot.bench(), Blocks.SNOW.defaultBlockState());
+        data.putLong("bench", oldBench.asLong());
+        Territory.moveBench(worker, level, data, origin);
+        helper.assertTrue(level.getBlockState(lot.bench()).is(Blocks.CRAFTING_TABLE)
+            && level.getBlockState(oldBench).isAir(), "Snow blocked bench");
         new HouseSites(level, worker, data).placeChest(lot.store(), null);
         var stock = (net.minecraft.world.level.block.entity.ChestBlockEntity)level.getBlockEntity(lot.store());
         var materials = new net.minecraft.world.SimpleContainer(27);
@@ -272,6 +279,7 @@ final class WorkerTests {
         data.putLong("plot", table.offset(-1, 0, -10).asLong());
         level.setBlockAndUpdate(root, Blocks.AIR.defaultBlockState());
         worker.getInventory().addItem(new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS, 16));
+        level.setBlockAndUpdate(root, Blocks.SNOW.defaultBlockState());
         var shop = new Workshop(worker, level, data);
         shop.advance(2000);
         shop.advance(2000);
