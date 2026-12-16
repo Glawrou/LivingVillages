@@ -90,7 +90,8 @@ final class TemporaryStorage {
         var planks = wood.block("planks");
         int spare = all.countItem(planks.asItem()) - next.bill().getOrDefault(planks.asItem(), 0);
         var stock = new Stock(all);
-        if (!stock.take(Blocks.CHEST, 1)) {
+        int needed = next.chests().size() - Blueprint.current(data).chests().size();
+        if (all.countItem(Blocks.CHEST.asItem()) <= needed || !stock.take(Blocks.CHEST, 1)) {
             if (spare < 8 || !stock.take(planks, 8)) {
                 data.putString("blocked", "storage_materials");
                 return;

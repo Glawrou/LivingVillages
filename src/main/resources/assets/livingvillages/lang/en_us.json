@@ -16,5 +16,9 @@
   "livingvillages.first.6": "Yegor",
   "livingvillages.last.6": "Stone",
   "livingvillages.first.7": "Pavel",
-  "livingvillages.last.7": "Maple"
+  "livingvillages.last.7": "Maple",
+  "livingvillages.house.name": "Lumberjack Home",
+  "livingvillages.house.top": "Lumberjack",
+  "livingvillages.house.bottom": "Home",
+  "livingvillages.house.level": "Lv. %s"
 }

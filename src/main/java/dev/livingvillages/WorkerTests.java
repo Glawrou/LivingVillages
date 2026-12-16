@@ -43,7 +43,7 @@ final class WorkerTests {
             event.registerTest(harvest.key().identifier(), new FunctionGameTestInstance(harvest.key(),
                 new TestData<>(env, id, 100, 0, true)));
             event.registerTest(build.key().identifier(), new FunctionGameTestInstance(build.key(),
-                new TestData<>(env, id, 100, 0, true)));
+                new TestData<>(env, Identifier.parse("livingvillages:arena"), 100, 0, true)));
             event.registerTest(tree.key().identifier(), new FunctionGameTestInstance(tree.key(),
                 new TestData<>(env, id, 100, 0, true)));
             event.registerTest(survival.key().identifier(), new FunctionGameTestInstance(survival.key(),
@@ -151,19 +151,25 @@ final class WorkerTests {
         var level = helper.getLevel();
         var worker = helper.spawn(EntityTypes.VILLAGER, 3, 1, 3);
         var data = Worker.state(worker, level);
-        var center = helper.absolutePos(new net.minecraft.core.BlockPos(3, 0, 3));
-        var origin = center.offset(-5, 0, -5);
+        var center = helper.absolutePos(new net.minecraft.core.BlockPos(24, 3, 24));
+        var origin = center.offset(-4, 0, -4);
         data.putLong("plot", origin.asLong());
-        var stock = new net.minecraft.world.SimpleContainer(27);
+        var lot = PlotLayout.of(data);
+        level.setBlockAndUpdate(lot.bench(), Blocks.CRAFTING_TABLE.defaultBlockState());
+        new HouseSites(level, worker, data).placeChest(lot.store(), null);
+        var stock = (net.minecraft.world.level.block.entity.ChestBlockEntity)level.getBlockEntity(lot.store());
+        var materials = new net.minecraft.world.SimpleContainer(27);
         var plan = Blueprint.get(1, new Wood("oak"), 0);
         plan.bill().forEach((item, count) -> {
-            for (int i = 0; i < count; i++) stock.addItem(new net.minecraft.world.item.ItemStack(item));
+            for (int i = 0; i < count; i++) materials.addItem(new net.minecraft.world.item.ItemStack(item));
         });
+        Rebuild.transfer(materials, stock);
         var extra = new net.minecraft.world.SimpleContainer(1);
         extra.addItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_AXE));
         helper.assertTrue(!Rebuild.transfer(stock, extra), "Overwrote full chest");
         Equipment.visit(extra, data);
         helper.assertTrue(extra.isEmpty() && Equipment.axe(data).is(net.minecraft.world.item.Items.STONE_AXE), "Equip");
+        data.putBoolean("replay", true);
         var house = new Construction(worker, level, data, stock);
         for (var part : plan.parts()) {
             var pos = origin.offset(part.offset());
@@ -172,12 +178,17 @@ final class WorkerTests {
         }
         house.advance(2000);
         helper.assertTrue(data.getIntOr("tier", 0) == 1 && stock.isEmpty(), "House material balance");
-        var wall = center.offset(-2, 1, -2);
+        var sites = new HouseSites(level, worker, data);
+        helper.assertTrue(level.getBlockState(sites.bench()).is(Blocks.CRAFTING_TABLE)
+            && sites.inventory() != null && level.getBlockState(lot.store()).isAir(), "Workstations not moved");
+        var wall = origin.offset(plan.parts().stream().filter(p -> p.state().is(Blocks.OAK_PLANKS)
+            && p.offset().getY() == 0).findFirst().orElseThrow().offset());
+        house = new Construction(worker, level, data, sites.inventory());
         level.setBlockAndUpdate(wall, Blocks.AIR.defaultBlockState());
         worker.setPos(wall.getX(), wall.getY(), wall.getZ());
-        stock.addItem(new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS));
+        sites.inventory().setItem(0, new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS));
         for (int i = 0; i < plan.parts().size(); i++) house.advance(2000);
-        helper.assertTrue(stock.isEmpty() && level.getBlockState(wall).is(Blocks.OAK_PLANKS), "Wall repair");
+        helper.assertTrue(sites.inventory().isEmpty() && level.getBlockState(wall).is(Blocks.OAK_PLANKS), "Wall repair");
         data.putInt("efficiency", 80);
         data.putInt("energy", 6000);
         helper.assertTrue(Needs.speed(data) == 40, "Hunger penalty");
@@ -272,13 +283,29 @@ final class WorkerTests {
             }
         }
         helper.setBlock(3, 1, 3, Blocks.CRAFTING_TABLE);
-        for (int tier = 1; tier <= 3; tier++) {
+        for (int tier = 1; tier <= Blueprint.LAST; tier++) {
             for (int turn = 0; turn < 4; turn++) {
                 var plan = Blueprint.get(tier, new Wood("spruce"), turn);
                 helper.assertTrue(plan.bill().get(Blocks.SPRUCE_DOOR.asItem()) == 1
-                    && plan.bill().get(Blocks.SPRUCE_PLANKS.asItem()) > 0, "Invalid bill");
+                    && plan.bill().get(Blocks.SPRUCE_LOG.asItem()) > 0 && !plan.chests().isEmpty()
+                    && plan.parts().stream().noneMatch(p -> p.state().is(Blocks.STONE) || p.state().is(Blocks.DIRT)
+                    || p.state().is(Blocks.DIAMOND_ORE) || p.state().is(Blocks.DEEPSLATE_DIAMOND_ORE)), "Invalid bill");
             }
         }
+        var gear = new net.minecraft.nbt.CompoundTag();
+        for (int tier = 1; tier <= 11; tier++) {
+            gear.putInt("tier", tier - 1);
+            int rank = tier <= 3 ? 0 : tier <= 6 ? 2 : tier <= 9 ? 4 : 5;
+            gear.putInt("axe", rank - 1);
+            helper.assertTrue(Equipment.nextTier(gear) == 0, "Early upgrade " + tier);
+            gear.putInt("axe", rank);
+            helper.assertTrue(Equipment.nextTier(gear) == tier, "Missing upgrade " + tier);
+            gear.putInt("axe", 5);
+            helper.assertTrue(Equipment.nextTier(gear) == tier && Equipment.axe(gear).is(net.minecraft.world.item.Items.DIAMOND_AXE),
+                "Axe downgraded");
+        }
+        gear.putInt("tier", 11);
+        helper.assertTrue(Equipment.nextTier(gear) == 0, "Upgrade past level 11");
         var schedule = new Schedule(7, 6, 21, 80);
         var history = new net.minecraft.nbt.CompoundTag();
         history.putLong("plot", 1);

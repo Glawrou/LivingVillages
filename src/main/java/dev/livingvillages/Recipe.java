@@ -11,6 +11,9 @@ record Recipe(ItemLike output, int amount, ItemLike material, int cost, int stic
         var plank = wood.block("planks");
         return List.of(new Recipe(plank, 4, wood.block("log"), 1, 0),
             new Recipe(Items.STICK, 4, plank, 2, 0),
+            new Recipe(wood.block("sign"), 3, plank, 6, 1),
+            new Recipe(Items.CHEST, 1, plank, 8, 0),
+            new Recipe(Items.LADDER, 3, plank, 0, 7),
             new Recipe(wood.block("slab"), 6, plank, 3, 0),
             new Recipe(wood.block("stairs"), 4, plank, 6, 0),
             new Recipe(wood.block("door"), 3, plank, 6, 0),
@@ -25,7 +28,7 @@ record Recipe(ItemLike output, int amount, ItemLike material, int cost, int stic
 
     boolean craft(Container source) {
         Stock stock = new Stock(source);
-        return stock.take(material, cost) && (sticks == 0 || stock.take(Items.STICK, sticks))
+        return (cost == 0 || stock.take(material, cost)) && (sticks == 0 || stock.take(Items.STICK, sticks))
             && stock.add(List.of(new ItemStack(output, amount))) && stock.commit(() -> true);
     }
 }

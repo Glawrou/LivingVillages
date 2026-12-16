@@ -2,6 +2,10 @@
 
 ## 2026-12-16
 
+- Set minimum axes for levels 1, 4, 7 and 10. Workers keep better axes at all levels and prepare wood, signs, ladders and extra chests for each plan.
+
+- Replaced the three sample houses with eleven author-built homes. Added a repeatable NBT import, basement excavation, rotated workstations and storage, translated wall and hanging signs, and construction from outside the walls. Updated the project guides, client checks, restart fixture and server tests.
+
 - 0.0.3 changes cells and reserved roads to three blocks. Houses occupy 9 by 9 blocks. The rotated work yard has room for 20 temporary chests. Updated grid documentation, negative-coordinate checks and site tests.
 
 - 0.0.6 calculates temporary capacity, builds extra chests from surplus materials and recovers only empty boxes. Added an overflow test and updated storage notes.

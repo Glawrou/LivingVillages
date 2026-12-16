@@ -1,0 +1,143 @@
+package dev.livingvillages;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.CompoundContainer;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Переносит реальные рабочие блоки между двором и домом, сохраняя владельца и вещи. */
+final class HouseSites {
+    private final ServerLevel level;
+    private final Villager worker;
+    private final CompoundTag data;
+    private final PlotLayout layout;
+    private final Blueprint home;
+
+    HouseSites(ServerLevel level, Villager worker, CompoundTag data) {
+        this.level = level;
+        this.worker = worker;
+        this.data = data;
+        layout = PlotLayout.of(data);
+        home = data.getIntOr("tier", 0) == 0 ? null : Blueprint.current(data);
+    }
+
+    BlockPos bench() {
+        return home == null || data.contains("packed") ? layout.bench() : layout.origin().offset(home.table().offset());
+    }
+
+    static List<BlockPos> stores(CompoundTag data) {
+        var layout = PlotLayout.of(data);
+        if (data.getIntOr("tier", 0) == 0) return List.of(layout.store());
+        return Blueprint.current(data).chests().stream().map(p -> layout.origin().offset(p.offset())).toList();
+    }
+
+    List<BlockPos> stores() { return stores(data); }
+
+    Container inventory() {
+        Container all = null;
+        for (var pos : stores()) {
+            if (!level.isLoaded(pos)) return null;
+            if (level.getBlockEntity(pos) instanceof ChestBlockEntity chest
+                && chest.getPersistentData().getStringOr("livingvillages", "").equals(worker.getStringUUID())) {
+                all = all == null ? chest : new CompoundContainer(all, chest);
+            }
+        }
+        return all;
+    }
+
+    private void bind(BlockPos pos) {
+        data.putLong("bench", pos.asLong());
+        worker.getBrain().setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), pos));
+        level.getServer().execute(() -> level.getPoiManager().take(worker.getVillagerData().profession().value().heldJobSite(),
+            (type, p) -> p.equals(pos), pos, 1));
+    }
+
+    private boolean relocateTable(BlockPos source, BlockPos dest) {
+        if (source.equals(dest)) return level.getBlockState(source).is(Blocks.CRAFTING_TABLE);
+        if (!level.isLoaded(source) || !level.isLoaded(dest) || !level.getBlockState(source).is(Blocks.CRAFTING_TABLE)
+            || !level.getBlockState(dest).canBeReplaced() || !level.getFluidState(dest).isEmpty()) return false;
+        if (!level.setBlockAndUpdate(dest, Blocks.CRAFTING_TABLE.defaultBlockState())) return false;
+        if (!level.setBlockAndUpdate(source, Blocks.AIR.defaultBlockState())) {
+            level.setBlockAndUpdate(dest, Blocks.AIR.defaultBlockState());
+            return false;
+        }
+        bind(dest);
+        return true;
+    }
+
+    boolean pack() {
+        if (data.contains("packed")) return true;
+        Container source = inventory();
+        if (source == null || !source.isEmpty() || source.getContainerSize() != 27 * stores().size()) return false;
+        if (!relocateTable(bench(), layout.bench())) return false;
+        var removed = new ArrayList<BlockPos>();
+        for (var pos : stores()) {
+            if (!level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)) {
+                for (int i = 0; i < removed.size(); i++) placeChest(removed.get(i), home.chests().get(i));
+                relocateTable(layout.bench(), bench());
+                return false;
+            }
+            removed.add(pos);
+        }
+        data.putInt("packed", removed.size());
+        return true;
+    }
+
+    boolean placeChest(BlockPos pos, Blueprint.Part part) {
+        var state = part == null ? Blocks.CHEST.defaultBlockState() : part.state();
+        if (!level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)) return false;
+        var chest = (ChestBlockEntity)level.getBlockEntity(pos);
+        chest.getPersistentData().putString("livingvillages", worker.getStringUUID());
+        chest.setChanged();
+        return true;
+    }
+
+    boolean install(Blueprint plan, Container supplies) {
+        var destination = layout.origin().offset(plan.table().offset());
+        int extra = plan.chests().size() - data.getIntOr("packed", 1);
+        if (extra < 0 || !level.isLoaded(destination)) return false;
+        var cost = new Stock(supplies);
+        if (extra > 0 && !cost.take(Blocks.CHEST, extra)) return false;
+        if (home == null && (inventory() == null || supplies.getContainerSize() != 27)) return false;
+        for (var part : plan.chests()) {
+            var pos = layout.origin().offset(part.offset());
+            if (!level.isLoaded(pos) || !level.getBlockState(pos).canBeReplaced() || !level.getFluidState(pos).isEmpty()) return false;
+        }
+        if (!relocateTable(layout.bench(), destination)) return false;
+        List<BlockPos> placed = new ArrayList<>();
+        for (var part : plan.chests()) {
+            var pos = layout.origin().offset(part.offset());
+            if (!placeChest(pos, part)) {
+                placed.forEach(p -> level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+                relocateTable(destination, layout.bench());
+                return false;
+            }
+            placed.add(pos);
+        }
+        if (home == null) {
+            var dest = (ChestBlockEntity)level.getBlockEntity(placed.getFirst());
+            if (!Rebuild.transfer(supplies, dest) || !level.setBlockAndUpdate(layout.store(), Blocks.AIR.defaultBlockState())) {
+                Rebuild.transfer(dest, supplies);
+                level.setBlockAndUpdate(placed.getFirst(), Blocks.AIR.defaultBlockState());
+                relocateTable(destination, layout.bench());
+                return false;
+            }
+        } else cost.commit(() -> true);
+        data.remove("packed");
+        if (!plan.beds().isEmpty()) {
+            var bed = layout.origin().offset(plan.beds().getFirst());
+            worker.getBrain().setMemory(MemoryModuleType.HOME, GlobalPos.of(level.dimension(), bed));
+        }
+        return true;
+    }
+}

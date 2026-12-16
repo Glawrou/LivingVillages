@@ -34,12 +34,27 @@ final class Construction {
         return plan.bill();
     }
 
+    private static boolean earth(Blueprint.Part part, net.minecraft.world.level.block.state.BlockState state) {
+        return part.offset().getY() < 0 && (state.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)
+            || state.is(net.minecraft.world.level.block.Blocks.DIRT) || state.is(net.minecraft.tags.BlockTags.DIRT)
+            || state.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD) || state.is(net.minecraft.world.level.block.Blocks.GRAVEL));
+    }
+
     private boolean ready() {
-        if (plan.bill().entrySet().stream().anyMatch(e -> supplies.countItem(e.getKey()) < e.getValue())) return false;
+        if (Equipment.nextTier(data) != 1) return false;
+        for (var item : plan.bill().entrySet()) {
+            if (supplies.countItem(item.getKey()) < item.getValue()) {
+                data.putString("blocked", "missing " + item.getKey());
+                return false;
+            }
+        }
         for (var part : plan.parts()) {
             var pos = origin.offset(part.offset());
-            if (!level.isLoaded(pos) || !level.getBlockState(pos).canBeReplaced()
-                || !level.getFluidState(pos).isEmpty()) return false;
+            if (!level.isLoaded(pos) || (!level.getBlockState(pos).canBeReplaced() && !earth(part, level.getBlockState(pos)))
+                || !level.getFluidState(pos).isEmpty()) {
+                data.putString("blocked", "occupied " + part.offset() + " " + (level.isLoaded(pos) ? level.getBlockState(pos) : "unloaded"));
+                return false;
+            }
         }
         return true;
     }
@@ -52,43 +67,65 @@ final class Construction {
         }
         int index = data.getIntOr("building", data.getIntOr("inspect", 0));
         if (index >= plan.parts().size()) {
-            data.putInt("tier", data.getIntOr("target", Math.max(tier, 1)));
+            boolean installed = data.contains("building");
+            if (installed && !new HouseSites(level, worker, data).install(plan, supplies)) {
+                data.putString("blocked", "workstations");
+                return true;
+            }
+            data.putInt("tier", plan.tier());
             data.remove("target");
             data.remove("building");
             data.remove("inspect");
             data.putString("task", "idle");
-            return false;
+            return installed;
         }
         var part = plan.parts().get(index);
         var pos = origin.offset(part.offset());
         if (!level.isLoaded(pos)) return data.contains("building");
         boolean building = data.contains("building");
         var current = level.getBlockState(pos);
-        if (current.is(part.state().getBlock())) {
+        if ((!building && part.state().isAir()) || current.is(part.state().getBlock())) {
             data.putInt(building ? "building" : "inspect", index + 1);
             return building;
         }
-        if (!current.canBeReplaced() || !level.getFluidState(pos).isEmpty()) {
+        if (building && earth(part, current)) {
+            if (!Territory.around(origin).buildFromOutside(worker, origin, pos)) return true;
+            long elapsed = data.getLongOr("dig", 0) + ticks;
+            data.putLong("dig", elapsed);
+            if (elapsed < Math.ceil(30 * current.getDestroySpeed(level, pos)) * 100) return true;
+            var dug = new Stock(supplies);
+            if (!dug.add(Block.getDrops(current, level, pos, null))) {
+                data.putString("blocked", "excavation_full");
+                return false;
+            }
+            if (dug.commit(() -> level.getBlockState(pos) == current && level.setBlock(pos,
+                net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE))) {
+                data.remove("dig");
+            }
+            return true;
+        }
+        if (part.state().isAir() || !current.canBeReplaced() || !level.getFluidState(pos).isEmpty()) {
             data.putString("blocked", "occupied");
             return false;
         }
         if (part.upper() && !level.getBlockState(pos.below()).is(part.state().getBlock())) {
-            data.putInt(building ? "building" : "inspect", index - 1);
+            data.putInt(building ? "building" : "inspect", 0);
             return true;
         }
         var stock = new Stock(supplies);
-        if (!part.upper() && !stock.take(part.state().getBlock(), 1)) {
+        if (part.materials().stream().anyMatch(item -> !stock.take(item.getItem(), item.getCount()))) {
             data.putString("blocked", "materials");
             return false;
         }
-        if (!Territory.around(origin).approach(worker, pos, 1)) return true;
+        if (!Territory.around(origin).buildFromOutside(worker, origin, pos)) return true;
         data.putString("task", building ? "build" : "repair");
         WorkDisplay.show(worker, new net.minecraft.world.item.ItemStack(part.state().getBlock()));
         long time = data.getLongOr("place", 0) + ticks;
         data.putLong("place", time);
         if (time < 2000) return true;
-        int flags = part.state().getBlock() instanceof DoorBlock ? Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE : Block.UPDATE_ALL;
+        int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         if (stock.commit(() -> level.getBlockState(pos) == current && level.setBlock(pos, part.state(), flags))) {
+            if (part.state().getBlock() instanceof net.minecraft.world.level.block.SignBlock) HouseSign.write(level, pos, plan.tier());
             if (!data.getBooleanOr("replay", false)) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
             data.remove("place");
             data.remove("blocked");

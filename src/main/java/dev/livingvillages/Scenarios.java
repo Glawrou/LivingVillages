@@ -21,6 +21,7 @@ final class Scenarios {
             for (int z = 0; z < 48; z++) helper.setBlock(x, 0, z, Blocks.GRASS_BLOCK);
         }
         switch (scenario) {
+            case "catalog" -> new CatalogTest(helper).run();
             case "capacity" -> capacity(helper);
             case "terrain" -> terrain(helper);
             case "profile" -> measure(helper, new ArrayList<>(), 1);
@@ -45,6 +46,7 @@ final class Scenarios {
             for (int i = 0; i < e.getValue(); i++) chest.addItem(new net.minecraft.world.item.ItemStack(e.getKey()));
         }
         chest.addItem(new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS, 16));
+        chest.addItem(new net.minecraft.world.item.ItemStack(Blocks.CHEST));
         var rebuild = new Rebuild(worker, level, data, chest);
         helper.assertTrue(rebuild.advance(2000) && TemporaryStorage.count(data) == 2, "Initial capacity");
         var store = new TemporaryStorage(worker, level, data);
@@ -161,7 +163,7 @@ final class Scenarios {
             LOG.info("LV_CYCLE tick={} pos={} task={} bag={} data={}", tick + 500, worker.blockPosition(),
                 data.getStringOr("task", ""), worker.getInventory(), data);
             if (data.contains("plot")) {
-                var store = BlockPos.of(data.getLongOr("plot", 0)).offset(3, 0, 10);
+                var store = HouseSites.stores(data).getFirst();
                 if (level.getBlockEntity(store) instanceof net.minecraft.world.Container stock) {
                     LOG.info("LV_STOCK planks={} slabs={} logs={} path={}", stock.countItem(Blocks.OAK_PLANKS.asItem()),
                         stock.countItem(Blocks.OAK_SLAB.asItem()), stock.countItem(Blocks.OAK_LOG.asItem()), worker.getNavigation().getPath());
@@ -178,8 +180,9 @@ final class Scenarios {
             }
             if (data.getIntOr("tier", 0) == 1 && !data.contains("moving")) {
                 var plot = BlockPos.of(data.getLongOr("plot", 0));
-                var wall = plot.offset(3, 1, 3);
-                var chest = (net.minecraft.world.Container)level.getBlockEntity(plot.offset(3, 0, 10));
+                var wall = plot.offset(Blueprint.current(data).parts().stream().filter(p -> p.state().is(Blocks.OAK_PLANKS)
+                    && p.offset().getY() == 0).findFirst().orElseThrow().offset());
+                var chest = new HouseSites(level, worker, data).inventory();
                 if (!data.contains("damaged")) {
                     helper.assertTrue(level.getBlockState(wall).is(Blocks.OAK_PLANKS), "Missing original corner");
                     level.setBlockAndUpdate(wall, Blocks.AIR.defaultBlockState());
@@ -192,7 +195,8 @@ final class Scenarios {
                 }
             }
             if (data.getIntOr("tier", 0) == 2 && !data.contains("moving")) {
-                helper.assertTrue(data.getBooleanOr("repaired", false) && data.getBooleanOr("roundTrip", false), "Skipped repair or save");
+                helper.assertTrue(data.getBooleanOr("repaired", false) && data.getBooleanOr("roundTrip", false)
+                    && new HouseSites(level, worker, data).inventory().getContainerSize() == 54, "Skipped repair, storage or save");
                 helper.succeed();
             } else if (tick >= 48500) helper.fail("Upgrade incomplete");
             else observe(helper, worker, tick + 500);

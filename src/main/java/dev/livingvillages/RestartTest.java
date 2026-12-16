@@ -75,6 +75,7 @@ final class RestartTest {
         data.putLong("plot", PLOT.asLong());
         data.putLong("bench", BENCH.asLong());
         data.putInt("efficiency", 100);
+        data.putInt("axe", 0);
         data.putInt("energy", 22000);
         data.putLong("pending", 60);
         worker.setHealth(13);
@@ -83,7 +84,7 @@ final class RestartTest {
         level.setBlockAndUpdate(STORE, Blocks.CHEST.defaultBlockState());
         var chest = (ChestBlockEntity)level.getBlockEntity(STORE);
         chest.getPersistentData().putString("livingvillages", OWNER.toString());
-        chest.setItem(0, new ItemStack(Blocks.OAK_LOG, 3));
+        chest.setItem(0, new ItemStack(Blocks.OAK_LOG, 35));
         chest.setChanged();
         helper.assertTrue(CatchUp.run(worker, level, data), "Cannot start replay");
         check(helper, chest, 2);
@@ -112,7 +113,7 @@ final class RestartTest {
     }
 
     private static void check(GameTestHelper helper, ChestBlockEntity chest, int logs) {
-        helper.assertTrue(chest != null && chest.countItem(Blocks.OAK_LOG.asItem()) == logs
+        helper.assertTrue(chest != null && chest.countItem(Blocks.OAK_LOG.asItem()) == 32 + logs
             && chest.countItem(Blocks.OAK_PLANKS.asItem()) == 4 * (3 - logs), "Inventory mismatch");
     }
 }

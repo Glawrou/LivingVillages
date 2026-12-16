@@ -36,8 +36,10 @@ final class Rebuild {
     }
 
     private boolean begin(int next) {
-        if (next == 0) return false;
+        if (next <= 1) return false;
         int count = TemporaryStorage.required(chest, plan(next - 1));
+        int extra = plan(next).chests().size() - plan(next - 1).chests().size();
+        if (chest.countItem(Blocks.CHEST.asItem()) < extra) return false;
         var stock = new Stock(chest);
         if (!stock.take(wood.block("planks"), 8 * count)) return false;
         for (var e : plan(next).bill().entrySet()) {
@@ -70,15 +72,16 @@ final class Rebuild {
             return true;
         }
         if (data.contains("remove")) {
-            if (!transfer(chest, storage)) {
+            if (!data.contains("packed") && chest == null) return true;
+            if (!data.contains("packed") && !transfer(chest, storage)) {
                 temporary.expand(new CompoundContainer(chest, storage), wood, plan(data.getIntOr("target", 2)), ticks);
                 return true;
             }
-            dismantle(storage, ticks);
+            if (new HouseSites(level, worker, data).pack()) dismantle(storage, ticks);
         } else if (data.contains("target")) {
             new Construction(worker, level, data, storage).advance(ticks);
         } else {
-            temporary.recover(chest, storage);
+            if (chest != null) temporary.recover(chest, storage);
         }
         return true;
     }
@@ -98,12 +101,12 @@ final class Rebuild {
             data.putInt("remove", index - 1);
             return;
         }
-        if (!state.is(part.state().getBlock()) || !Territory.around(origin).approach(worker, pos, 1)) return;
+        if (!state.is(part.state().getBlock()) || !Territory.around(origin).buildFromOutside(worker, origin, pos)) return;
         long elapsed = ticks + data.getLongOr("break", 0);
         data.putLong("break", elapsed);
         if (elapsed < state.getDestroySpeed(level, pos) * 3000) return;
         var stock = new Stock(storage);
-        if (!part.upper() && !stock.add(List.of(new ItemStack(state.getBlock())))) {
+        if (!stock.add(part.materials())) {
             temporary.expand(storage, wood, plan(data.getIntOr("target", 2)), ticks);
             return;
         }

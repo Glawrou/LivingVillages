@@ -26,6 +26,14 @@ final class ClientCheck {
             var name = Component.translatable("livingvillages.name",
                 Component.translatable("livingvillages.first.0"), Component.translatable("livingvillages.last.0")).getString();
             check(name.equals(code.equals("ru_ru") ? "Иван Дубов" : "Ivan Oakwood"), "Wrong name " + name);
+            for (int tier = 1; tier <= 11; tier++) {
+                boolean hanging = tier >= 8;
+                var lines = HouseSign.text(tier, hanging).getMessages(false);
+                String title = (lines.get(0).getString() + " " + lines.get(1).getString()).trim();
+                check(title.equals(code.equals("ru_ru") ? "Дом лесоруба" : "Lumberjack Home"), title);
+                check(lines.get(2).getString().equals((code.equals("ru_ru") ? "ур. " : "Lv. ") + tier), "Level");
+                for (var line : lines) check(client.font.width(line) <= (hanging ? 60 : 90), "Overflow " + line);
+            }
             var skin = Identifier.parse("livingvillages:textures/entity/villager/profession/lumberjack.png");
             check(client.getResourceManager().getResource(skin).isPresent(), "Missing profession texture");
             for (var layer : java.util.List.of(ModelLayers.VILLAGER, ModelLayers.VILLAGER_NO_HAT)) {

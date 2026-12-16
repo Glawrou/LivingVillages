@@ -32,13 +32,18 @@ final class Equipment {
         }
     }
 
+    static Item required(int tier) {
+        if (tier < 1 || tier > Blueprint.LAST) throw new IllegalArgumentException("Invalid tier");
+        if (tier <= 3) return Items.WOODEN_AXE;
+        if (tier <= 6) return Items.STONE_AXE;
+        if (tier <= 9) return Items.IRON_AXE;
+        return Items.DIAMOND_AXE;
+    }
+
     static int nextTier(CompoundTag data) {
-        int rank = data.getIntOr("axe", -1);
-        return switch (data.getIntOr("tier", 0)) {
-            case 1 -> rank >= AXES.indexOf(Items.STONE_AXE) ? 2 : 0;
-            case 2 -> rank >= AXES.indexOf(Items.IRON_AXE) && data.getBooleanOr("shears", false) ? 3 : 0;
-            default -> 0;
-        };
+        int next = data.getIntOr("tier", 0) + 1;
+        if (next > Blueprint.LAST) return 0;
+        return data.getIntOr("axe", -1) >= AXES.indexOf(required(next)) ? next : 0;
     }
 
     static List<Recipe> tools(Wood wood) {

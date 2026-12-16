@@ -6,20 +6,21 @@ Use JDK 25 and run each command from the repository root. The GameTest server cr
 | --- | --- |
 | `gradlew.bat runGameTestServer` | Job competition, saved identity, schedules, territories, harvesting, recipes, chest recovery, hut cost, repair, tool selection, food, danger responses, ownership, replay accounting, changed trees and a saved queue of planting positions |
 | `gradlew.bat runGameTestServer -Pscenario=cycle` | An unemployed villager, one crafting table and a grove. The test holds the clock in working hours, saves and reloads the worker during construction, damages a finished wall and supplies a stone axe after the repair. It checks the second house and temporary storage cleanup. |
+| `gradlew.bat runGameTestServer -Pscenario=catalog` | Builds all eleven houses in order with supplied materials and navigation disabled. Checks the plan, chest capacity, sign type, translation arguments and untouched ore. |
 | `gradlew.bat runGameTestServer -Pscenario=capacity` | Two full temporary chests, protected building supplies, paid expansion and a full destination during cleanup |
 | `gradlew.bat runGameTestServer -Pscenario=terrain` | An uneven site, an unexpected chest in the way, a saved grading cursor and a check that each fill uses real dirt |
 | `gradlew.bat runGameTestServer -Pscenario=profile` | A growing group on a flat 48 by 48 test site. The server adds workers, lets them settle for 220 ticks per group and reports the last 100 ticks. |
 
 Append 0, 1, 2 or 3 to the scenario name to test a specific rotation. For example, `gradlew.bat runGameTestServer -Pscenario=cycle0` checks the original template orientation. The other numbers rotate the house clockwise in 90-degree steps.
 
-The outdoor test reached the second house by tick 23,000 in a sample run. The outdoor save check serializes the entity in the running server.
+The outdoor test reached the second house by tick 20,000 in a sample run. The outdoor save check serializes the entity in the running server.
 
 ## Restart during replay
 
 Run these commands in order. Each command starts a separate Minecraft GameTest process. The second command requires a successful first run.
 
-1. `gradlew.bat runGameTestServer -Pscenario=checkpoint` creates a test plot, an owner and a chest with three logs. It spends 20 of 60 pending work ticks and shuts down after making four planks.
-2. `gradlew.bat runGameTestServer -Pscenario=resume` copies the saved overworld into a fresh test world before loading the region. It checks the worker UUID, profession, registered land, two logs, four planks and 40 remaining work ticks. The final inventory must contain exactly 12 planks. Extra replay must do nothing. Health and hunger must stay unchanged.
+1. `gradlew.bat runGameTestServer -Pscenario=checkpoint` creates a test plot, an owner and a chest with 32 reserved logs and three extra logs. It spends 20 of 60 pending work ticks and shuts down after making four planks.
+2. `gradlew.bat runGameTestServer -Pscenario=resume` copies the saved overworld into a fresh test world before loading the region. It checks the worker UUID, profession, registered land, 34 logs, four planks and 40 remaining work ticks. The final inventory must contain 32 logs and exactly 12 planks. Extra replay must do nothing. Health and hunger must stay unchanged.
 
 GameTest resets the folders `run/lv-test-checkpoint` and `run/lv-test-resume` on their respective runs. Keep personal worlds outside those folders. The fixture uses temporary player tickets for the saved region. A separate boundary check verifies that a partially loaded area consumes no pending work and leaves the neighboring chunk unloaded. This test exercises a normal server shutdown. An interrupted disk write remains untested.
 
@@ -37,7 +38,7 @@ The last group ran out of flat space. Some workers were still searching. This sa
 
 ## Client model checks
 
-Run `gradlew.bat runClient -PclientCheck=en_us` and `gradlew.bat runClient -PclientCheck=ru_ru` separately. Each starts Minecraft in its own directory, checks the loaded name, profession texture, baked models and right-hand item transform, logs `LV_CLIENT_PASS` and exits. The test class is excluded from the release JAR.
+Run `gradlew.bat runClient -PclientCheck=en_us` and `gradlew.bat runClient -PclientCheck=ru_ru` separately. Each starts Minecraft in its own directory, checks the loaded name, sign text and line widths for every level, profession texture, baked models and right-hand item transform, logs `LV_CLIENT_PASS` and exits. The test class is excluded from the release JAR.
 
 The English client resolved the name as Ivan Oakwood. The Russian client resolved the same keys as Иван Дубов. Both checked walking, swinging, eating, sleeping and the folded arms of ordinary villagers. These checks do not open a multiplayer connection.
 
@@ -47,7 +48,7 @@ Use two clients with English and Russian selected. Compare names, arm movement, 
 
 ## Known limits
 
-- The templates use outdoor storage. Grading supports one-block differences in soil height and up to 48 edits per site. The worker skips water, rock cuts, deeper holes and sites with too little dirt.
+- Storage moves from the yard to the house. The catalog test supplies all materials directly. Autonomous outdoor construction is tested through level 2. Grading supports one-block differences in soil height and up to 48 edits per site. The worker skips water, rock cuts, deeper holes and sites with too little dirt.
 - Tree surveys check up to eight positions per step and trace the leaf distance from connected logs. The test covers a 2 by 2 trunk, a branch, a neighboring trunk and player-placed leaves. Surveys skip oversized trees above 384 logs or 1,536 leaves.
 - The replay budget is saved with the worker. Replay checks the current blocks and containers and waits for the whole work area to load. Growth attempts use the random tick speed and saved planting positions. Replay visits one seedling per step and skips replaced blocks. It caps the backlog at 128 attempts per position. There is no cross-chunk transaction journal for crashes during a world save.
-- Temporary storage starts with at least two chests and can expand to 20 on the sample plot. A full destination keeps remaining items in storage until space is available. Imported village houses are disabled.
+- Temporary storage starts with at least two chests and can expand to 20 in the work yard. A full destination keeps remaining items in storage until space is available. Imported village houses are disabled.

@@ -1,15 +1,37 @@
-# Prototype house templates
+# Lumberjack homes
 
-The mod reads three gzip-compressed NBT files. They are in [the structure folder](../src/main/resources/data/livingvillages/structure). The files are named `house1.nbt`, `house2.nbt` and `house3.nbt`. Replace the files before building the mod. Changes to a template also affect repairs in existing worlds. Use a separate test world.
+The mod includes eleven homes built in Minecraft 26.3. Each occupies nine 3 by 3 cells. Allow 9 by 15 blocks for the house, a three-block road in front and a three-block work yard behind it. The footprint rotates with the entrance.
 
-| Field | Format |
-| --- | --- |
-| `size` | Three integers in X, Y, Z order. The base must be square, 3 to 9 blocks wide. Maximum height is 12 blocks. |
-| `palette` | List of compounds with a Minecraft 26.3 `id` and optional `properties`. Use oak planks, slabs and doors. |
-| `blocks` | List of compounds with a local `pos` and a zero-based palette index in `state`. Each position may occur once. |
-| `entry` | Local position of the lower door block. |
-| `bench`, `storage`, `bed` | Reference positions in these samples. The prototype uses fixed outdoor workstations. It can use a bed already assigned by Minecraft. |
+## Import
 
-List the floor first, then walls, roof and both door halves in order. Leave air out of the list. Each block costs one matching item. The upper door half uses the same item as the lower half. The builder rotates the house around the center of its base and replaces oak with local wood.
+Keep the original files in a separate folder. Name them wood_man_house_level_1.nbt through wood_man_house_level_11.nbt. From the repository root, run the following command with the path to that folder.
 
-The home occupies nine 3 by 3 cells. Coordinates are relative to the 9 by 9 house before rotation. The table and chest use offsets (1, 0, 10) and (3, 0, 10). Temporary chests use the three rows behind the house. Three rows in front of the entrance are reserved for a future road. The mod does not place road blocks.
+~~~powershell
+uv run --no-project --with nbtlib python tools/import_houses.py "C:\path\to\structure"
+~~~
+
+The [importer](../tools/import_houses.py) checks the dimensions and sign count of all eleven files before writing compressed copies to [the structure directory](../src/main/resources/data/livingvillages/structure). Build the mod again after import.
+
+Each file measures 9 by 40 by 9 blocks. Local Y 20 is the first layer above the ground. The loader subtracts 20 from the height and rotates positions and block states around X 4, Z 4. It replaces oak with the local wood family. The loader checks the block list, positions, door, sign, workbench and chests.
+
+The importer drops natural ground, ores, outdoor air, entities and block entity data. It keeps the basement air below Y 20 and the building materials, including cobblestone, stairs and stone bricks. Ordinary stone and dirt always count as terrain. Use a distinct building block for intentional masonry. The builder digs only where the plan calls for a block or basement space. An ore in the way stops construction. The worker never recreates ore from the source world.
+
+The workbench and personal storage move from the yard to the saved positions. Levels 1–7 use wall signs and levels 8–11 use hanging signs. The server writes translation keys and a level number. Each player sees their own language, with English as the fallback.
+
+## Supplies
+
+Supply the full cost before each upgrade. The worker reuses the workbench and existing chests. Each double chest counts as two blocks. The worker can craft wooden parts, regular signs, ladders and extra chests. One bed item covers both halves. Give the worker shears for leaves or supply the leaves yourself. Hanging signs and leaves must match the local wood.
+
+| Level | Chest blocks | Other supplies |
+| --- | --- | --- |
+| 1–3 | 1, 2, 4 | None |
+| 4 | 4 | 64 cobblestone, 8 torches, 1 white bed |
+| 5 | 4 | 86 cobblestone, 8 torches, 1 white bed |
+| 6 | 6 | 115 cobblestone, 8 torches, 2 white beds, 1 fletching table |
+| 7 | 6 | 120 cobblestone, 8 torches, 2 white beds, 1 fletching table |
+| 8 | 6 | 162 cobblestone, 1 cobblestone stair, 24 leaves, 8 lanterns and the common items below |
+| 9 | 8 | 185 cobblestone, 1 cobblestone stair, 61 leaves, 13 lanterns, 1 white carpet and the common items below |
+| 10 | 8 | 104 cobblestone, 1 stone stair, 49 leaves, 13 lanterns, 1 flower pot, 1 dandelion and the common items below |
+| 11 | 8 | 104 cobblestone, 66 stone bricks, 1 stone stair, 149 leaves, 19 lanterns, 1 flower pot, 1 dandelion and the common items below |
+
+Levels 8–11 also need 2 white beds, 1 fletching table and 1 hanging sign each.

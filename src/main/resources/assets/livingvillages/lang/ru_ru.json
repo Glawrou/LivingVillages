@@ -16,5 +16,9 @@
   "livingvillages.first.6": "Егор",
   "livingvillages.last.6": "Каменев",
   "livingvillages.first.7": "Павел",
-  "livingvillages.last.7": "Клёнов"
+  "livingvillages.last.7": "Клёнов",
+  "livingvillages.house.name": "Дом лесоруба",
+  "livingvillages.house.top": "Дом",
+  "livingvillages.house.bottom": "лесоруба",
+  "livingvillages.house.level": "ур. %s"
 }

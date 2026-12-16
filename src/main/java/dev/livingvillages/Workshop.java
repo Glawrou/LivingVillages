@@ -19,6 +19,7 @@ final class Workshop implements Economy {
     private final Villager worker;
     private final ServerLevel level;
     private final CompoundTag data;
+    private final HouseSites sites;
     private final BlockPos bench;
     private final BlockPos store;
     private final Territory area;
@@ -30,15 +31,10 @@ final class Workshop implements Economy {
         this.data = data;
         var plot = BlockPos.of(data.getLongOr("plot", 0));
         area = Territory.around(plot);
-        bench = PlotLayout.of(data).bench();
-        store = PlotLayout.of(data).store();
+        sites = new HouseSites(level, worker, data);
+        bench = sites.bench();
+        store = sites.stores().stream().min(java.util.Comparator.comparingDouble(pos -> pos.distSqr(bench))).orElseThrow();
         wood = new Wood(data.getStringOr("wood", "oak"));
-    }
-
-    private ChestBlockEntity chest() {
-        if (level.getBlockEntity(store) instanceof ChestBlockEntity chest
-            && chest.getPersistentData().getStringOr("livingvillages", "").equals(worker.getStringUUID())) return chest;
-        return null;
     }
 
     private boolean timed(String task, long ticks) {
@@ -78,16 +74,17 @@ final class Workshop implements Economy {
 
     static void close(Villager worker, ServerLevel level, CompoundTag data) {
         if (!data.contains("lid") || data.getLongOr("lid", 0) > level.getGameTime()) return;
-        var pos = PlotLayout.of(data).store();
+        var pos = BlockPos.of(data.getLongOr("lidAt", PlotLayout.of(data).store().asLong()));
         if (!level.isLoaded(pos)) return;
         level.blockEvent(pos, Blocks.CHEST, 1, ChestBlockEntity.getOpenCount(level, pos));
         data.remove("lid");
     }
 
-    private void deposit(ChestBlockEntity chest) {
+    private void deposit(Container chest) {
         if (!data.getBooleanOr("replay", false)) {
             level.blockEvent(store, Blocks.CHEST, 1, 1);
             data.putLong("lid", level.getGameTime() + 12);
+            data.putLong("lidAt", store.asLong());
         }
         var bag = worker.getInventory();
         for (int i = 0; i < bag.getContainerSize(); i++) {
@@ -108,7 +105,8 @@ final class Workshop implements Economy {
     @Override
     public boolean advance(long workTicks) {
         if (!level.isLoaded(bench) || !level.isLoaded(store)) return true;
-        var chest = chest();
+        Container chest = sites.inventory();
+        if (data.contains("moving")) return new Rebuild(worker, level, data, chest).advance(workTicks);
         var bag = worker.getInventory();
         Container all = chest == null ? bag : new CompoundContainer(chest, bag);
         if (!level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) {
@@ -118,7 +116,9 @@ final class Workshop implements Economy {
         if (chest == null) return restore(bag, store, false, workTicks);
         boolean full = data.getBooleanOr("full", false);
         var rebuild = new Rebuild(worker, level, data, chest);
-        if (data.contains("moving")) return rebuild.advance(workTicks);
+        if (data.getIntOr("tier", 0) > 0 && chest.getContainerSize() < 27 * sites.stores().size()) {
+            if (repairChest(chest, workTicks)) return true;
+        }
         var house = new Construction(worker, level, data, chest);
         if (house.advance(workTicks)) return true;
         if (!full && (data.contains("tree") || data.getBooleanOr("plant", false))) return false;
@@ -128,35 +128,83 @@ final class Workshop implements Economy {
             deposit(chest);
             if (data.getBooleanOr("full", false)) return true;
         }
-        if (!area.approach(worker, store, 1)) return true;
+        if (!data.contains("crafting") && !area.approach(worker, store, 1)) return true;
         Equipment.visit(chest, data);
         if (rebuild.advance(workTicks)) return true;
-        int upgrade = Equipment.nextTier(data);
-        if (data.getIntOr("tier", 0) > 0) {
-            for (var tool : Equipment.tools(wood)) {
-                if (tool.output() == Items.WOODEN_AXE && data.contains("axe")) continue;
-                if (chest.countItem(tool.output().asItem()) == 0 && tool.ready(chest)) {
-                    if (timed("tool_" + tool.output(), workTicks)) tool.craft(chest);
-                    return true;
-                }
-            }
-        }
-        for (var recipe : Recipe.supplies(wood)) {
-            int target = recipe.output() == wood.block("planks") ? 64 : Integer.getInteger("livingvillages.stock", 8);
-            if (data.getIntOr("tier", 0) == 0) {
-                target = house.bill().getOrDefault(recipe.output().asItem(), 0);
-                if (recipe.output() == wood.block("planks")) target += 24;
-            }
-            if (upgrade > 0) {
-                var bill = Blueprint.get(upgrade, wood, data.getIntOr("rotation", 0)).bill();
-                target = bill.getOrDefault(recipe.output().asItem(), 0);
-                if (recipe.output() == wood.block("planks")) target += 32;
-            }
-            if (chest.countItem(recipe.output().asItem()) >= target || !recipe.ready(chest)) continue;
+        var recipe = production(chest, house);
+        if (recipe != null) {
+            data.putBoolean("crafting", true);
             if (!area.approach(worker, bench, 1)) return true;
             if (timed("craft_" + recipe.output(), workTicks)) recipe.craft(chest);
             return true;
         }
-        return chest.countItem(wood.block("log").asItem()) >= 64 || !new Stock(chest).add(java.util.List.of(new ItemStack(wood.block("log"))));
+        data.remove("crafting");
+        int reserve = 64;
+        int next = Equipment.nextTier(data);
+        if (next > 0) reserve = Math.max(reserve, plan(next).bill().getOrDefault(wood.block("log").asItem(), 0) + 1);
+        return chest.countItem(wood.block("log").asItem()) >= reserve
+            || !new Stock(chest).add(java.util.List.of(new ItemStack(wood.block("log"))));
+    }
+
+    private boolean repairChest(Container chest, long ticks) {
+        for (var part : Blueprint.current(data).chests()) {
+            var pos = PlotLayout.of(data).origin().offset(part.offset());
+            if (!level.isLoaded(pos) || !level.getBlockState(pos).isAir()) continue;
+            var stock = new Stock(chest);
+            if (!stock.take(Blocks.CHEST, 1) && !stock.take(wood.block("planks"), 8)) return false;
+            if (area.approach(worker, pos, 1) && timed("chest", ticks)) stock.commit(() -> sites.placeChest(pos, part));
+            return true;
+        }
+        return false;
+    }
+
+    private Blueprint plan(int tier) {
+        return Blueprint.get(tier, wood, data.getIntOr("rotation", 0));
+    }
+
+    private Recipe production(Container chest, Construction house) {
+        int tier = data.getIntOr("tier", 0);
+        var recipes = Recipe.supplies(wood);
+        if (!data.contains("axe")) {
+            var axe = Equipment.tools(wood).getFirst();
+            if (axe.ready(chest)) return axe;
+            if (chest.countItem(Items.STICK) < 2 && recipes.get(1).ready(chest)) return recipes.get(1);
+            return recipes.getFirst().ready(chest) ? recipes.getFirst() : null;
+        }
+        int next = Equipment.nextTier(data);
+        if (next > 0 && !externalsReady(chest, plan(next), recipes)) next = 0;
+        var bill = next == 0 ? house.bill() : plan(next).bill();
+        if (tier > 0 && next == 0) {
+            for (var tool : Equipment.tools(wood)) {
+                if (tool.output() != Items.WOODEN_AXE && chest.countItem(tool.output().asItem()) == 0
+                    && tool.ready(chest)) return tool;
+            }
+        }
+        for (var recipe : recipes) {
+            var item = recipe.output().asItem();
+            int target = item == wood.block("planks").asItem() ? 64 : Integer.getInteger("livingvillages.stock", 8);
+            if (next > 0) {
+                target = bill.getOrDefault(item, 0);
+                if (item == wood.block("planks").asItem()) {
+                    if (chest.countItem(wood.block("log").asItem()) <= bill.getOrDefault(wood.block("log").asItem(), 0)) continue;
+                    if (tier > 0) target += 8 * TemporaryStorage.required(chest, plan(tier));
+                    target += 8;
+                }
+                if (item == Items.STICK) target = 8;
+                if (item == Items.CHEST && tier > 0) target = plan(next).chests().size() - plan(tier).chests().size();
+            } else if (item == Items.CHEST) target = 0;
+            if (chest.countItem(item) < target && recipe.ready(chest)) return recipe;
+        }
+        return null;
+    }
+
+    private boolean externalsReady(Container chest, Blueprint target, java.util.List<Recipe> recipes) {
+        for (var e : target.bill().entrySet()) {
+            var item = e.getKey();
+            if (item == wood.block("log").asItem() || item == wood.block("leaves").asItem()
+                || recipes.stream().anyMatch(r -> r.output().asItem() == item)) continue;
+            if (chest.countItem(item) < e.getValue()) return false;
+        }
+        return true;
     }
 }

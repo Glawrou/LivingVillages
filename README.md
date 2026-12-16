@@ -11,7 +11,8 @@ The prototype targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25
 1. Install Java 25 and NeoForge 26.3.0.88 for Minecraft 26.3.
 2. Put `build/libs/livingvillages-0.1.0.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
 3. Start a test world. Place a crafting table near an unemployed adult villager in a flat area with oak trees. Leave space for the plot and its entrance. Wait for work hours.
-4. Check the personal chest. Supply a new, unenchanted stone axe for the second house. Supply an iron axe and shears for the third. Keep the items unnamed.
+4. The worker makes a wooden axe for levels 1–3. Put a stone axe in the personal chest for level 4, an iron axe for level 7 and a diamond axe for level 10. A better axe works at any level. Use new, unnamed and unenchanted tools.
+5. Supply [materials from outside the workshop](docs/BLUEPRINTS.md) starting at level 4. Shears help gather leaves. The last house is level 11.
 
 ## Testing and settings
 
@@ -32,7 +33,7 @@ Use JVM options on the server, for example `-Dlivingvillages.stock=12`. These ar
 ## Project files
 
 - Read the [test report and limits](docs/TESTING.md) before playing.
-- See the [blueprint format](docs/BLUEPRINTS.md) for the sample houses.
+- See the [blueprint format](docs/BLUEPRINTS.md) for all eleven houses.
 
 - Read the [game design document](docs/GDD.md) for the rules of the first prototype and the questions that still need answers.
 - Read the [roadmap](docs/ROADMAP.md) for the planned steps and how to check each one.

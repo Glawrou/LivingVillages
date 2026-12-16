@@ -57,6 +57,32 @@ record Territory(int x, int z) {
         }
     }
 
+    boolean buildFromOutside(Villager worker, BlockPos origin, BlockPos target) {
+        if (worker.getPersistentData().getCompoundOrEmpty("livingvillages").getBooleanOr("replay", false)) return true;
+        var bounds = new net.minecraft.world.phys.AABB(origin).expandTowards(8, 0, 8).inflate(0, 30, 0);
+        var nav = worker.getNavigation();
+        if (!bounds.contains(worker.position()) && !new net.minecraft.world.phys.AABB(target).intersects(worker.getBoundingBox())
+            && target.atY(worker.blockPosition().getY()).closerToCenterThan(worker.position(), 6.5)) {
+            nav.stop();
+            return true;
+        }
+        if (worker.tickCount % 10 != 0 && !nav.isDone()) return false;
+        var options = new java.util.HashSet<BlockPos>();
+        for (int i = 0; i < PlotLayout.SIZE; i++) {
+            for (int edge : new int[]{-1, PlotLayout.SIZE}) {
+                options.add(origin.offset(edge, 0, i));
+                options.add(origin.offset(i, 0, edge));
+            }
+        }
+        options.removeIf(p -> !contains(p) || p.distSqr(target.atY(p.getY())) > 36);
+        if (new net.minecraft.world.phys.AABB(target).intersects(worker.getBoundingBox())) {
+            options.remove(worker.blockPosition());
+        }
+        var path = nav.createPath(options, 0);
+        if (path != null) nav.moveTo(path, 1);
+        return false;
+    }
+
     boolean approach(Villager worker, BlockPos target, double speed) {
         if (!contains(target)) return false;
         if (worker.getPersistentData().getCompoundOrEmpty("livingvillages").getBooleanOr("replay", false)) return true;
@@ -123,6 +149,7 @@ record Territory(int x, int z) {
     }
 
     static void moveBench(Villager worker, ServerLevel level, CompoundTag data, BlockPos plot) {
+        if (data.getIntOr("tier", 0) > 0) return;
         var bench = BlockPos.of(data.getLongOr("bench", plot.asLong()));
         var dest = PlotLayout.of(data).bench();
         if (bench.equals(dest) || !level.hasChunkAt(bench) || !level.hasChunkAt(dest)
