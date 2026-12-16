@@ -18,17 +18,23 @@ final class Equipment {
     }
 
     static void visit(Container chest, CompoundTag data) {
+        int best = data.getIntOr("axe", -1);
+        int slot = -1;
         for (int i = 0; i < chest.getContainerSize(); i++) {
             ItemStack stack = chest.getItem(i);
             if (stack.isEmpty() || stack.isDamaged() || stack.isEnchanted() || stack.has(DataComponents.CUSTOM_NAME)) continue;
             int rank = AXES.indexOf(stack.getItem());
-            if (rank > data.getIntOr("axe", -1)) {
-                data.putInt("axe", rank);
-                chest.removeItem(i, 1);
+            if (rank > best) {
+                best = rank;
+                slot = i;
             } else if (stack.is(Items.SHEARS) && !data.getBooleanOr("shears", false)) {
                 data.putBoolean("shears", true);
                 chest.removeItem(i, 1);
             }
+        }
+        if (slot >= 0) {
+            data.putInt("axe", best);
+            chest.removeItem(slot, 1);
         }
     }
 

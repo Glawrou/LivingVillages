@@ -14,6 +14,8 @@ The [importer](../tools/import_houses.py) checks the dimensions and sign count o
 
 Each file measures 9 by 40 by 9 blocks. Local Y 20 is the first layer above the ground. The loader subtracts 20 from the height and rotates positions and block states around X 4, Z 4. It replaces oak with the local wood family. The loader checks the block list, positions, door, sign, workbench and chests.
 
+The first four source files contain a floor one block below the surface and no underground air. Level 5 has 29 underground air blocks. Levels 6–11 have 47 each. Their deepest building blocks are five blocks below the surface. The worker follows these shapes without excavating the whole lower half.
+
 The importer drops natural ground, ores, outdoor air, entities and block entity data. It keeps the basement air below Y 20 and the building materials, including cobblestone, stairs and stone bricks. Ordinary stone and dirt always count as terrain. Use a distinct building block for intentional masonry. The builder digs only where the plan calls for a block or basement space. An ore in the way stops the upgrade before the worker takes down the old house. The worker never recreates ore from the source world.
 
 The workbench and personal storage move from the yard to the saved positions. Levels 1–7 use wall signs and levels 8–11 use hanging signs. The server writes translation keys and a level number. Each player sees their own language, with English as the fallback.

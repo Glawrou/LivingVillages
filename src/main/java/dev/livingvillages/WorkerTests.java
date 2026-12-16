@@ -293,6 +293,13 @@ final class WorkerTests {
             }
         }
         var gear = new net.minecraft.nbt.CompoundTag();
+        var tools = new net.minecraft.world.SimpleContainer(2);
+        tools.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_AXE));
+        tools.setItem(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_AXE));
+        Equipment.visit(tools, gear);
+        helper.assertTrue(Equipment.axe(gear).is(net.minecraft.world.item.Items.DIAMOND_AXE)
+            && tools.getItem(0).is(net.minecraft.world.item.Items.STONE_AXE) && tools.getItem(1).isEmpty(),
+            "Only the best axe should leave storage");
         for (int tier = 1; tier <= 11; tier++) {
             gear.putInt("tier", tier - 1);
             int rank = tier <= 3 ? 0 : tier <= 6 ? 2 : tier <= 9 ? 4 : 5;

@@ -21,7 +21,7 @@ final class Scenarios {
             for (int z = 0; z < 48; z++) helper.setBlock(x, 0, z, Blocks.GRASS_BLOCK);
         }
         switch (scenario) {
-            case "catalog" -> new CatalogTest(helper).run();
+            case "catalog", "supply" -> new CatalogTest(helper).run(scenario.equals("supply"));
             case "capacity" -> capacity(helper);
             case "terrain" -> terrain(helper);
             case "profile" -> measure(helper, new ArrayList<>(), 1);
@@ -40,6 +40,10 @@ final class Scenarios {
         data.putInt("tier", 1);
         data.putInt("axe", 2);
         helper.assertTrue(Plots.of(level).reserve(worker.getUUID(), plot), "Plot unavailable");
+        for (var part : Blueprint.current(data).footprint()) {
+            level.setBlock(plot.offset(part.offset()), part.state(),
+                net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE);
+        }
         var chest = new net.minecraft.world.SimpleContainer(27);
         var plan = Blueprint.get(2, new Wood("oak"), 0);
         for (var e : plan.bill().entrySet()) {

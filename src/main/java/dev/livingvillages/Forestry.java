@@ -131,7 +131,8 @@ final class Forestry implements Economy {
         }
         data.remove("approachTicks");
         boolean shear = !log && data.getIntOr("tier", 0) >= 3 && data.getBooleanOr("shears", false)
-            && worker.getInventory().countItem(state.getBlock().asItem()) < 16;
+            && state.is(wood.block("leaves"))
+            && worker.getInventory().countItem(state.getBlock().asItem()) < data.getIntOr("leafDemand", 0);
         var tool = shear ? new ItemStack(net.minecraft.world.item.Items.SHEARS) : Equipment.axe(data);
         if (log || shear) {
             WorkDisplay.show(worker, tool);

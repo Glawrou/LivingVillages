@@ -141,8 +141,16 @@ final class Workshop implements Economy {
         data.remove("crafting");
         int reserve = 64;
         int next = Equipment.nextTier(data);
-        if (next > 0) reserve = Math.max(reserve, plan(next).bill().getOrDefault(wood.block("log").asItem(), 0) + 1);
-        return chest.countItem(wood.block("log").asItem()) >= reserve
+        int leaves = Integer.getInteger("livingvillages.stock", 8);
+        if (next > 0) {
+            var bill = plan(next).bill();
+            reserve = Math.max(reserve, bill.getOrDefault(wood.block("log").asItem(), 0) + 1);
+            leaves = Math.max(leaves, bill.getOrDefault(wood.block("leaves").asItem(), 0));
+        }
+        int missing = leaves - chest.countItem(wood.block("leaves").asItem());
+        data.putInt("leafDemand", Math.clamp(missing, 0, 16));
+        boolean needLeaves = missing > 0 && data.getIntOr("tier", 0) >= 3 && data.getBooleanOr("shears", false);
+        return (!needLeaves && chest.countItem(wood.block("log").asItem()) >= reserve)
             || !new Stock(chest).add(java.util.List.of(new ItemStack(wood.block("log"))));
     }
 

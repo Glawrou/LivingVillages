@@ -7,13 +7,14 @@ Use JDK 25 and run each command from the repository root. The GameTest server cr
 | `gradlew.bat runGameTestServer` | Job competition, saved identity, schedules, territories, harvesting, recipes, chest recovery, hut cost, repair, tool selection, food, danger responses, ownership, replay accounting, changed trees and a saved queue of planting positions |
 | `gradlew.bat runGameTestServer -Pscenario=cycle` | An unemployed villager, one crafting table and a grove. The test holds the clock in working hours, saves and reloads the worker during construction, damages a finished wall and supplies a stone axe after the repair. It checks the second house and temporary storage cleanup. |
 | `gradlew.bat runGameTestServer -Pscenario=catalog` | Builds all eleven houses in order with supplied materials and navigation disabled. Checks the plan, chest capacity, sign type, translation arguments and untouched ore. An ore in the future basement must stop the upgrade before dismantling or spending planks. |
+| `gradlew.bat runGameTestServer -Pscenario=supply` | Simulates log deliveries and external supplies for all levels. The workshop crafts the wooden parts and carries surplus into the next upgrade. Navigation is disabled. |
 | `gradlew.bat runGameTestServer -Pscenario=capacity` | Two full temporary chests, protected building supplies, paid expansion and a full destination during cleanup |
 | `gradlew.bat runGameTestServer -Pscenario=terrain` | An uneven site, an unexpected chest in the way, a saved grading cursor and a check that each fill uses real dirt |
 | `gradlew.bat runGameTestServer -Pscenario=profile` | A growing group on a flat 48 by 48 test site. The server adds workers, lets them settle for 220 ticks per group and reports the last 100 ticks. |
 
 Append 0, 1, 2 or 3 to the scenario name to test a specific rotation. For example, `gradlew.bat runGameTestServer -Pscenario=cycle0` checks the original template orientation. The other numbers rotate the house clockwise in 90-degree steps.
 
-The outdoor test reached the second house by tick 20,000 in a sample run. The outdoor save check serializes the entity in the running server.
+All four rotations reached the second house in separate runs. The outdoor save check serializes the entity in the running server.
 
 ## Restart during replay
 
@@ -30,9 +31,9 @@ Minecraft 26.3, NeoForge 26.3.0.88, Microsoft OpenJDK 25.0.4 on Windows. These a
 
 | Workers | Plots assigned | Mean ms per tick | 95th percentile ms | Used heap MiB |
 | --- | --- | --- | --- | --- |
-| 1 | 1 | 0.75 | 1.43 | 365 |
-| 10 | 10 | 1.44 | 2.00 | 391 |
-| 50 | 24 | 3.82 | 5.69 | 472 |
+| 1 | 1 | 0.77 | 1.39 | 514 |
+| 10 | 10 | 1.00 | 1.24 | 585 |
+| 50 | 26 | 3.37 | 4.70 | 410 |
 
 The last group ran out of flat space. Some workers were still searching. This sample does not measure 50 mature farms or long-term memory use.
 

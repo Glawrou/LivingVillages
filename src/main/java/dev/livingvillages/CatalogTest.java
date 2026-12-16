@@ -34,7 +34,7 @@ final class CatalogTest {
         data.putBoolean("replay", true);
     }
 
-    void run() {
+    void run(boolean rawMaterials) {
         helper.assertTrue(Plots.of(level).reserve(worker.getUUID(), origin), "Plot");
         for (int y = 1; y <= 19; y++) {
             for (int x = 16; x <= 24; x++) {
@@ -50,13 +50,40 @@ final class CatalogTest {
         for (int tier = 1; tier <= Blueprint.LAST; tier++) {
             var plan = Blueprint.get(tier, new Wood("oak"), 0);
             var stock = new HouseSites(level, worker, data).inventory();
-            furnish(stock, plan);
-            if (tier == 5) checkObstruction(stock, plan);
-            build(stock, plan);
+            if (rawMaterials) {
+                produce(stock, plan);
+            } else {
+                furnish(stock, plan);
+                if (tier == 5) checkObstruction(stock, plan);
+                build(stock, plan);
+            }
             verify(plan);
             helper.assertTrue(level.getBlockState(untouched).is(Blocks.DIAMOND_ORE), "Changed natural ore");
         }
         helper.succeed();
+    }
+
+    // Подменяем только добычу брёвен и поставки извне. Мастерская сама готовит весь деревянный комплект.
+    private void produce(Container stock, Blueprint plan) {
+        var recipes = Recipe.supplies(new Wood("oak"));
+        var supplies = new Stock(stock);
+        for (var e : plan.bill().entrySet()) {
+            if (e.getKey() == Blocks.OAK_LOG.asItem()
+                || recipes.stream().anyMatch(recipe -> recipe.output().asItem() == e.getKey())) continue;
+            for (int i = stock.countItem(e.getKey()); i < e.getValue(); i++) {
+                helper.assertTrue(supplies.add(java.util.List.of(new ItemStack(e.getKey()))), "External supplies");
+            }
+        }
+        supplies.commit(() -> true);
+        for (int i = 0; i < 5000; i++) {
+            if (!new Workshop(worker, level, data).advance(50000)) {
+                var logs = new Stock(stock);
+                helper.assertTrue(logs.add(java.util.List.of(new ItemStack(Blocks.OAK_LOG, 6)))
+                    && logs.commit(() -> true), "No room for logs");
+            }
+            if (data.getIntOr("tier", 0) == plan.tier() && !data.contains("moving")) return;
+        }
+        helper.fail("Production stalled at " + plan.tier() + " " + data);
     }
 
     private void furnish(Container stock, Blueprint plan) {

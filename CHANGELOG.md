@@ -2,6 +2,10 @@
 
 ## 2026-12-16
 
+- Documented the underground layers in the original files, outdoor runs for all four rotations and new load measurements for 1, 10 and 50 workers.
+
+- Take only the best eligible axe from storage and gather leaves according to demand. Added a mixed-axe check, a real house to the capacity fixture and a workshop supply test for all eleven upgrades.
+
 - Check the existing house and the entire new footprint before dismantling. The catalog test now places ore at the future basement workbench and verifies that the old house and stock stay intact.
 
 - Set minimum axes for levels 1, 4, 7 and 10. Workers keep better axes at all levels and prepare wood, signs, ladders and extra chests for each plan.
