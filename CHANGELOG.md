@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- Added a daily routine test for sleep, healing, meals, weather, actual death drops and a successor who inherits both chests and equips a stored axe.
+
 - Moved worker poses to the NeoForge render state event so a frame reset no longer clears them. Shared the name formatter and added a two-client test for one worker, translated signs, right-click interaction and the rendered tool. Documented its isolated Gradle runs and PowerShell launcher.
 
 - Documented the underground layers in the original files, outdoor runs for all four rotations and new load measurements for 1, 10 and 50 workers.
