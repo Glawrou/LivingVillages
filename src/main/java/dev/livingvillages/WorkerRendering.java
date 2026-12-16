@@ -20,6 +20,7 @@ final class WorkerRendering {
 
     private static void capture(Villager entity, VillagerRenderState state) {
         if (!Worker.matches(entity)) return;
+        if (DebugOverlay.enabled()) state.nameTag = null;
         var activity = Activity.action(Activity.view(entity));
         if (state.hasPose(net.minecraft.world.entity.Pose.SLEEPING)) {
             state.bedOrientation = Resting.facing(entity, Activity.view(entity));

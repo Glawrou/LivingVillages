@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Added a rebindable F6 overlay with stable per-worker colors, English activity labels and translucent outlines for workers, sleep positions, workbenches and storage.
+
 - Choose a bed or covered floor space beside the bench for sleep. Align the body with its hitbox and name, close the eyes, fold the arms and prevent pushing. Added occasional open-eyed rest on bare grass.
 
 - Clear snow, plants and natural leaves at building positions. Use a reusable work lead to guide loose animals off the site before placing blocks. Leave pets, riders and existing leashes alone.

@@ -1,6 +1,7 @@
 package dev.livingvillages;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -34,6 +35,18 @@ final class Activity {
         for (String key : new String[]{"activity", "plot", "rotation", "bench", "tier", "wood", "sleep", "facing", "packed", "boxes", "blocked"}) {
             if (data.contains(key)) next.put(key, data.get(key).copy());
         }
+        if (data.contains("plot")) {
+            if (data.contains("boxes")) {
+                long[] boxes = new long[TemporaryStorage.count(data)];
+                for (int i = 0; i < boxes.length; i++) boxes[i] = TemporaryStorage.position(data, i).asLong();
+                next.putLongArray("stores", boxes);
+            } else next.putLongArray("stores", HouseSites.stores(data).stream().mapToLong(BlockPos::asLong).toArray());
+            if (data.getIntOr("tier", 0) > 0 && !data.contains("sleep")) {
+                var beds = Blueprint.current(data).beds();
+                if (!beds.isEmpty()) next.putLong("sleep", PlotLayout.of(data).origin().offset(beds.getFirst()).asLong());
+            }
+        }
+        if (data.contains("unreachable")) next.putString("blocked", "no path");
         if (!next.equals(previous)) worker.setData(VIEW, next);
     }
 }
