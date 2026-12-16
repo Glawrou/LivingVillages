@@ -13,6 +13,8 @@ import net.minecraft.world.level.block.state.BlockState;
 final class WorkAction {
     static void look(Villager worker, CompoundTag data, BlockPos pos) {
         if (!data.getBooleanOr("replay", false)) {
+            double dx = pos.getX() + .5 - worker.getX(), dz = pos.getZ() + .5 - worker.getZ();
+            if (dx * dx + dz * dz > .01) worker.setYBodyRot((float)Math.toDegrees(Math.atan2(-dx, dz)));
             worker.getLookControl().setLookAt(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5, 75, 75);
         }
     }
@@ -23,6 +25,7 @@ final class WorkAction {
         var sound = previous.getSoundType(level, pos, worker);
         level.playSound(null, pos, sound.getBreakSound(), SoundSource.BLOCKS,
             (sound.getVolume() + 1) / 2, sound.getPitch() * .8f);
+        if (!WorkDisplay.visible(worker).isEmpty()) data.putLong("hideItem", level.getGameTime() + 6);
         worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
     }
 }

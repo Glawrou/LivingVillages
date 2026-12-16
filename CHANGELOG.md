@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Skip the full canopy scan when the worker does not need leaves. Recognize adjacent trunks rooted in grass, face work targets and keep the tool visible through the strike.
+
 - Check live chest menus before moving storage. Deposit partial stacks into reachable chests, update only changed slots and retry full storage once a second. Use the upgrade difference for spare planks and check support under work positions.
 
 - Right-clicking a registered home sign opens a read-only two-tab screen with local item names, progress bars, axe requirement, resident name, profession and activity. Added server updates and English and Russian translations.

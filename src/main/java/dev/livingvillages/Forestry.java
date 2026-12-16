@@ -53,7 +53,9 @@ final class Forestry implements Economy {
             if (top.getY() - base.getY() < 2 || (!ground.is(BlockTags.DIRT) && !ground.is(Blocks.GRASS_BLOCK) && !ground.is(Blocks.DIRT)
                 && !ground.is(Blocks.MANGROVE_ROOTS) && !ground.is(Blocks.MUDDY_MANGROVE_ROOTS))) continue;
             if (!claim(base)) continue;
-            plots.survey(worker.getUUID(), new TreeSurvey(level, base, area));
+            boolean harvestLeaves = data.getBooleanOr("shears", false) && data.getIntOr("tier", 0) >= 3
+                && data.getIntOr("leafDemand", 0) > worker.getInventory().countItem(wood.block("leaves").asItem());
+            plots.survey(worker.getUUID(), new TreeSurvey(level, base, area, harvestLeaves));
             data.putInt("scan", cursor % 2304);
             return;
         }

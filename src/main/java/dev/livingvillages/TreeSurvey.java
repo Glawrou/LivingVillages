@@ -16,6 +16,7 @@ import java.util.*;
 final class TreeSurvey {
     private final BlockPos base;
     private final Block trunk;
+    private final boolean harvestLeaves;
     private final Territory area;
     private final Set<BlockPos> roots = new HashSet<>();
     private final List<BlockPos> logs = new ArrayList<>();
@@ -26,6 +27,11 @@ final class TreeSurvey {
     private boolean invalid;
 
     TreeSurvey(ServerLevel level, BlockPos base, Territory area) {
+        this(level, base, area, true);
+    }
+
+    TreeSurvey(ServerLevel level, BlockPos base, Territory area, boolean harvestLeaves) {
+        this.harvestLeaves = harvestLeaves;
         this.base = base;
         this.area = area;
         trunk = level.getBlockState(base).getBlock();
@@ -36,12 +42,16 @@ final class TreeSurvey {
         logs.addAll(roots);
     }
 
+    private static boolean soil(BlockState state) {
+        return state.is(BlockTags.DIRT) || state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT);
+    }
+
     private void findSquare(ServerLevel level) {
         for (int x : new int[]{-1, 1}) {
             for (int z : new int[]{-1, 1}) {
                 var rest = List.of(base.offset(x, 0, 0), base.offset(0, 0, z), base.offset(x, 0, z));
                 if (rest.stream().allMatch(p -> accessible(level, p) && level.getBlockState(p).is(trunk)
-                    && level.getBlockState(p.above()).is(trunk) && level.getBlockState(p.below()).is(BlockTags.DIRT))) {
+                    && level.getBlockState(p.above()).is(trunk) && soil(level.getBlockState(p.below())))) {
                     roots.addAll(rest);
                     return;
                 }
@@ -57,7 +67,7 @@ final class TreeSurvey {
         if (roots.contains(p.atY(base.getY()))) return false;
         BlockPos q = p;
         while (q.getY() >= base.getY() - 3 && level.getBlockState(q.below()).is(trunk)) q = q.below();
-        return level.getBlockState(q.below()).is(BlockTags.DIRT);
+        return soil(level.getBlockState(q.below()));
     }
 
     private void branches(ServerLevel level, BlockPos log) {
@@ -109,8 +119,8 @@ final class TreeSurvey {
                     return true;
                 }
                 branches(level, log);
-                leaves(level, log, 0);
-            } else if (nextLeaf < crown.size()) {
+                if (harvestLeaves || crown.isEmpty()) leaves(level, log, 0);
+            } else if (harvestLeaves && nextLeaf < crown.size()) {
                 var leaf = crown.get(nextLeaf++);
                 if (accessible(level, leaf)) leaves(level, leaf, level.getBlockState(leaf).getValueOrElse(LeavesBlock.DISTANCE, 7));
             } else return true;
@@ -129,10 +139,10 @@ final class TreeSurvey {
             }
         }
         logs.sort(Comparator.comparingInt((BlockPos p) -> p.getY()).thenComparingLong(p -> p.asLong()));
-        long[] positions = new long[logs.size() + crown.size()];
+        long[] positions = new long[logs.size() + (harvestLeaves ? crown.size() : 0)];
         int i = 0;
         for (var p : logs) positions[i++] = p.asLong();
-        for (var p : crown) positions[i++] = p.asLong();
+        if (harvestLeaves) for (var p : crown) positions[i++] = p.asLong();
         data.putInt("logs", logs.size());
         data.putInt("roots", roots.size());
         data.putString("trunk", BuiltInRegistries.BLOCK.getKey(trunk).toString());
