@@ -6,12 +6,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
@@ -80,10 +78,14 @@ final class Workshop implements Economy {
     }
 
     private boolean timed(String task, long ticks) {
+        if (level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) {
+            Activity.set(data, "walking");
+            if (!Access.beside(worker, data, bench, area)) return false;
+        }
+        Activity.set(data, "crafting");
         if (!task.equals(data.getStringOr("task", ""))) data.remove("craft");
         data.putString("task", task);
         long elapsed = data.getLongOr("craft", 0) + ticks;
-        if (!data.getBooleanOr("replay", false) && worker.tickCount % 8 == 0) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
         data.putLong("craft", elapsed % 2000);
         return elapsed >= 2000;
     }
@@ -98,7 +100,8 @@ final class Workshop implements Economy {
             if (timed("planks", ticks)) recipe.craft(inventory);
             return true;
         }
-        if (!Access.reach(worker, data, table ? pos : bench) || !timed(table ? "table" : "chest", ticks)) return true;
+        if (table && !Access.reach(worker, data, pos)) return true;
+        if (!timed(table ? "table" : "chest", ticks)) return true;
         Stock stock = new Stock(inventory);
         if (!stock.take(plank, cost)) return true;
         if (!table) {
@@ -207,8 +210,6 @@ final class Workshop implements Economy {
         var recipe = production(chest, house);
         if (recipe != null) {
             data.putBoolean("crafting", true);
-            Activity.set(data, "crafting");
-            if (!Access.reach(worker, data, bench)) return true;
             if (timed("craft_" + recipe.output(), workTicks)) {
                 data.remove("crafting");
                 if (!recipe.craft(chest)) data.putString("blocked", "stock_full");
@@ -238,7 +239,7 @@ final class Workshop implements Economy {
             if (!level.isLoaded(pos) || !Territory.replaceable(level, pos)) continue;
             var stock = new Stock(chest);
             if (!stock.take(Blocks.CHEST, 1) && !stock.take(wood.block("planks"), 8)) return false;
-            if (area.approach(worker, pos, 1) && timed("chest", ticks)) stock.commit(() -> sites.placeChest(pos, part));
+            if (timed("chest", ticks)) stock.commit(() -> sites.placeChest(pos, part));
             return true;
         }
         return false;

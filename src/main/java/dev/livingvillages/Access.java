@@ -31,11 +31,25 @@ final class Access {
     }
 
     static boolean reach(Villager worker, CompoundTag data, BlockPos target, Territory area, double speed) {
+        return reach(worker, data, target, area, speed, false);
+    }
+
+    static boolean beside(Villager worker, CompoundTag data, BlockPos target, Territory area) {
+        return reach(worker, data, target, area, 1, true);
+    }
+
+    private static boolean adjacent(BlockPos feet, BlockPos target) {
+        return feet.getY() == target.getY() && feet.distManhattan(target) == 1;
+    }
+
+    private static boolean reach(Villager worker, CompoundTag data, BlockPos target, Territory area,
+                                 double speed, boolean close) {
         var level = (ServerLevel)worker.level();
         if (!level.isLoaded(target)) return false;
         if (data.getBooleanOr("replay", false)) return true;
         var nav = worker.getNavigation();
-        if (visible(worker, worker.getEyePosition(), target)) {
+        boolean beside = adjacent(worker.blockPosition(), target) && area.inReach(worker, target, 1.12);
+        if ((!close || beside) && visible(worker, worker.getEyePosition(), target)) {
             nav.stop();
             WorkAction.look(worker, data, target);
             data.remove("unreachable");
@@ -73,6 +87,7 @@ final class Access {
         }
         var options = new HashSet<BlockPos>();
         for (var pos : BlockPos.betweenClosed(target.offset(-2, -3, -2), target.offset(2, 1, 2))) {
+            if (close && !adjacent(pos, target)) continue;
             if (pos.asLong() == data.getLongOr("avoidStand", Long.MIN_VALUE)) continue;
             if (!pos.equals(target) && area.contains(pos) && stand(level, pos)
                 && visible(worker, Vec3.atBottomCenterOf(pos).add(0, worker.getEyeHeight(), 0), target)) {

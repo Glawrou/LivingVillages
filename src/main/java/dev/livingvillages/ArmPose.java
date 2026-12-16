@@ -17,6 +17,8 @@ public record ArmPose(float swing, boolean eating, boolean looping) {
         this(swing, eating, false);
     }
 
+    /** Угол движения рук при крафте в радианах от нуля до двух пи. */
+    public static final ContextKey<Float> CRAFT = new ContextKey<>(Identifier.parse("livingvillages:craft"));
     /** Признак ночного сна, при котором модель закрывает глаза. */
     public static final ContextKey<Boolean> SLEEP = new ContextKey<>(Identifier.parse("livingvillages:sleep"));
     /** Ключ позы в состоянии отрисовки жителя. */

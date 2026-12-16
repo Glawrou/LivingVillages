@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Require a visible adjacent position before crafting at a bench. Start the animation on arrival, with both arms circling at a constant rate, ten degrees from center and half a turn apart. Updated the design and roadmap.
+
 - Route to ground positions next to the trunk to avoid targeting the canopy. Share the horizontal reach check with ordinary navigation.
 
 - Walk up to the trunk and cut a two-block-high passage through obstructing natural leaves. Keep the log target and collect drops, respect protected plots and persistent leaves, and show the clearing activity in English and Russian. Updated the design, roadmap and source map.

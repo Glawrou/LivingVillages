@@ -61,7 +61,20 @@ abstract class VillagerModelMixin {
         var right = root.getChild("lv_right");
         root.getChild("arms").visible = pose == null;
         left.visible = right.visible = pose != null;
+        left.yRot = right.yRot = 0;
         if (pose == null) return;
+        var angle = state.getRenderData(ArmPose.CRAFT);
+        if (angle != null) {
+            float radius = (float)Math.toRadians(10);
+            float pitch = (float)Math.toRadians(-60);
+            float vertical = radius * (float)Math.sin(angle);
+            float horizontal = radius * (float)Math.cos(angle);
+            left.xRot = pitch + vertical;
+            right.xRot = pitch - vertical;
+            left.yRot = .25f + horizontal;
+            right.yRot = -.25f - horizontal;
+            return;
+        }
         left.xRot = state.hasPose(Pose.SLEEPING) ? -.2f : root.getChild("right_leg").xRot;
         if (pose.eating()) right.xRot = -1.6f + .15f * (float)Math.sin(state.ageInTicks);
         else if (pose.looping() || pose.swing() > 0 || !state.heldItem.isEmpty()) {
