@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- 0.0.3 adds saved plot reservations, a road strip, bounded paths, bench relocation, tree and planting targets, biome seeds and inventory checks. A server test covers full bags, cutting and replanting.
+
 - 0.0.2 adds saved names in English and Russian, personal schedules, sleep, walks, a plaid jacket and separate arm animations. The server test checks clock boundaries and name persistence.
 
 - 0.0.1 adds the NeoForge build, a single-owner crafting table job, saved worker data, a greeting instead of trade, profiling and a server test. Updated the design, roadmap and build instructions for the chosen platform.

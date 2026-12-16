@@ -60,7 +60,10 @@ public final class Worker {
                 worker.getLookControl().setLookAt(player, 30, 30);
                 return;
             }
-            Routine.working(worker, level, data);
+            if (!Routine.working(worker, level, data) || !Territory.settle(worker, level, data)) return;
+            var plot = net.minecraft.core.BlockPos.of(data.getLongOr("plot", 0));
+            Territory.moveBench(worker, level, data, plot);
+            if (!data.getBooleanOr("full", false)) new Forestry(worker, level, data).advance(data.getIntOr("efficiency", 90));
         } finally {
             profiler.pop();
         }

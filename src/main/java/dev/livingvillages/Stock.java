@@ -1,0 +1,35 @@
+package dev.livingvillages;
+
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ItemLike;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+
+final class Stock {
+    private final Container source;
+    private final SimpleContainer buffer;
+
+    Stock(Container source) {
+        this.source = source;
+        buffer = new SimpleContainer(source.getContainerSize());
+        for (int i = 0; i < buffer.getContainerSize(); i++) buffer.setItem(i, source.getItem(i).copy());
+    }
+
+    boolean take(ItemLike item, int count) {
+        return buffer.countItem(item.asItem()) >= count
+            && buffer.removeItemType(item.asItem(), count).getCount() == count;
+    }
+
+    boolean add(List<ItemStack> items) {
+        return items.stream().allMatch(stack -> buffer.addItem(stack.copy()).isEmpty());
+    }
+
+    boolean commit(BooleanSupplier change) {
+        if (!change.getAsBoolean()) return false;
+        for (int i = 0; i < buffer.getContainerSize(); i++) source.setItem(i, buffer.getItem(i));
+        source.setChanged();
+        return true;
+    }
+}

@@ -41,7 +41,8 @@ final class Routine {
         if (worker.tickCount % 120 == 0 && worker.getRandom().nextBoolean()) {
             var random = worker.getRandom();
             BlockPos pos = worker.blockPosition().offset(random.nextInt(9) - 4, 0, random.nextInt(9) - 4);
-            if (level.hasChunkAt(pos)) worker.getNavigation().moveTo(pos.getX() + .5, pos.getY(), pos.getZ() + .5, .8);
+            var anchor = BlockPos.of(data.getLongOr("plot", data.getLongOr("bench", worker.blockPosition().asLong())));
+            if (level.hasChunkAt(pos)) Territory.around(anchor).approach(worker, pos, .8);
         }
         return false;
     }

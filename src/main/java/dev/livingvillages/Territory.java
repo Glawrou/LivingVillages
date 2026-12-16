@@ -1,0 +1,98 @@
+package dev.livingvillages;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+record Territory(int x, int z) {
+    static Territory around(BlockPos center) {
+        return new Territory((center.getX() & ~15) - 16, (center.getZ() & ~15) - 16);
+    }
+
+    boolean contains(BlockPos p) {
+        return p.getX() >= x && p.getX() < x + 48 && p.getZ() >= z && p.getZ() < z + 48;
+    }
+
+    boolean approach(Villager worker, BlockPos target, double speed) {
+        if (!contains(target)) return false;
+        double dx = worker.getX() - target.getX() - .5, dz = worker.getZ() - target.getZ() - .5;
+        if (dx * dx + dz * dz <= 9 && speed != .8) {
+            worker.getNavigation().stop();
+            return true;
+        }
+        var nav = worker.getNavigation();
+        if (worker.tickCount % 20 != 0 && !nav.isDone()) return false;
+        var path = nav.createPath(target, 1);
+        if (path == null) return false;
+        for (int i = 0; i < path.getNodeCount(); i++) {
+            if (!contains(path.getNodePos(i))) return false;
+        }
+        nav.moveTo(path, speed);
+        return false;
+    }
+
+    static BlockPos surface(ServerLevel level, int x, int z) {
+        return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
+    }
+
+    static boolean settle(Villager worker, ServerLevel level, CompoundTag data) {
+        if (data.contains("plot")) return true;
+        var bench = BlockPos.of(data.getLongOr("bench", worker.blockPosition().asLong()));
+        int cursor = data.getIntOr("search", 0);
+        int ring = (int)Math.ceil((Math.sqrt(cursor + 1) - 1) / 2);
+        int side = Math.max(1, ring * 2);
+        int offset = cursor - (side - 1) * (side - 1);
+        int dx = ring == 0 ? 0 : switch (offset / side) {
+            case 0 -> offset % side - ring;
+            case 1 -> ring;
+            case 2 -> ring - offset % side;
+            default -> -ring;
+        };
+        int dz = ring == 0 ? 0 : switch (offset / side) {
+            case 0 -> -ring;
+            case 1 -> offset % side - ring;
+            case 2 -> ring;
+            default -> ring - offset % side;
+        };
+        int px = (bench.getX() & ~3) + dx * 4 - 4;
+        int pz = (bench.getZ() & ~3) + dz * 4 - 8;
+        data.putInt("search", ring > 64 ? 0 : cursor + 1);
+        if (!level.hasChunkAt(px, pz) || !level.hasChunkAt(px + 11, pz + 15)
+            || !level.hasChunkAt(px + 11, pz) || !level.hasChunkAt(px, pz + 15)) return false;
+        var plot = surface(level, px, pz);
+        for (int i = 0; i < 12; i++) {
+            for (int k = 0; k < 13; k++) {
+                var p = plot.offset(i, 0, k);
+                if (p.equals(bench)) continue;
+                var ground = level.getBlockState(p.below());
+                if (!ground.isSolidRender() || !level.getBlockState(p).canBeReplaced()
+                    || !level.getFluidState(p).isEmpty() || !level.getBlockState(p.above()).isAir()) return false;
+            }
+        }
+        if (!Plots.of(level).reserve(worker.getUUID(), plot)) return false;
+        data.putLong("plot", plot.asLong());
+        data.putString("wood", Wood.forBiome(level.getBiome(plot).getRegisteredName()));
+        return true;
+    }
+
+    static void moveBench(Villager worker, ServerLevel level, CompoundTag data, BlockPos plot) {
+        var bench = BlockPos.of(data.getLongOr("bench", plot.asLong()));
+        var dest = plot.offset(1, 0, 10);
+        if (bench.equals(dest) || !level.hasChunkAt(bench) || !level.hasChunkAt(dest)
+            || !level.getBlockState(bench).is(Blocks.CRAFTING_TABLE) || !level.getBlockState(dest).isAir()) return;
+        if (!level.setBlockAndUpdate(bench, Blocks.AIR.defaultBlockState())) return;
+        if (!level.setBlockAndUpdate(dest, Blocks.CRAFTING_TABLE.defaultBlockState())) {
+            level.setBlockAndUpdate(bench, Blocks.CRAFTING_TABLE.defaultBlockState());
+            return;
+        }
+        data.putLong("bench", dest.asLong());
+        worker.getBrain().setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), dest));
+        level.getServer().execute(() -> level.getPoiManager().take(type -> worker.getVillagerData()
+            .profession().value().heldJobSite().test(type), (type, pos) -> pos.equals(dest), dest, 1));
+    }
+}

@@ -16,13 +16,42 @@ final class WorkerTests {
 
     static void install(IEventBus bus) {
         var test = TESTS.register("profession", () -> WorkerTests::profession);
+        var harvest = TESTS.register("harvest", () -> WorkerTests::harvest);
         TESTS.register(bus);
         bus.addListener((RegisterGameTestsEvent event) -> {
             var id = Identifier.parse("livingvillages:yard");
             var env = event.registerEnvironment(id);
+            event.registerTest(harvest.key().identifier(), new FunctionGameTestInstance(harvest.key(),
+                new TestData<>(env, id, 100, 0, true)));
             event.registerTest(test.key().identifier(), new FunctionGameTestInstance(test.key(),
                 new TestData<>(env, id, 520, 0, true)));
         });
+    }
+
+    private static void harvest(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var root = helper.absolutePos(new net.minecraft.core.BlockPos(3, 1, 3));
+        var area = Territory.around(root);
+        helper.assertTrue(area.contains(root) && !area.contains(root.offset(48, 0, 0)), "Boundary");
+        helper.setBlock(3, 0, 3, Blocks.DIRT);
+        helper.setBlock(3, 1, 3, Blocks.OAK_LOG);
+        var worker = helper.spawn(EntityTypes.VILLAGER, 2, 1, 3);
+        var data = Worker.state(worker, level);
+        data.putLong("plot", root.asLong());
+        data.putLongArray("tree", new long[]{root.asLong()});
+        data.putLong("started", level.getGameTime());
+        var forest = new Forestry(worker, level, data);
+        for (int i = 0; i < 8; i++) worker.getInventory().setItem(i, new net.minecraft.world.item.ItemStack(Blocks.STONE, 64));
+        forest.advance(6000);
+        helper.assertTrue(level.getBlockState(root).is(Blocks.OAK_LOG), "Lost log with full inventory");
+        worker.getInventory().clearContent();
+        helper.assertTrue(forest.advance(6000) && worker.getInventory().countItem(Blocks.OAK_LOG.asItem()) == 1, "Harvest");
+        forest.advance(100);
+        worker.getInventory().addItem(new net.minecraft.world.item.ItemStack(Blocks.OAK_SAPLING));
+        data.putLong("plantPos", root.asLong());
+        forest.advance(100);
+        helper.assertTrue(level.getBlockState(root).is(Blocks.OAK_SAPLING), "Replant");
+        helper.succeed();
     }
 
     private static void profession(GameTestHelper helper) {
