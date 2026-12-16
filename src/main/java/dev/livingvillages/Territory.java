@@ -106,16 +106,14 @@ record Territory(int x, int z) {
             || !level.hasChunkAt(px + 11, pz) || !level.hasChunkAt(px, pz + 15)) return false;
         var plot = surface(level, px, pz);
         if (Math.abs(plot.getY() - bench.getY()) > 4) return false;
-        for (int i = 0; i < 12; i++) {
-            for (int k = 0; k < 13; k++) {
-                var p = plot.offset(i, 0, k);
-                if (p.equals(bench)) continue;
-                var ground = level.getBlockState(p.below());
-                if (!ground.isSolidRender() || !level.getBlockState(p).canBeReplaced()
-                    || !level.getFluidState(p).isEmpty() || !level.getBlockState(p.above()).isAir()) return false;
-            }
+        int dirt = worker.getInventory().countItem(Blocks.DIRT.asItem());
+        Groundwork plan = Groundwork.inspect(level, plot, bench, dirt);
+        if (plan == null && bench.getY() != plot.getY()) {
+            plot = plot.atY(bench.getY());
+            plan = Groundwork.inspect(level, plot, bench, dirt);
         }
-        if (!Plots.of(level).reserve(worker.getUUID(), plot)) return false;
+        if (plan == null || !Plots.of(level).reserve(worker.getUUID(), plot)) return false;
+        plan.save(data);
         data.putLong("plot", plot.asLong());
         data.putInt("rotation", worker.getPersistentData().getIntOr("testTurn", worker.getRandom().nextInt(4)));
         data.putString("wood", Wood.forBiome(level.getBiome(plot).getRegisteredName()));

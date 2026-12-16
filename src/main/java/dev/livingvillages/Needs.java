@@ -31,7 +31,7 @@ final class Needs {
             data.remove("eating");
         }
         if (worker.tickCount % 1000 == 0) worker.heal(worker.getPose() == Pose.SLEEPING ? 5 : 1);
-        if (data.contains("building") || data.contains("moving")) return false;
+        if (data.contains("grade") || data.contains("building") || data.contains("moving")) return false;
         long day = Math.floorDiv(level.getOverworldClockTime() + 6000, 24000);
         if (day != data.getLongOr("day", -1)) {
             data.putLong("day", day);

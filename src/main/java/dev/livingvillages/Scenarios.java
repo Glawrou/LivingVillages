@@ -21,11 +21,44 @@ final class Scenarios {
             for (int z = 0; z < 48; z++) helper.setBlock(x, 0, z, Blocks.GRASS_BLOCK);
         }
         switch (scenario) {
+            case "terrain" -> terrain(helper);
             case "profile" -> measure(helper, new ArrayList<>(), 1);
             case "cycle", "cycle0", "cycle1", "cycle2", "cycle3" -> cycle(helper, scenario);
             case "checkpoint", "resume" -> RestartTest.run(helper, scenario.equals("resume"));
             default -> helper.fail("Unknown scenario");
         }
+    }
+
+    private static void terrain(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var plot = helper.absolutePos(new BlockPos(16, 2, 16));
+        var cut = plot.offset(4, 0, 4);
+        var fill = plot.offset(6, -1, 4);
+        var bench = plot.offset(1, 0, 10);
+        for (int x = 0; x < 12; x++) {
+            for (int z = 0; z <= 12; z++) helper.setBlock(16 + x, 1, 16 + z, Blocks.DIRT);
+        }
+        level.setBlockAndUpdate(fill, Blocks.AIR.defaultBlockState());
+        helper.assertTrue(Groundwork.inspect(level, plot, bench, 0) == null, "Free fill");
+        level.setBlockAndUpdate(cut, Blocks.GRASS_BLOCK.defaultBlockState());
+        var plan = Groundwork.inspect(level, plot, bench, 0);
+        helper.assertTrue(plan != null && plan.cost() == 2, "Wrong earthwork cost");
+        var worker = helper.spawn(EntityTypes.VILLAGER, 21, 2, 20);
+        var data = Worker.state(worker, level);
+        data.putLong("plot", plot.asLong());
+        plan.save(data);
+        helper.assertTrue(Plots.of(level).reserve(worker.getUUID(), plot), "Plot already occupied");
+        level.setBlockAndUpdate(cut, Blocks.CHEST.defaultBlockState());
+        Worker.economy(worker, level, data, 3000);
+        helper.assertTrue(level.getBlockState(cut).is(Blocks.CHEST) && worker.getInventory().isEmpty(), "Foreign block changed");
+        level.setBlockAndUpdate(cut, Blocks.GRASS_BLOCK.defaultBlockState());
+        Worker.economy(worker, level, data, 3000);
+        helper.assertTrue(worker.getInventory().countItem(Blocks.DIRT.asItem()) == 1, "Missing soil");
+        var restored = data.copy();
+        Worker.economy(worker, level, restored, 2000);
+        helper.assertTrue(!restored.contains("grade") && level.getBlockState(fill).is(Blocks.DIRT)
+            && level.getBlockState(cut).isAir() && worker.getInventory().isEmpty(), "Unbalanced fill");
+        helper.succeed();
     }
 
     private static void measure(GameTestHelper helper, List<Villager> workers, int count) {

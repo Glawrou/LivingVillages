@@ -50,7 +50,7 @@ final class CatchUp {
         long elapsed = now - data.getLongOr("lastTick", now);
         if (elapsed > 20 && data.contains("plot")) {
             long duration = Math.min(elapsed - 1, 24000L * 365);
-            long work = data.contains("building") || data.contains("moving") ? duration
+            long work = data.contains("grade") || data.contains("building") || data.contains("moving") ? duration
                 : workingTicks(schedule, data.getLongOr("clock", clock) + 1, duration);
             data.putLong("pending", Math.min(24000L * 365, data.getLongOr("pending", 0) + work));
             Seedlings.accrue(data, duration, randomTicks);

@@ -59,6 +59,10 @@ public final class Worker {
     }
 
     static void economy(Villager worker, ServerLevel level, CompoundTag data, long ticks) {
+        if (data.contains("grade")) {
+            Groundwork.advance(worker, level, data, ticks);
+            return;
+        }
         if (!new Workshop(worker, level, data).advance(ticks)) new Forestry(worker, level, data).advance(ticks);
     }
 
@@ -84,10 +88,10 @@ public final class Worker {
                 return;
             }
             if (Safety.react(worker, level, data) || Needs.tick(worker, level, data)) return;
-            if (!data.contains("building") && !data.contains("moving") && !Routine.working(worker, level, data)) return;
+            if (!data.contains("grade") && !data.contains("building") && !data.contains("moving") && !Routine.working(worker, level, data)) return;
             if (!Territory.settle(worker, level, data)) return;
             var plot = net.minecraft.core.BlockPos.of(data.getLongOr("plot", 0));
-            Territory.moveBench(worker, level, data, plot);
+            if (!data.contains("grade")) Territory.moveBench(worker, level, data, plot);
             economy(worker, level, data, Needs.speed(data));
         } finally {
             profiler.pop();

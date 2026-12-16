@@ -30,7 +30,8 @@ final class Plots extends SavedData {
         release(owner);
         if (!records.contains(owner.toString()) || !data.contains("bench")) return;
         var estate = new CompoundTag();
-        for (String key : List.of("plot", "bench", "tier", "wood", "rotation", "building", "target", "moving", "remove")) {
+        for (String key : List.of("plot", "bench", "tier", "wood", "rotation", "building", "target", "moving", "remove",
+            "grade", "cutCount", "earthIndex", "earthTime")) {
             if (data.contains(key)) estate.put(key, data.get(key).copy());
         }
         estate.putString("owner", owner.toString());
@@ -62,6 +63,10 @@ final class Plots extends SavedData {
         estate.remove("owner");
         data.merge(estate);
         setDirty();
+    }
+
+    boolean owns(UUID owner, BlockPos pos) {
+        return records.contains(owner.toString()) && records.getLongOr(owner.toString(), 0) == pos.asLong();
     }
 
     boolean reserve(UUID owner, BlockPos pos) {
