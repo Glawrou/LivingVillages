@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- 0.0.3 changes cells and reserved roads to three blocks. Houses occupy 9 by 9 blocks. The rotated work yard has room for 20 temporary chests. Updated grid documentation, negative-coordinate checks and site tests.
+
 - 0.0.6 calculates temporary capacity, builds extra chests from surplus materials and recovers only empty boxes. Added an overflow test and updated storage notes.
 
 - 0.0.2 synchronizes a temporary tool or building block with the right arm without creating inventory items. Client checks cover hand placement. Server tests check cleanup and item counts.

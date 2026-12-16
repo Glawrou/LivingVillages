@@ -13,8 +13,7 @@ import java.util.List;
 
 /** Управляет временными сундуками по краям участка на время перестройки. */
 final class TemporaryStorage {
-    private static final int[] X = {7, 9, 5, 11, 11, 11, 11, 11, 0, 0, 0, 0, 0};
-    private static final int[] Z = {10, 10, 10, 10, 8, 6, 4, 2, 8, 6, 4, 2, 0};
+    private static final int LIMIT = 20;
     private final Villager worker;
     private final ServerLevel level;
     private final CompoundTag data;
@@ -27,12 +26,12 @@ final class TemporaryStorage {
         plot = BlockPos.of(data.getLongOr("plot", 0));
     }
 
-    static BlockPos position(BlockPos plot, int index) {
-        return plot.offset(X[index], 0, Z[index]);
+    static BlockPos position(CompoundTag data, int index) {
+        return PlotLayout.of(data).at(index % 5 * 2, index / 10 * 2, 9 + index / 5 % 2 * 2);
     }
 
     static int count(CompoundTag data) {
-        return Math.clamp(data.getIntOr("boxes", data.contains("moving") ? 2 : 0), 0, X.length);
+        return Math.clamp(data.getIntOr("boxes", data.contains("moving") ? 2 : 0), 0, LIMIT);
     }
 
     static int required(Container chest, Blueprint previous) {
@@ -46,7 +45,7 @@ final class TemporaryStorage {
     }
 
     private ChestBlockEntity box(int index) {
-        var pos = position(plot, index);
+        var pos = position(data, index);
         if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof ChestBlockEntity box
             && box.getPersistentData().getStringOr("livingvillages", "").equals(worker.getStringUUID())) return box;
         return null;
@@ -64,17 +63,17 @@ final class TemporaryStorage {
 
     boolean create(int amount, Stock stock) {
         int first = count(data);
-        if (first + amount > X.length || !Plots.of(level).owns(worker.getUUID(), plot)) return false;
+        if (first + amount > LIMIT || !Plots.of(level).owns(worker.getUUID(), plot)) return false;
         for (int i = first; i < first + amount; i++) {
-            var pos = position(plot, i);
+            var pos = position(data, i);
             if (!level.isLoaded(pos) || !level.getBlockState(pos).isAir()) return false;
         }
         return stock.commit(() -> {
             for (int i = first; i < first + amount; i++) {
-                var pos = position(plot, i);
+                var pos = position(data, i);
                 if (!level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState())) {
                     for (int k = first; k < i; k++) {
-                        if (box(k) != null && box(k).isEmpty()) level.setBlockAndUpdate(position(plot, k), Blocks.AIR.defaultBlockState());
+                        if (box(k) != null && box(k).isEmpty()) level.setBlockAndUpdate(position(data, k), Blocks.AIR.defaultBlockState());
                     }
                     return false;
                 }
@@ -97,7 +96,7 @@ final class TemporaryStorage {
                 return;
             }
         }
-        if (!Territory.around(plot).approach(worker, plot.offset(1, 0, 10), 1)) return;
+        if (!Territory.around(plot).approach(worker, PlotLayout.of(data).bench(), 1)) return;
         long time = Math.min(2000L, data.getLongOr("expand", 0) + ticks);
         data.putLong("expand", time);
         if (time < 2000) return;
@@ -120,7 +119,7 @@ final class TemporaryStorage {
             data.putString("blocked", "return_full");
             return;
         }
-        if (!stock.commit(() -> current.isEmpty() && level.setBlockAndUpdate(position(plot, index),
+        if (!stock.commit(() -> current.isEmpty() && level.setBlockAndUpdate(position(data, index),
             Blocks.AIR.defaultBlockState()))) return;
         data.putInt("boxes", index);
         if (index == 0) {

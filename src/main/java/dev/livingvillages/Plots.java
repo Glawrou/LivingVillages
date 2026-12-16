@@ -47,8 +47,8 @@ final class Plots extends SavedData {
         String previous = estate.getStringOr("owner", "");
         var plot = BlockPos.of(estate.getLongOr("plot", 0));
         var positions = new ArrayList<BlockPos>();
-        positions.add(plot.offset(3, 0, 10));
-        for (int i = 0; i < TemporaryStorage.count(estate); i++) positions.add(TemporaryStorage.position(plot, i));
+        positions.add(PlotLayout.of(estate).store());
+        for (int i = 0; i < TemporaryStorage.count(estate); i++) positions.add(TemporaryStorage.position(estate, i));
         if (positions.stream().anyMatch(pos -> !level.isLoaded(pos))) return;
         for (var pos : positions) {
             var box = level.getBlockEntity(pos);
@@ -57,6 +57,8 @@ final class Plots extends SavedData {
                 box.setChanged();
             }
         }
+        turns().remove(previous);
+        turns().putInt(owner.toString(), estate.getIntOr("rotation", 0));
         records.remove(previous);
         records.remove(key);
         records.putLong(owner.toString(), plot.asLong());
@@ -69,24 +71,35 @@ final class Plots extends SavedData {
         return records.contains(owner.toString()) && records.getLongOr(owner.toString(), 0) == pos.asLong();
     }
 
+    private PlotLayout layout(String id) {
+        return new PlotLayout(BlockPos.of(records.getLongOr(id, 0)), records.getCompoundOrEmpty("turns").getIntOr(id, 0));
+    }
+
+    private CompoundTag turns() {
+        if (!records.contains("turns")) records.put("turns", new CompoundTag());
+        return records.getCompoundOrEmpty("turns");
+    }
+
     boolean reserve(UUID owner, BlockPos pos) {
+        return reserve(owner, new PlotLayout(pos, 0));
+    }
+
+    boolean reserve(UUID owner, PlotLayout lot) {
         if (records.contains(owner.toString())) return false;
         for (String key : records.keySet()) {
-            if (key.startsWith("vacant:")) continue;
-            BlockPos other = BlockPos.of(records.getLongOr(key, 0));
-            if (Math.abs(other.getX() - pos.getX()) < 12 && Math.abs(other.getZ() - pos.getZ()) < 16) return false;
+            if (key.startsWith("vacant:") || key.equals("turns")) continue;
+            if (lot.overlaps(layout(key))) return false;
         }
-        records.putLong(owner.toString(), pos.asLong());
+        records.putLong(owner.toString(), lot.origin().asLong());
+        turns().putInt(owner.toString(), lot.turn());
         setDirty();
         return true;
     }
 
     boolean protectedAt(BlockPos pos) {
         for (String key : records.keySet()) {
-            if (key.startsWith("vacant:")) continue;
-            BlockPos p = BlockPos.of(records.getLongOr(key, 0));
-            int x = pos.getX() - p.getX(), z = pos.getZ() - p.getZ();
-            if (x >= 0 && x < 12 && z >= 0 && z < 16) return true;
+            if (key.startsWith("vacant:") || key.equals("turns")) continue;
+            if (layout(key).contains(pos)) return true;
         }
         return false;
     }

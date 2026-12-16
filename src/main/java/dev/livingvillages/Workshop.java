@@ -30,8 +30,8 @@ final class Workshop implements Economy {
         this.data = data;
         var plot = BlockPos.of(data.getLongOr("plot", 0));
         area = Territory.around(plot);
-        bench = plot.offset(1, 0, 10);
-        store = plot.offset(3, 0, 10);
+        bench = PlotLayout.of(data).bench();
+        store = PlotLayout.of(data).store();
         wood = new Wood(data.getStringOr("wood", "oak"));
     }
 
@@ -78,7 +78,7 @@ final class Workshop implements Economy {
 
     static void close(Villager worker, ServerLevel level, CompoundTag data) {
         if (!data.contains("lid") || data.getLongOr("lid", 0) > level.getGameTime()) return;
-        var pos = BlockPos.of(data.getLongOr("plot", 0)).offset(3, 0, 10);
+        var pos = PlotLayout.of(data).store();
         if (!level.isLoaded(pos)) return;
         level.blockEvent(pos, Blocks.CHEST, 1, ChestBlockEntity.getOpenCount(level, pos));
         data.remove("lid");

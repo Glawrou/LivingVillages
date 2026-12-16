@@ -131,7 +131,8 @@ final class WorkerTests {
         var first = workers.getFirst().getUUID();
         var second = workers.get(1).getUUID();
         helper.assertTrue(registry.reserve(first, base) && !registry.reserve(second, base.offset(4, 0, 0))
-            && registry.reserve(second, base.offset(12, 0, 0)) && registry.protectedAt(base.offset(3, 0, 14)), "Plot conflict");
+            && registry.reserve(second, base.offset(9, 0, 0)) && registry.protectedAt(base.offset(3, 0, -3))
+            && !registry.protectedAt(base.offset(3, 0, -4)) && PlotLayout.align(-1) == -3 && PlotLayout.align(17) == 15, "Plot conflict");
         helper.assertTrue(registry.claim(first, base, 0) && !registry.claim(second, base, 1), "Shared tree");
         registry.release(first);
         helper.assertTrue(registry.claim(second, base, 2), "Tree still reserved");

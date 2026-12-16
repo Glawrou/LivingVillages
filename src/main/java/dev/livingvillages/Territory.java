@@ -99,30 +99,32 @@ record Territory(int x, int z) {
             case 2 -> ring;
             default -> ring - offset % side;
         };
-        int px = (bench.getX() & ~3) + dx * 4 - 4;
-        int pz = (bench.getZ() & ~3) + dz * 4 - 8;
+        int px = PlotLayout.align(bench.getX()) + (dx - 1) * PlotLayout.CELL;
+        int pz = PlotLayout.align(bench.getZ()) + (dz - 2) * PlotLayout.CELL;
         data.putInt("search", ring > 64 ? 0 : cursor + 1);
-        if (!level.hasChunkAt(px, pz) || !level.hasChunkAt(px + 11, pz + 15)
-            || !level.hasChunkAt(px + 11, pz) || !level.hasChunkAt(px, pz + 15)) return false;
+        int rotation = worker.getPersistentData().getIntOr("testTurn", worker.getRandom().nextInt(4));
+        var site = new PlotLayout(new BlockPos(px, bench.getY(), pz), rotation);
+        if (!level.hasChunkAt(site.minX(), site.minZ()) || !level.hasChunkAt(site.maxX(), site.maxZ())
+            || !level.hasChunkAt(site.maxX(), site.minZ()) || !level.hasChunkAt(site.minX(), site.maxZ())) return false;
         var plot = surface(level, px, pz);
         if (Math.abs(plot.getY() - bench.getY()) > 4) return false;
         int dirt = worker.getInventory().countItem(Blocks.DIRT.asItem());
-        Groundwork plan = Groundwork.inspect(level, plot, bench, dirt);
+        Groundwork plan = Groundwork.inspect(level, new PlotLayout(plot, rotation), bench, dirt);
         if (plan == null && bench.getY() != plot.getY()) {
             plot = plot.atY(bench.getY());
-            plan = Groundwork.inspect(level, plot, bench, dirt);
+            plan = Groundwork.inspect(level, new PlotLayout(plot, rotation), bench, dirt);
         }
-        if (plan == null || !Plots.of(level).reserve(worker.getUUID(), plot)) return false;
+        if (plan == null || !Plots.of(level).reserve(worker.getUUID(), new PlotLayout(plot, rotation))) return false;
         plan.save(data);
         data.putLong("plot", plot.asLong());
-        data.putInt("rotation", worker.getPersistentData().getIntOr("testTurn", worker.getRandom().nextInt(4)));
+        data.putInt("rotation", rotation);
         data.putString("wood", Wood.forBiome(level.getBiome(plot).getRegisteredName()));
         return true;
     }
 
     static void moveBench(Villager worker, ServerLevel level, CompoundTag data, BlockPos plot) {
         var bench = BlockPos.of(data.getLongOr("bench", plot.asLong()));
-        var dest = plot.offset(1, 0, 10);
+        var dest = PlotLayout.of(data).bench();
         if (bench.equals(dest) || !level.hasChunkAt(bench) || !level.hasChunkAt(dest)
             || !level.getBlockState(bench).is(Blocks.CRAFTING_TABLE) || !level.getBlockState(dest).isAir()) return;
         if (!level.setBlockAndUpdate(bench, Blocks.AIR.defaultBlockState())) return;

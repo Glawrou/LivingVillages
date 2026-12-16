@@ -76,7 +76,7 @@ final class Scenarios {
         var fill = plot.offset(6, -1, 4);
         var bench = plot.offset(1, 0, 10);
         for (int x = 0; x < 12; x++) {
-            for (int z = 0; z <= 12; z++) helper.setBlock(16 + x, 1, 16 + z, Blocks.DIRT);
+            for (int z = 0; z <= 12; z++) helper.setBlock(16 + x, 1, 15 + z, Blocks.DIRT);
         }
         level.setBlockAndUpdate(fill, Blocks.AIR.defaultBlockState());
         helper.assertTrue(Groundwork.inspect(level, plot, bench, 0) == null, "Free fill");

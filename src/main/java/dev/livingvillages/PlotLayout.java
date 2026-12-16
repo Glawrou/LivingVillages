@@ -1,0 +1,43 @@
+package dev.livingvillages;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.Rotation;
+
+/** Девять ячеек дома, передняя полоса дороги и задняя площадка на время стройки. */
+record PlotLayout(BlockPos origin, int turn) {
+    static final int CELL = 3;
+    static final int SIZE = 3 * CELL;
+    static final int CENTER = SIZE / 2;
+
+    static PlotLayout of(CompoundTag data) {
+        return new PlotLayout(BlockPos.of(data.getLongOr("plot", 0)), data.getIntOr("rotation", 0));
+    }
+
+    static int align(int coordinate) {
+        return Math.floorDiv(coordinate, CELL) * CELL;
+    }
+
+    static BlockPos rotate(BlockPos local, Rotation rotation) {
+        return local.offset(-CENTER, 0, -CENTER).rotate(rotation).offset(CENTER, 0, CENTER);
+    }
+
+    BlockPos at(int x, int y, int z) {
+        return origin.offset(rotate(new BlockPos(x, y, z), Rotation.values()[turn]));
+    }
+
+    BlockPos bench() { return at(1, 0, 10); }
+    BlockPos store() { return at(3, 0, 10); }
+    int minX() { return origin.getX() - (turn % 2 == 0 ? 0 : CELL); }
+    int minZ() { return origin.getZ() - (turn % 2 == 0 ? CELL : 0); }
+    int maxX() { return origin.getX() + SIZE - 1 + (turn % 2 == 0 ? 0 : CELL); }
+    int maxZ() { return origin.getZ() + SIZE - 1 + (turn % 2 == 0 ? CELL : 0); }
+
+    boolean contains(BlockPos pos) {
+        return pos.getX() >= minX() && pos.getX() <= maxX() && pos.getZ() >= minZ() && pos.getZ() <= maxZ();
+    }
+
+    boolean overlaps(PlotLayout other) {
+        return minX() <= other.maxX() && maxX() >= other.minX() && minZ() <= other.maxZ() && maxZ() >= other.minZ();
+    }
+}

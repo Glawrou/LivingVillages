@@ -12,4 +12,4 @@ The mod reads three gzip-compressed NBT files. They are in [the structure folder
 
 List the floor first, then walls, roof and both door halves in order. Leave air out of the list. Each block costs one matching item. The upper door half uses the same item as the lower half. The builder rotates the house around the center of its base and replaces oak with local wood.
 
-The house sits inside a 12 by 12 block plot. The table and chest use offsets (1, 0, 10) and (3, 0, 10). The first two temporary chests use (7, 0, 10) and (9, 0, 10). Extra chests can occupy the remaining perimeter outside the house. Keep these spaces clear during upgrades. The four rows beyond the plot are reserved for a future road.
+The home occupies nine 3 by 3 cells. Coordinates are relative to the 9 by 9 house before rotation. The table and chest use offsets (1, 0, 10) and (3, 0, 10). Temporary chests use the three rows behind the house. Three rows in front of the entrance are reserved for a future road. The mod does not place road blocks.

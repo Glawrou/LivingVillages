@@ -23,16 +23,20 @@ final class Groundwork {
     }
 
     static Groundwork inspect(ServerLevel level, BlockPos plot, BlockPos bench, int available) {
+        return inspect(level, new PlotLayout(plot, 0), bench, available);
+    }
+
+    static Groundwork inspect(ServerLevel level, PlotLayout layout, BlockPos bench, int available) {
         var plan = new Groundwork();
-        for (int x = 0; x < 12; x++) {
-            for (int z = 0; z <= 12; z++) {
-                var p = plot.offset(x, 0, z);
+        for (int x = 0; x < PlotLayout.SIZE; x++) {
+            for (int z = -1; z < PlotLayout.SIZE + PlotLayout.CELL; z++) {
+                var p = layout.at(x, 0, z);
                 var top = level.getBlockState(p);
                 var below = level.getBlockState(p.below());
                 if (!level.getFluidState(p).isEmpty() || !level.getFluidState(p.below()).isEmpty()
                     || !level.getBlockState(p.above()).isAir()) return null;
                 if (p.equals(bench) && below.isSolidRender()) continue;
-                if (z == 12) {
+                if (z == -1) {
                     if (!top.canBeReplaced() || !below.isSolidRender()) return null;
                     continue;
                 }
