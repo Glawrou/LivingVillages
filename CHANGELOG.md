@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Updated the controls, source map, blueprint costs, design and roadmap. Marked earlier check results as historical. Included the additional background replay scenario in AbsenceTest without running it.
+
 - Use the platform F6 key and show blocked dismantling targets. Check paths to floor sleeping spots, reuse the chosen route and keep the extended hitbox from shifting the sleeper during physics updates.
 
 - Skip the full canopy scan when the worker does not need leaves. Recognize adjacent trunks rooted in grass, face work targets and keep the tool visible through the strike.

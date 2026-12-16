@@ -14,6 +14,12 @@ The prototype targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25
 4. The worker makes a wooden axe for levels 1–3. Put a stone axe in the personal chest for level 4, an iron axe for level 7 and a diamond axe for level 10. A better axe works at any level. Use new, unnamed and unenchanted tools.
 5. Supply [materials from outside the workshop](docs/BLUEPRINTS.md) starting at level 4. Shears help gather leaves. The last house is level 11.
 
+## Controls
+
+Press **F6** to show nearby workers and their workstations, chests and sleep positions in matching colors. An English activity label replaces the name. Right-click a house sign to see upgrade progress and the resident. Scroll the materials list to see more items.
+
+The worker aims for 128 each of logs, planks, slabs and stairs per chest block. Two double chests give a target of eight stacks of each. Building supplies take priority.
+
 ## Testing and settings
 
 Run `gradlew.bat runGameTestServer -Pscenario=cycle` for the outdoor test or `gradlew.bat runGameTestServer -Pscenario=profile` for a short server benchmark. Run them one at a time. The [two-process restart test](docs/TESTING.md) checks saved work after a server shutdown.
@@ -24,7 +30,7 @@ Use JVM options on the server, for example `-Dlivingvillages.stock=12`. These ar
 | --- | --- | --- |
 | `bedtime` | 21 | Earliest bedtime, followed by a random offset of zero to two hours |
 | `greetingTicks` | 40 | Pause after a right click, in ticks |
-| `stock` | 8 | Target count for common wood products |
+| `stock` | 8 | Base target for other common supplies |
 | `hunger` | 16000 | Eating threshold out of 24000 energy units |
 | `radius` | 12 | Threat search distance in blocks |
 | `retreatHp` | 4 | Health at which a worker retreats |
@@ -32,6 +38,7 @@ Use JVM options on the server, for example `-Dlivingvillages.stock=12`. These ar
 
 ## Project files
 
+- Use the [source map](docs/PROJECT.md) to find each feature.
 - Read the [test report and limits](docs/TESTING.md) before playing.
 - See the [blueprint format](docs/BLUEPRINTS.md) for all eleven houses.
 

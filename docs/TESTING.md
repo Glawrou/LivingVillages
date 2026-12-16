@@ -1,5 +1,7 @@
 # Prototype checks
 
+Recorded results predate the December 17 changes to worker behavior, storage, building and rendering. These changes have only been compiled.
+
 Use JDK 25 and run each command from the repository root. The GameTest server creates a test world under `run`. Only one scenario should use it at a time.
 
 | Command | Coverage |

@@ -22,7 +22,7 @@ The workbench and personal storage move from the yard to the saved positions. Le
 
 ## Supplies
 
-Supply the full cost before each upgrade. The worker reuses the workbench and existing chests. Each double chest counts as two blocks. The worker can craft wooden parts, regular signs, ladders and extra chests. One bed item covers both halves. Give the worker shears for leaves or supply the leaves yourself. Hanging signs and leaves must match the local wood.
+The table shows full blueprint totals. Right-click the house sign for the next upgrade cost. Matching parts stay in place and recovered materials reduce the cost. Allow extra planks for temporary storage. The worker reuses the workbench and existing chests. Each double chest counts as two blocks. The worker can craft wooden parts, regular signs, ladders and extra chests. One bed item covers both halves. Give the worker shears for leaves or supply the leaves yourself. Hanging signs and leaves must match the local wood.
 
 | Level | Chest blocks | Other supplies |
 | --- | --- | --- |
