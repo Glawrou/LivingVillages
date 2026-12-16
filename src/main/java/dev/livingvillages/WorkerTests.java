@@ -51,6 +51,21 @@ final class WorkerTests {
         data.putLong("plantPos", root.asLong());
         forest.advance(100);
         helper.assertTrue(level.getBlockState(root).is(Blocks.OAK_SAPLING), "Replant");
+        var planks = Recipe.supplies(new Wood("oak")).getFirst();
+        helper.assertTrue(planks.craft(worker.getInventory()) && !planks.craft(worker.getInventory())
+            && worker.getInventory().countItem(Blocks.OAK_PLANKS.asItem()) == 4, "Recipe balance");
+        var table = root.west(2);
+        data.putLong("plot", table.offset(-1, 0, -10).asLong());
+        level.setBlockAndUpdate(root, Blocks.AIR.defaultBlockState());
+        worker.getInventory().addItem(new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS, 16));
+        var shop = new Workshop(worker, level, data);
+        shop.advance(2000);
+        shop.advance(2000);
+        helper.assertTrue(level.getBlockState(root).is(Blocks.CHEST) && level.getBlockState(table).is(Blocks.CRAFTING_TABLE), "Workshop");
+        level.setBlockAndUpdate(root, Blocks.AIR.defaultBlockState());
+        shop.advance(2000);
+        helper.assertTrue(level.getBlockState(root).is(Blocks.CHEST)
+            && worker.getInventory().countItem(Blocks.OAK_PLANKS.asItem()) == 0, "Chest recovery");
         helper.succeed();
     }
 

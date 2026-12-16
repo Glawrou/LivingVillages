@@ -55,6 +55,7 @@ public final class Worker {
         try {
             CompoundTag data = state(worker, level);
             if (data.getIntOr("schema", 0) != 1) return;
+            Workshop.close(worker, level, data);
             if (data.getLongOr("resume", 0) > level.getGameTime()
                 && level.getEntity(data.getIntOr("visitor", -1)) instanceof Player player) {
                 worker.getLookControl().setLookAt(player, 30, 30);
@@ -63,7 +64,8 @@ public final class Worker {
             if (!Routine.working(worker, level, data) || !Territory.settle(worker, level, data)) return;
             var plot = net.minecraft.core.BlockPos.of(data.getLongOr("plot", 0));
             Territory.moveBench(worker, level, data, plot);
-            if (!data.getBooleanOr("full", false)) new Forestry(worker, level, data).advance(data.getIntOr("efficiency", 90));
+            long ticks = data.getIntOr("efficiency", 90);
+            if (!new Workshop(worker, level, data).advance(ticks)) new Forestry(worker, level, data).advance(ticks);
         } finally {
             profiler.pop();
         }

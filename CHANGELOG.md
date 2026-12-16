@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- 0.0.4 adds a personal chest, timed woodworking recipes, restocking and rebuilding the chest or table. Server checks cover plank costs and rebuilding a destroyed chest.
+
 - 0.0.3 adds saved plot reservations, a road strip, bounded paths, bench relocation, tree and planting targets, biome seeds and inventory checks. A server test covers full bags, cutting and replanting.
 
 - 0.0.2 adds saved names in English and Russian, personal schedules, sleep, walks, a plaid jacket and separate arm animations. The server test checks clock boundaries and name persistence.
