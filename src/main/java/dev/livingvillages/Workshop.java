@@ -58,17 +58,20 @@ final class Workshop implements Economy {
         }
         if (!area.approach(worker, table ? pos : bench, 1) || !timed(table ? "table" : "chest", ticks)) return true;
         Stock stock = new Stock(inventory);
-        var block = table ? Blocks.CRAFTING_TABLE : Blocks.CHEST;
-        if (!stock.take(plank, cost) || !stock.commit(() -> level.setBlockAndUpdate(pos, block.defaultBlockState()))) return true;
-        if (table) {
-            data.putLong("bench", pos.asLong());
-            worker.getBrain().setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), pos));
-            level.getPoiManager().take(worker.getVillagerData().profession().value().heldJobSite(),
-                (type, p) -> p.equals(pos), pos, 1);
-        } else if (level.getBlockEntity(pos) instanceof ChestBlockEntity chest) {
-            chest.getPersistentData().putString("livingvillages", worker.getStringUUID());
-            chest.setChanged();
+        if (!stock.take(plank, cost)) return true;
+        if (!table) {
+            var part = data.getIntOr("tier", 0) == 0 ? null : Blueprint.current(data).chests().stream()
+                .filter(chest -> PlotLayout.of(data).origin().offset(chest.offset()).equals(pos))
+                .findFirst().orElseThrow();
+            stock.commit(() -> level.getBlockState(pos).isAir() && sites.placeChest(pos, part));
+            return true;
         }
+        if (!stock.commit(() -> level.getBlockState(pos).isAir()
+            && level.setBlockAndUpdate(pos, Blocks.CRAFTING_TABLE.defaultBlockState()))) return true;
+        data.putLong("bench", pos.asLong());
+        worker.getBrain().setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), pos));
+        level.getPoiManager().take(worker.getVillagerData().profession().value().heldJobSite(),
+            (type, p) -> p.equals(pos), pos, 1);
         return true;
     }
 

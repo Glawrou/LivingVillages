@@ -174,6 +174,16 @@ final class WorkerTests {
         for (var part : plan.parts()) {
             var pos = origin.offset(part.offset());
             worker.setPos(pos.getX() + .5, pos.getY() + 2, pos.getZ() + .5);
+            if (part.state().is(Blocks.OAK_DOOR) && !part.upper()) {
+                var withdrawal = new Stock(stock);
+                helper.assertTrue(withdrawal.take(Blocks.OAK_DOOR, 1) && withdrawal.commit(() -> true), "Door withdrawal");
+                var door = new net.minecraft.world.item.ItemStack(Blocks.OAK_DOOR);
+                int cursor = data.getIntOr("building", -1);
+                helper.assertTrue(!house.advance(2000) && level.getBlockState(pos).isAir()
+                    && data.getIntOr("building", -2) == cursor, "Built without a door");
+                var returned = new Stock(stock);
+                helper.assertTrue(returned.add(java.util.List.of(door)) && returned.commit(() -> true), "Door return");
+            }
             helper.assertTrue(house.advance(2000), "Blocked at " + pos);
         }
         house.advance(2000);
@@ -189,6 +199,24 @@ final class WorkerTests {
         sites.inventory().setItem(0, new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS));
         for (int i = 0; i < plan.parts().size(); i++) house.advance(2000);
         helper.assertTrue(sites.inventory().isEmpty() && level.getBlockState(wall).is(Blocks.OAK_PLANKS), "Wall repair");
+        var door = origin.offset(plan.entry());
+        level.setBlockAndUpdate(door, Blocks.AIR.defaultBlockState());
+        helper.assertTrue(level.getBlockState(door.above()).isAir(), "Upper door survived");
+        sites.inventory().setItem(0, new net.minecraft.world.item.ItemStack(Blocks.OAK_DOOR));
+        for (int i = 0; i <= plan.parts().size(); i++) house.advance(2000);
+        helper.assertTrue(sites.inventory().isEmpty() && level.getBlockState(door).is(Blocks.OAK_DOOR)
+            && level.getBlockState(door.above()).is(Blocks.OAK_DOOR), "Door repair");
+        var box = sites.stores().getFirst();
+        var original = level.getBlockState(box);
+        level.setBlockAndUpdate(box, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(sites.bench(), Blocks.AIR.defaultBlockState());
+        worker.getInventory().addItem(new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS, 12));
+        var workshop = new Workshop(worker, level, data);
+        workshop.advance(2000);
+        workshop.advance(2000);
+        helper.assertTrue(level.getBlockState(box) == original && sites.inventory() != null
+            && level.getBlockState(sites.bench()).is(Blocks.CRAFTING_TABLE) && worker.getInventory().isEmpty()
+            && Equipment.axe(data).is(net.minecraft.world.item.Items.STONE_AXE), "Workstation recovery");
         data.putInt("efficiency", 80);
         data.putInt("energy", 6000);
         helper.assertTrue(Needs.speed(data) == 40, "Hunger penalty");

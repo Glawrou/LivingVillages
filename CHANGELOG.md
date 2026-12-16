@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- Restore a missing personal chest with its original orientation and owner. Added checks for removing and returning building supplies, repairing both door halves with one item and rebuilding both workstations while keeping the axe.
+
 - Tested two days of missed work across a real chunk unload and reload. The server test checks the saved owner, work budget, finished house, log balance, health and hunger.
 
 - Added a daily routine test for sleep, healing, meals, weather, actual death drops and a successor who inherits both chests and equips a stored axe.
