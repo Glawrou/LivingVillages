@@ -22,6 +22,8 @@
   "livingvillages.house.top": "Lumberjack",
   "livingvillages.house.bottom": "Home",
   "livingvillages.house.level": "Lv. %s",
+  "livingvillages.action.extinguishing": "Extinguishing fire",
+  "livingvillages.action.covering_lava": "Covering lava",
   "livingvillages.action.idle": "Idle",
   "livingvillages.action.greeting": "Greeting",
   "livingvillages.action.danger": "Danger",

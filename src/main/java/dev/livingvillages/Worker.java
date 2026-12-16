@@ -86,6 +86,7 @@ public final class Worker {
             Territory.doors(worker, level, data);
             CatchUp.snapshot(data, level.getGameTime(), level.getOverworldClockTime(), Routine.profile(worker, data),
                 level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.RANDOM_TICK_SPEED));
+            if (FireResponse.react(worker, level, data)) return;
             if (SiteClearance.lead(worker, level, data, false)) return;
             if (CatchUp.run(worker, level, data)) return;
             if (data.getLongOr("resume", 0) > level.getGameTime()

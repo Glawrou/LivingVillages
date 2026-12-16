@@ -2,6 +2,10 @@
 
 ## 2026-12-17
 
+- Bound fire response time, defer unreachable flames, throttle lava checks during planting and document the emergency dirt allowance, search area and shared fire code.
+
+- Share fire scans across workers in loaded chunks and prioritize visible fires. Avoid lava when siting benches and saplings. Cover exposed sources near a fire or bench with dirt from the bag, a single emergency block or personal storage. Extend workstation route searches across the plot territory and add localized activity labels.
+
 - Finish the last step to a visible position at a chest or bench. Keep the chosen chest while walking, try another approach after a stall and avoid standing in fire.
 
 - Raised worker travel speed by 30% and looped chopping and shearing every four ticks, keeping the arm raised across cycle boundaries. Updated movement and animation notes.

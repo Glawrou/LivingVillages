@@ -22,6 +22,8 @@
   "livingvillages.house.top": "Дом",
   "livingvillages.house.bottom": "лесоруба",
   "livingvillages.house.level": "ур. %s",
+  "livingvillages.action.extinguishing": "Тушит пожар",
+  "livingvillages.action.covering_lava": "Засыпает лаву",
   "livingvillages.action.idle": "Ожидает",
   "livingvillages.action.greeting": "Приветствует",
   "livingvillages.action.danger": "Реагирует на опасность",

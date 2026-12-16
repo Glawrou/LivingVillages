@@ -234,7 +234,9 @@ final class Forestry implements Economy {
             for (int z = 0; z < width; z++) {
                 var p = pos.offset(x, 0, z);
                 if (!area.contains(p.offset(-5, 0, -5)) || !area.contains(p.offset(5, 0, 5))
-                    || !plots.plantingSpace(p) || !Territory.replaceable(level, p) || !seed.canSurvive(level, p) || !claim(p)) {
+                    || !plots.plantingSpace(p)
+                    || ((!data.contains("plantPos") || worker.tickCount % 20 == 0) && FireResponse.nearLava(level, p))
+                    || !Territory.replaceable(level, p) || !seed.canSurvive(level, p) || !claim(p)) {
                     data.remove("plantPos");
                     plots.release(worker.getUUID());
                     return true;

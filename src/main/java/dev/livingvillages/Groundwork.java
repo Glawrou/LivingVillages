@@ -50,6 +50,7 @@ final class Groundwork {
                 if (plan.cost() > MAX_EDITS) return null;
             }
         }
+        if (FireResponse.nearLava(level, layout.bench())) return null;
         return plan.fills.size() <= plan.cuts.size() + available ? plan : null;
     }
 

@@ -72,13 +72,15 @@ final class Access {
             data.remove("standAt");
         }
         var options = new HashSet<BlockPos>();
-        for (var pos : BlockPos.betweenClosed(target.offset(-2, -1, -2), target.offset(2, 1, 2))) {
+        for (var pos : BlockPos.betweenClosed(target.offset(-2, -3, -2), target.offset(2, 1, 2))) {
             if (pos.asLong() == data.getLongOr("avoidStand", Long.MIN_VALUE)) continue;
-            if (area.contains(pos) && stand(level, pos)
+            if (!pos.equals(target) && area.contains(pos) && stand(level, pos)
                 && visible(worker, Vec3.atBottomCenterOf(pos).add(0, worker.getEyeHeight(), 0), target)) {
                 options.add(pos.immutable());
             }
         }
+        // Дальний угол рабочей зоны может находиться за пределами обычного поиска пути жителя.
+        nav.setRequiredPathLength((float)Math.min(80, Math.sqrt(target.distToCenterSqr(worker.position())) + 16));
         var path = options.isEmpty() ? null : nav.createPath(options, 0);
         if (path != null && path.canReach()) {
             boolean inside = true;

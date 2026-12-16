@@ -14,7 +14,10 @@ final class Plots extends SavedData {
         CompoundTag.CODEC.xmap(Plots::new, plots -> plots.records.copy()));
     private final CompoundTag records;
     private final Map<UUID, TreeSurvey> surveys = new LinkedHashMap<>();
+    private final FireWatch fires = new FireWatch();
     private long nextExpiry;
+
+    FireWatch fires() { return fires; }
     private final Map<BlockPos, Lease> targets = new HashMap<>();
     private record Lease(UUID owner, long expires) {}
 
