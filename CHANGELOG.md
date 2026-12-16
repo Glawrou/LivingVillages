@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- 0.0.9 tests three neighboring job sites, competing plot and tree claims, and release of a target. The roadmap explains why village structures are excluded from automatic ownership.
+
 - 0.0.8 records the game clock and pending work in worker data. A shared tick limit controls replay in loaded areas. A test checks two days of work across a reload.
 
 - 0.0.7 adds hunger, meals, healing, danger responses and estate succession. Server checks cover food, work speed and inheriting a house without the old equipment.

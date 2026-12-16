@@ -18,6 +18,7 @@ final class WorkerTests {
         var test = TESTS.register("profession", () -> WorkerTests::profession);
         var harvest = TESTS.register("harvest", () -> WorkerTests::harvest);
         var build = TESTS.register("build", () -> WorkerTests::build);
+        var neighbors = TESTS.register("neighbors", () -> WorkerTests::neighbors);
         TESTS.register(bus);
         bus.addListener((RegisterGameTestsEvent event) -> {
             var id = Identifier.parse("livingvillages:yard");
@@ -26,8 +27,43 @@ final class WorkerTests {
                 new TestData<>(env, id, 100, 0, true)));
             event.registerTest(build.key().identifier(), new FunctionGameTestInstance(build.key(),
                 new TestData<>(env, id, 100, 0, true)));
+            event.registerTest(neighbors.key().identifier(), new FunctionGameTestInstance(neighbors.key(),
+                new TestData<>(env, id, 900, 0, true)));
             event.registerTest(test.key().identifier(), new FunctionGameTestInstance(test.key(),
                 new TestData<>(env, id, 520, 0, true)));
+        });
+    }
+
+    private static void neighbors(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var workers = new java.util.ArrayList<net.minecraft.world.entity.npc.villager.Villager>();
+        for (int x = 0; x < 7; x++) {
+            for (int z = 0; z < 7; z++) {
+                helper.setBlock(x, 0, z, Blocks.STONE);
+                if (x == 0 || z == 0 || x == 6 || z == 6) helper.setBlock(x, 1, z, Blocks.OAK_FENCE);
+            }
+        }
+        for (int x = 1; x <= 5; x += 2) {
+            helper.setBlock(x, 1, 3, Blocks.CRAFTING_TABLE);
+            workers.add(helper.spawn(EntityTypes.VILLAGER, x, 1, 2));
+        }
+        var registry = Plots.of(level);
+        var base = helper.absolutePos(new net.minecraft.core.BlockPos(0, 0, 0)).offset(0, 0, 96);
+        var first = workers.getFirst().getUUID();
+        var second = workers.get(1).getUUID();
+        helper.assertTrue(registry.reserve(first, base) && !registry.reserve(second, base.offset(4, 0, 0))
+            && registry.reserve(second, base.offset(12, 0, 0)) && registry.protectedAt(base.offset(3, 0, 14)), "Plot conflict");
+        helper.assertTrue(registry.claim(first, base, 0) && !registry.claim(second, base, 1), "Shared tree");
+        registry.release(first);
+        helper.assertTrue(registry.claim(second, base, 2), "Tree still reserved");
+        helper.runAfterDelay(820, () -> {
+            var sites = new java.util.HashSet<Long>();
+            for (var worker : workers) {
+                helper.assertTrue(Worker.matches(worker), "Unassigned neighbor");
+                var data = Worker.state(worker, level);
+                helper.assertTrue(data.contains("bench") && sites.add(data.getLongOr("bench", 0)), "Shared bench");
+            }
+            helper.succeed();
         });
     }
 
