@@ -1,0 +1,67 @@
+package dev.livingvillages;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.profiling.Profiler;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.player.Player;
+
+/** Связывает серверные задачи лесоруба с обычным жителем и его сохранением. */
+public final class Worker {
+    private Worker() {}
+
+    /** Проверяет профессию жителя.
+     * @param worker проверяемый житель
+     * @return истина для лесоруба
+     */
+    public static boolean matches(Villager worker) {
+        return LivingVillages.isWorker(worker);
+    }
+
+    static CompoundTag state(Villager worker, ServerLevel level) {
+        CompoundTag root = worker.getPersistentData();
+        if (!root.contains("livingvillages")) {
+            CompoundTag data = new CompoundTag();
+            data.putInt("schema", 1);
+            data.putString("task", "idle");
+            data.putString("biome", level.getBiome(worker.blockPosition()).getRegisteredName());
+            worker.getBrain().getMemory(MemoryModuleType.JOB_SITE)
+                .ifPresent(site -> data.putLong("bench", site.pos().asLong()));
+            root.put("livingvillages", data);
+        }
+        return root.getCompoundOrEmpty("livingvillages");
+    }
+
+    /** Останавливает жителя для приветствия.
+     * @param worker лесоруб
+     * @param level серверный мир
+     * @param player нажавший на жителя игрок
+     */
+    public static void greet(Villager worker, ServerLevel level, Player player) {
+        worker.getNavigation().stop();
+        CompoundTag data = state(worker, level);
+        data.putInt("visitor", player.getId());
+        data.putLong("resume", level.getGameTime() + Integer.getInteger("livingvillages.greetingTicks", 40));
+    }
+
+    /** Выполняет один такт поведения и обновляет сохранённое состояние.
+     * @param worker лесоруб
+     * @param level его серверный мир
+     */
+    public static void tick(Villager worker, ServerLevel level) {
+        var profiler = Profiler.get();
+        profiler.push("livingvillages");
+        try {
+            CompoundTag data = state(worker, level);
+            if (data.getIntOr("schema", 0) != 1) return;
+            if (data.getLongOr("resume", 0) > level.getGameTime()
+                && level.getEntity(data.getIntOr("visitor", -1)) instanceof Player player) {
+                worker.getLookControl().setLookAt(player, 30, 30);
+                return;
+            }
+        } finally {
+            profiler.pop();
+        }
+    }
+}

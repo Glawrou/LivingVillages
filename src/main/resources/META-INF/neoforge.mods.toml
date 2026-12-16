@@ -1,0 +1,13 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+[[mods]]
+modId="livingvillages"
+version="${file.jarVersion}"
+displayName="Living Villages"
+[[mixins]]
+config="livingvillages.mixins.json"
+[[dependencies.livingvillages]]
+modId="minecraft"
+type="required"
+versionRange="[26.3,26.4)"

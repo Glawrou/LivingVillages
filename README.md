@@ -4,7 +4,7 @@ Living Villages is a planned mod for Minecraft Java Edition. The first prototype
 
 ## Project status
 
-This repository contains the design and development plan. There is no playable build yet. The Minecraft version and mod loader are still open questions.
+The prototype targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `gradlew.bat build` on Windows or `./gradlew build` on Linux. Run `gradlew.bat runGameTestServer` to check the mod in a test world. The server profiler includes a `livingvillages` section.
 
 ## Project files
 

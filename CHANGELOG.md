@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- 0.0.1 adds the NeoForge build, a single-owner crafting table job, saved worker data, a greeting instead of trade, profiling and a server test. Updated the design, roadmap and build instructions for the chosen platform.
+
 - Converted the game design document and roadmap from revision 0.42 to Markdown in `docs/`. Kept the Russian text and tables and added links to each section.
 - Added a README with the project goal, current status, and links to the project files.
 - Added instructions for coding agents to check their work and record every project change.
