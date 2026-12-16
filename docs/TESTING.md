@@ -34,6 +34,12 @@ Minecraft 26.3, NeoForge 26.3.0.88, Microsoft OpenJDK 25.0.4 on Windows. These a
 
 The last group ran out of flat space. Some workers were still searching. This sample does not measure 50 mature farms or long-term memory use.
 
+## Client model checks
+
+Run `gradlew.bat runClient -PclientCheck=en_us` and `gradlew.bat runClient -PclientCheck=ru_ru` separately. Each starts Minecraft in its own directory, checks the loaded name, profession texture and baked models, logs `LV_CLIENT_PASS` and exits. The test class is excluded from the release JAR.
+
+The English client resolved the name as Ivan Oakwood. The Russian client resolved the same keys as Иван Дубов. Both checked walking, swinging, eating, sleeping and the folded arms of ordinary villagers. These checks do not open a multiplayer connection.
+
 ## Checks in a real world
 
 Use two clients with English and Russian selected. Compare names, arm movement, sleeping, food, and the reaction to a right click. Save and restart during construction. Leave the area for several game days, return from one side, then verify supplies and blocks after another restart. Repeat with missing materials, an occupied repair position and a full chest.

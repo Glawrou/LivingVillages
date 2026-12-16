@@ -5,6 +5,11 @@ plugins {
 version = '0.1.0'
 group = 'dev.livingvillages'
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+def clientCheck = providers.gradleProperty("clientCheck").orNull
+if (clientCheck != null) {
+    if (!(clientCheck in ["en_us", "ru_ru"])) throw new GradleException("Unknown client language")
+    sourceSets.main.java.srcDir("src/clientCheck/java")
+}
 neoForge {
     version = '26.3.0.88'
     runs {
@@ -18,7 +23,17 @@ neoForge {
                 programArgument 'lv-test-' + scenario
             }
         }
-        client { client() }
+        client {
+            client()
+            if (clientCheck != null) {
+                gameDirectory = layout.projectDirectory.dir("run/client-" + clientCheck)
+                systemProperty "livingvillages.clientCheck", clientCheck
+                programArgument "--width"
+                programArgument "640"
+                programArgument "--height"
+                programArgument "360"
+            }
+        }
         server { server(); programArgument '--nogui' }
     }
     mods { livingvillages { sourceSet sourceSets.main } }
@@ -26,5 +41,6 @@ neoForge {
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 
 jar {
+    exclude("dev/livingvillages/ClientCheck*.class")
     manifest.attributes('Implementation-Version': project.version)
 }

@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- 0.0.2 adds separate English and Russian Minecraft client checks for translated names, the profession texture and arm poses. The test harness stays out of the release JAR.
+
 - 0.0.5 adds saved grading tasks for shallow soil cuts and fills. The worker checks for obstructions and available dirt before changing the plot. Added a terrain test and documented the limits.
 
 - 0.0.3 traces branches and leaf distance in small steps, reserves all four roots of a wide tree and keeps unfinished cuts through sleep. Added a server test for adjacent trees and persistent leaves.
