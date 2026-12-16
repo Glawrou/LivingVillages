@@ -59,6 +59,8 @@ final class Forestry implements Economy {
                 plots.release(worker.getUUID());
                 continue;
             }
+            data.putInt("logs", logs.size());
+            data.putString("trunk", net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(base).getBlock()).toString());
             logs.addAll(leaves);
             data.putLongArray("tree", logs.stream().mapToLong(Long::longValue).toArray());
             data.putInt("cut", 0);
@@ -113,7 +115,10 @@ final class Forestry implements Economy {
         }
         var state = level.getBlockState(pos);
         boolean log = state.is(BlockTags.LOGS);
-        if (!log && !naturalLeaf(pos)) {
+        boolean expectedLog = index < data.getIntOr("logs", tree.length);
+        if (log != expectedLog || (log && data.contains("trunk")
+            && !data.getStringOr("trunk", "").equals(net.minecraft.core.registries.BuiltInRegistries.BLOCK
+                .getKey(state.getBlock()).toString())) || (!log && !naturalLeaf(pos))) {
             data.putInt("cut", index + 1);
             return false;
         }
@@ -165,6 +170,12 @@ final class Forestry implements Economy {
                 }
                 cells.add(p);
             }
+        }
+        if (!data.contains("plantPos")) data.putLong("plantStart", level.getGameTime());
+        if (level.getGameTime() - data.getLongOr("plantStart", level.getGameTime()) > 300) {
+            data.remove("plantPos");
+            plots.release(worker.getUUID());
+            return true;
         }
         data.putLong("plantPos", pos.asLong());
         if (!area.approach(worker, pos, 1)) return true;

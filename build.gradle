@@ -2,16 +2,24 @@ plugins {
     id 'java'
     id 'net.neoforged.moddev' version '2.0.148'
 }
-version = '0.0.9'
+version = '0.1.0'
 group = 'dev.livingvillages'
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 neoForge {
     version = '26.3.0.88'
     runs {
-        gameTestServer { type = 'gameTestServer'; systemProperty 'livingvillages.tests', 'true' }
+        gameTestServer {
+            type = 'gameTestServer'
+            systemProperty 'livingvillages.tests', 'true'
+            systemProperty 'livingvillages.scenario', providers.gradleProperty('scenario').getOrElse('suite')
+        }
         client { client() }
         server { server(); programArgument '--nogui' }
     }
     mods { livingvillages { sourceSet sourceSets.main } }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+jar {
+    manifest.attributes('Implementation-Version': project.version)
+}

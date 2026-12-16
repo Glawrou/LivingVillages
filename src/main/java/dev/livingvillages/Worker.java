@@ -74,6 +74,7 @@ public final class Worker {
             if (data.getIntOr("schema", 0) != 1) return;
             Plots.of(level).inherit(worker.getUUID(), data, level);
             Workshop.close(worker, level, data);
+            Territory.doors(worker, level, data);
             CatchUp.snapshot(data, level.getGameTime(), level.getOverworldClockTime(), Routine.profile(worker, data));
             if (CatchUp.run(worker, level, data)) return;
             if (data.getLongOr("resume", 0) > level.getGameTime()

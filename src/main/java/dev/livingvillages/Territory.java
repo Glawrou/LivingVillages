@@ -18,6 +18,31 @@ record Territory(int x, int z) {
         return p.getX() >= x && p.getX() < x + 48 && p.getZ() >= z && p.getZ() < z + 48;
     }
 
+    static void doors(Villager worker, ServerLevel level, CompoundTag data) {
+        if (worker.tickCount % 5 != 0) return;
+        if (data.contains("opened")) {
+            var pos = BlockPos.of(data.getLongOr("opened", 0));
+            if (pos.closerToCenterThan(worker.position(), 2.5)) return;
+            if (level.isLoaded(pos)) {
+                var state = level.getBlockState(pos);
+                if (state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock door) {
+                    door.setOpen(worker, level, state, pos, false);
+                }
+            }
+            data.remove("opened");
+        }
+        var path = worker.getNavigation().getPath();
+        if (path == null || path.isDone()) return;
+        var pos = path.getNextNodePos();
+        if (!pos.closerToCenterThan(worker.position(), 2.5) || !level.isLoaded(pos)) return;
+        var state = level.getBlockState(pos);
+        if (state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock door
+            && door.type().canOpenByHand() && !door.isOpen(state)) {
+            door.setOpen(worker, level, state, pos, true);
+            data.putLong("opened", pos.asLong());
+        }
+    }
+
     boolean approach(Villager worker, BlockPos target, double speed) {
         if (!contains(target)) return false;
         if (worker.getPersistentData().getCompoundOrEmpty("livingvillages").getBooleanOr("replay", false)) return true;
@@ -66,6 +91,7 @@ record Territory(int x, int z) {
         if (!level.hasChunkAt(px, pz) || !level.hasChunkAt(px + 11, pz + 15)
             || !level.hasChunkAt(px + 11, pz) || !level.hasChunkAt(px, pz + 15)) return false;
         var plot = surface(level, px, pz);
+        if (Math.abs(plot.getY() - bench.getY()) > 4) return false;
         for (int i = 0; i < 12; i++) {
             for (int k = 0; k < 13; k++) {
                 var p = plot.offset(i, 0, k);

@@ -1,12 +1,38 @@
 # Living Villages
 
-Living Villages is a planned mod for Minecraft Java Edition. The first prototype will let a villager become a lumberjack at a crafting table. The lumberjack will cut and replant trees, store wood, and build and repair a home using the materials they collect.
+Living Villages is an experimental Minecraft Java Edition mod. An unemployed adult villager can claim a crafting table, harvest wood and build a home. Use a new test world. Workers change blocks and move their crafting tables.
 
 ## Project status
 
 The prototype targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `gradlew.bat build` on Windows or `./gradlew build` on Linux. Run `gradlew.bat runGameTestServer` to check the mod in a test world. The server profiler includes a `livingvillages` section.
 
+## Installation
+
+1. Install Java 25 and NeoForge 26.3.0.88 for Minecraft 26.3.
+2. Put `build/libs/livingvillages-0.1.0.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
+3. Start a test world. Place a crafting table near an unemployed adult villager in a flat area with oak trees. Leave space for the plot and its entrance. Wait for work hours.
+4. Check the personal chest. Supply a new, unenchanted stone axe for the second house. Supply an iron axe and shears for the third. Keep the items unnamed.
+
+## Testing and settings
+
+Run `gradlew.bat runGameTestServer -Pscenario=cycle` for the outdoor test or `gradlew.bat runGameTestServer -Pscenario=profile` for a short server benchmark. Run them one at a time.
+
+Use JVM options on the server, for example `-Dlivingvillages.stock=12`. These are prototype defaults.
+
+| Property after `livingvillages.` | Default | Meaning |
+| --- | --- | --- |
+| `bedtime` | 21 | Earliest bedtime, followed by a random offset of zero to two hours |
+| `greetingTicks` | 40 | Pause after a right click, in ticks |
+| `stock` | 8 | Target count for common wood products |
+| `hunger` | 16000 | Eating threshold out of 24000 energy units |
+| `radius` | 12 | Threat search distance in blocks |
+| `retreatHp` | 4 | Health at which a worker retreats |
+| `operations` | 32 | Maximum background steps per server level per tick |
+
 ## Project files
+
+- Read the [test report and limits](docs/TESTING.md) before playing.
+- See the [blueprint format](docs/BLUEPRINTS.md) for the sample houses.
 
 - Read the [game design document](docs/GDD.md) for the rules of the first prototype and the questions that still need answers.
 - Read the [roadmap](docs/ROADMAP.md) for the planned steps and how to check each one.

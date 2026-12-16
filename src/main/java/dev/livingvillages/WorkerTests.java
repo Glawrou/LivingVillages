@@ -15,9 +15,23 @@ final class WorkerTests {
         DeferredRegister.create(Registries.TEST_FUNCTION, "livingvillages");
 
     static void install(IEventBus bus) {
+        String scenario = System.getProperty("livingvillages.scenario", "suite");
+        if (!scenario.equals("suite")) {
+            var run = TESTS.register(scenario, () -> (Consumer<GameTestHelper>)helper -> Scenarios.run(helper, scenario));
+            TESTS.register(bus);
+            bus.addListener((RegisterGameTestsEvent event) -> {
+                var id = Identifier.parse("livingvillages:arena");
+                var env = event.registerEnvironment(id);
+                event.registerTest(run.key().identifier(), new FunctionGameTestInstance(run.key(),
+                    new TestData<>(env, net.minecraft.world.level.Level.OVERWORLD, id, 50000, 0, true,
+                        net.minecraft.world.level.block.Rotation.NONE, false, 1, 1, true, 0)));
+            });
+            return;
+        }
         var test = TESTS.register("profession", () -> WorkerTests::profession);
         var harvest = TESTS.register("harvest", () -> WorkerTests::harvest);
         var build = TESTS.register("build", () -> WorkerTests::build);
+        var survival = TESTS.register("survival", () -> WorkerTests::survival);
         var neighbors = TESTS.register("neighbors", () -> WorkerTests::neighbors);
         TESTS.register(bus);
         bus.addListener((RegisterGameTestsEvent event) -> {
@@ -27,11 +41,40 @@ final class WorkerTests {
                 new TestData<>(env, id, 100, 0, true)));
             event.registerTest(build.key().identifier(), new FunctionGameTestInstance(build.key(),
                 new TestData<>(env, id, 100, 0, true)));
+            event.registerTest(survival.key().identifier(), new FunctionGameTestInstance(survival.key(),
+                new TestData<>(env, id, 100, 0, true)));
             event.registerTest(neighbors.key().identifier(), new FunctionGameTestInstance(neighbors.key(),
                 new TestData<>(env, id, 900, 0, true)));
             event.registerTest(test.key().identifier(), new FunctionGameTestInstance(test.key(),
                 new TestData<>(env, id, 520, 0, true)));
         });
+    }
+
+    private static void survival(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var worker = helper.spawn(EntityTypes.VILLAGER, 3, 1, 3);
+        var data = Worker.state(worker, level);
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        worker.tickCount = 1;
+        worker.setLastHurtByMob(player);
+        Safety.react(worker, level, data);
+        helper.assertTrue(!data.getBooleanOr("defend", true), "First strike");
+        worker.tickCount = 2;
+        worker.setLastHurtByMob(player);
+        Safety.react(worker, level, data);
+        helper.assertTrue(data.getBooleanOr("defend", false), "Second strike");
+        worker.tickCount = 10;
+        var zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, 4, 1, 3);
+        float before = zombie.getHealth();
+        helper.assertTrue(Safety.react(worker, level, data) && zombie.getHealth() < before, "No defense");
+        var creeper = helper.spawnWithNoFreeWill(EntityTypes.CREEPER, 2, 1, 3);
+        helper.assertTrue(Safety.react(worker, level, data) && data.getIntOr("threat", 0) == creeper.getId()
+            && creeper.getHealth() == creeper.getMaxHealth(), "Creeper response");
+        zombie.discard();
+        creeper.discard();
+        worker.tickCount = 20;
+        helper.assertTrue(!Safety.react(worker, level, data), "Threat did not clear");
+        helper.succeed();
     }
 
     private static void neighbors(GameTestHelper helper) {
@@ -156,6 +199,26 @@ final class WorkerTests {
         shop.advance(2000);
         helper.assertTrue(level.getBlockState(root).is(Blocks.CHEST)
             && worker.getInventory().countItem(Blocks.OAK_PLANKS.asItem()) == 0, "Chest recovery");
+        var source = root.east();
+        level.setBlockAndUpdate(source, Blocks.OAK_LOG.defaultBlockState());
+        data.putLongArray("tree", new long[]{source.asLong()});
+        data.putInt("cut", 0);
+        data.putInt("logs", 1);
+        data.putString("trunk", "minecraft:oak_log");
+        data.putLong("started", level.getGameTime());
+        data.putLong("pending", 60);
+        data.putInt("efficiency", 100);
+        data.putInt("energy", 24000);
+        data.remove("full");
+        for (int i = 0; i < 3; i++) helper.assertTrue(CatchUp.run(worker, level, data), "Replay paused");
+        helper.assertTrue(!CatchUp.run(worker, level, data) && level.getBlockState(source).isAir()
+            && worker.getInventory().countItem(Blocks.OAK_LOG.asItem()) == 1
+            && data.getIntOr("energy", 0) == 24000, "Replay duplicated a log or changed hunger");
+        level.setBlockAndUpdate(source, Blocks.BIRCH_LOG.defaultBlockState());
+        data.putInt("cut", 0);
+        data.putLong("pending", 20);
+        CatchUp.run(worker, level, data);
+        helper.assertTrue(level.getBlockState(source).is(Blocks.BIRCH_LOG), "Changed tree was cut");
         helper.succeed();
     }
 

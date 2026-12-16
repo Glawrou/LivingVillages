@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- 0.1.0 packages the prototype and adds installation, template and testing guides. Added outdoor and load scenarios, door handling, bed lookup, replay conflict checks and danger tests. The outdoor test covers a save during construction, repair and a second house.
+
 - 0.0.9 tests three neighboring job sites, competing plot and tree claims, and release of a target. The roadmap explains why village structures are excluded from automatic ownership.
 
 - 0.0.8 records the game clock and pending work in worker data. A shared tick limit controls replay in loaded areas. A test checks two days of work across a reload.
