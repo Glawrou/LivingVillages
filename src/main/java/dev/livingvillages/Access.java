@@ -19,7 +19,7 @@ final class Access {
     }
 
     static boolean stand(ServerLevel level, BlockPos pos) {
-        return level.isLoaded(pos) && level.getBlockState(pos.below()).isSolidRender()
+        return level.isLoaded(pos) && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), net.minecraft.core.Direction.UP)
             && level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()
             && level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()
             && level.getFluidState(pos).isEmpty();

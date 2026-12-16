@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Check live chest menus before moving storage. Deposit partial stacks into reachable chests, update only changed slots and retry full storage once a second. Use the upgrade difference for spare planks and check support under work positions.
+
 - Right-clicking a registered home sign opens a read-only two-tab screen with local item names, progress bars, axe requirement, resident name, profession and activity. Added server updates and English and Russian translations.
 
 - Added a rebindable F6 overlay with stable per-worker colors, English activity labels and translucent outlines for workers, sleep positions, workbenches and storage.

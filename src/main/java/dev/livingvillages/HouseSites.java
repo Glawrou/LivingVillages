@@ -43,13 +43,25 @@ final class HouseSites {
 
     List<BlockPos> stores() { return stores(data); }
 
+    private boolean inUse(BlockPos pos) {
+        if (!level.isLoaded(pos)) return true;
+        if (!(level.getBlockEntity(pos) instanceof ChestBlockEntity box)) return false;
+        for (var player : level.players()) {
+            if (player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu menu) {
+                var open = menu.getContainer();
+                if (open == box || open instanceof CompoundContainer pair && pair.contains(box)) return true;
+            }
+        }
+        return false;
+    }
+
     boolean busy() {
         for (var p : stores()) {
-            if (!level.isLoaded(p) || ChestBlockEntity.getOpenCount(level, p) > 0) return true;
+            if (inUse(p)) return true;
         }
         for (int i = 0; i < TemporaryStorage.count(data); i++) {
             var p = TemporaryStorage.position(data, i);
-            if (!level.isLoaded(p) || ChestBlockEntity.getOpenCount(level, p) > 0) return true;
+            if (inUse(p)) return true;
         }
         return false;
     }

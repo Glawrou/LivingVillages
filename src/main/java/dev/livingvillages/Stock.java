@@ -22,13 +22,19 @@ final class Stock {
             && buffer.removeItemType(item.asItem(), count).getCount() == count;
     }
 
+    int insert(ItemStack stack) {
+        return stack.getCount() - buffer.addItem(stack.copy()).getCount();
+    }
+
     boolean add(List<ItemStack> items) {
         return items.stream().allMatch(stack -> buffer.addItem(stack.copy()).isEmpty());
     }
 
     boolean commit(BooleanSupplier change) {
         if (!change.getAsBoolean()) return false;
-        for (int i = 0; i < buffer.getContainerSize(); i++) source.setItem(i, buffer.getItem(i));
+        for (int i = 0; i < buffer.getContainerSize(); i++) {
+            if (!ItemStack.matches(source.getItem(i), buffer.getItem(i))) source.setItem(i, buffer.getItem(i));
+        }
         source.setChanged();
         return true;
     }

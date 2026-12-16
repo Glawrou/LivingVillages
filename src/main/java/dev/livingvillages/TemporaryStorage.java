@@ -88,7 +88,7 @@ final class TemporaryStorage {
 
     void expand(Container all, Wood wood, Blueprint next, long ticks) {
         var planks = wood.block("planks");
-        int spare = all.countItem(planks.asItem()) - next.bill().getOrDefault(planks.asItem(), 0);
+        int spare = all.countItem(planks.asItem()) - Upgrade.to(next).needed().getOrDefault(planks.asItem(), 0);
         var stock = new Stock(all);
         int needed = next.chests().size() - Blueprint.current(data).chests().size();
         if (all.countItem(Blocks.CHEST.asItem()) <= needed || !stock.take(Blocks.CHEST, 1)) {

@@ -47,7 +47,13 @@ final class Workshop implements Economy {
             if (data.getLongOr("unreachable", Long.MIN_VALUE) == pos.asLong()) rank -= 100000;
             if (depositing) {
                 for (int i = 0; i < box.getContainerSize(); i++) {
-                    if (box.getItem(i).isEmpty()) { rank += 10000; break; }
+                    var stored = box.getItem(i);
+                    if (stored.isEmpty() || stored.getCount() < stored.getMaxStackSize()
+                        && worker.getInventory().hasAnyMatching(s -> ItemStack.isSameItemSameComponents(stored, s)
+                            && worker.getInventory().countItem(s.getItem()) > keep(s))) {
+                        rank += 10000;
+                        break;
+                    }
                 }
             } else if (!box.isEmpty()) rank += 10000;
             if (best == null || rank > score) {
@@ -118,7 +124,13 @@ final class Workshop implements Economy {
         data.remove("lid");
     }
 
-    private void deposit(Container chest) {
+    private int keep(ItemStack stack) {
+        return stack.is(wood.seed().asItem()) ? wood.width() * wood.width() : stack.is(Items.APPLE) ? 3 : 0;
+    }
+
+    private void deposit() {
+        if (!(level.getBlockEntity(store) instanceof ChestBlockEntity box)) return;
+        var stock = new Stock(box);
         if (!data.getBooleanOr("replay", false)) {
             level.blockEvent(store, Blocks.CHEST, 1, 1);
             data.putLong("lid", level.getGameTime() + 12);
@@ -128,17 +140,13 @@ final class Workshop implements Economy {
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.getItem(i);
             if (stack.isEmpty()) continue;
-            int keep = stack.is(wood.seed().asItem()) ? wood.width() * wood.width() : stack.is(Items.APPLE) ? 3 : 0;
+            int keep = keep(stack);
             int amount = Math.min(stack.getCount(), bag.countItem(stack.getItem()) - keep);
             if (amount <= 0) continue;
-            var preferred = (ChestBlockEntity)level.getBlockEntity(store);
-            Stock stock = new Stock(preferred);
-            if (!stock.add(java.util.List.of(stack.copyWithCount(amount)))) {
-                stock = new Stock(chest);
-                if (!stock.add(java.util.List.of(stack.copyWithCount(amount)))) continue;
-            }
-            if (stock.commit(() -> true)) bag.removeItem(i, amount);
+            int moved = stock.insert(stack.copyWithCount(amount));
+            if (moved > 0) bag.removeItem(i, moved);
         }
+        stock.commit(() -> true);
         if (bag.canAddItem(new ItemStack(wood.block("log")))) {
             data.remove("full");
             data.remove("blocked");
@@ -181,8 +189,13 @@ final class Workshop implements Economy {
         if (!full && (data.contains("tree") || data.getBooleanOr("plant", false))) return false;
         boolean carrying = bag.hasAnyMatching(stack -> !stack.is(wood.seed().asItem()) && !stack.is(Items.APPLE));
         if (carrying || full) {
+            if (full && "stock_full".equals(data.getStringOr("blocked", ""))
+                && !data.getBooleanOr("replay", false) && worker.tickCount % 20 != 0) {
+                Activity.set(data, "waiting_storage");
+                return true;
+            }
             if (!visitStore(true)) return true;
-            deposit(chest);
+            deposit();
             if (data.getBooleanOr("full", false)) return true;
         }
         if (!data.contains("crafting")) {
