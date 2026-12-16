@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- 0.0.5 adds three NBT houses, rotated wood palettes, material bills, saved construction progress and repairs. Game tests check rotations, a complete hut and a missing wall.
+
 - 0.0.4 adds a personal chest, timed woodworking recipes, restocking and rebuilding the chest or table. Server checks cover plank costs and rebuilding a destroyed chest.
 
 - 0.0.3 adds saved plot reservations, a road strip, bounded paths, bench relocation, tree and planting targets, biome seeds and inventory checks. A server test covers full bags, cutting and replanting.

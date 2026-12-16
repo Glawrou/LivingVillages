@@ -115,6 +115,8 @@ final class Workshop implements Economy {
         }
         if (chest == null) return restore(bag, store, false, workTicks);
         boolean full = data.getBooleanOr("full", false);
+        var house = new Construction(worker, level, data, chest);
+        if (house.advance(workTicks)) return true;
         if (!full && (data.contains("tree") || data.getBooleanOr("plant", false))) return false;
         boolean carrying = bag.hasAnyMatching(stack -> !stack.is(wood.seed().asItem()) && !stack.is(Items.APPLE));
         if (carrying || full) {
@@ -124,6 +126,10 @@ final class Workshop implements Economy {
         }
         for (var recipe : Recipe.supplies(wood)) {
             int target = recipe.output() == wood.block("planks") ? 64 : Integer.getInteger("livingvillages.stock", 8);
+            if (data.getIntOr("tier", 0) == 0) {
+                target = house.bill().getOrDefault(recipe.output().asItem(), 0);
+                if (recipe.output() == wood.block("planks")) target += 24;
+            }
             if (chest.countItem(recipe.output().asItem()) >= target || !recipe.ready(chest)) continue;
             if (!area.approach(worker, bench, 1)) return true;
             if (timed("craft_" + recipe.output(), workTicks)) recipe.craft(chest);

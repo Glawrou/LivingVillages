@@ -17,15 +17,47 @@ final class WorkerTests {
     static void install(IEventBus bus) {
         var test = TESTS.register("profession", () -> WorkerTests::profession);
         var harvest = TESTS.register("harvest", () -> WorkerTests::harvest);
+        var build = TESTS.register("build", () -> WorkerTests::build);
         TESTS.register(bus);
         bus.addListener((RegisterGameTestsEvent event) -> {
             var id = Identifier.parse("livingvillages:yard");
             var env = event.registerEnvironment(id);
             event.registerTest(harvest.key().identifier(), new FunctionGameTestInstance(harvest.key(),
                 new TestData<>(env, id, 100, 0, true)));
+            event.registerTest(build.key().identifier(), new FunctionGameTestInstance(build.key(),
+                new TestData<>(env, id, 100, 0, true)));
             event.registerTest(test.key().identifier(), new FunctionGameTestInstance(test.key(),
                 new TestData<>(env, id, 520, 0, true)));
         });
+    }
+
+    private static void build(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var worker = helper.spawn(EntityTypes.VILLAGER, 3, 1, 3);
+        var data = Worker.state(worker, level);
+        var center = helper.absolutePos(new net.minecraft.core.BlockPos(3, 0, 3));
+        var origin = center.offset(-5, 0, -5);
+        data.putLong("plot", origin.asLong());
+        var stock = new net.minecraft.world.SimpleContainer(27);
+        var plan = Blueprint.get(1, new Wood("oak"), 0);
+        plan.bill().forEach((item, count) -> {
+            for (int i = 0; i < count; i++) stock.addItem(new net.minecraft.world.item.ItemStack(item));
+        });
+        var house = new Construction(worker, level, data, stock);
+        for (var part : plan.parts()) {
+            var pos = origin.offset(part.offset());
+            worker.setPos(pos.getX() + .5, pos.getY() + 2, pos.getZ() + .5);
+            helper.assertTrue(house.advance(2000), "Blocked at " + pos);
+        }
+        house.advance(2000);
+        helper.assertTrue(data.getIntOr("tier", 0) == 1 && stock.isEmpty(), "House material balance");
+        var wall = center.offset(-2, 1, -2);
+        level.setBlockAndUpdate(wall, Blocks.AIR.defaultBlockState());
+        worker.setPos(wall.getX(), wall.getY(), wall.getZ());
+        stock.addItem(new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS));
+        for (int i = 0; i < plan.parts().size(); i++) house.advance(2000);
+        helper.assertTrue(stock.isEmpty() && level.getBlockState(wall).is(Blocks.OAK_PLANKS), "Wall repair");
+        helper.succeed();
     }
 
     private static void harvest(GameTestHelper helper) {
@@ -77,6 +109,13 @@ final class WorkerTests {
             }
         }
         helper.setBlock(3, 1, 3, Blocks.CRAFTING_TABLE);
+        for (int tier = 1; tier <= 3; tier++) {
+            for (int turn = 0; turn < 4; turn++) {
+                var plan = Blueprint.get(tier, new Wood("spruce"), turn);
+                helper.assertTrue(plan.bill().get(Blocks.SPRUCE_DOOR.asItem()) == 1
+                    && plan.bill().get(Blocks.SPRUCE_PLANKS.asItem()) > 0, "Invalid bill");
+            }
+        }
         var schedule = new Schedule(7, 6, 21, 80);
         helper.assertTrue(schedule.at(999) == Schedule.Activity.SLEEP
             && schedule.at(1000) == Schedule.Activity.WORK

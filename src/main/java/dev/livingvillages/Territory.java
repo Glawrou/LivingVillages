@@ -76,6 +76,7 @@ record Territory(int x, int z) {
         }
         if (!Plots.of(level).reserve(worker.getUUID(), plot)) return false;
         data.putLong("plot", plot.asLong());
+        data.putInt("rotation", worker.getRandom().nextInt(4));
         data.putString("wood", Wood.forBiome(level.getBiome(plot).getRegisteredName()));
         return true;
     }
