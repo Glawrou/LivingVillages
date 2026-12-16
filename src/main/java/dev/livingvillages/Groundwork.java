@@ -34,13 +34,13 @@ final class Groundwork {
                 var top = level.getBlockState(p);
                 var below = level.getBlockState(p.below());
                 if (!level.getFluidState(p).isEmpty() || !level.getFluidState(p.below()).isEmpty()
-                    || !level.getBlockState(p.above()).isAir()) return null;
+                    || !SiteClearance.vegetation(level.getBlockState(p.above()))) return null;
                 if (p.equals(bench) && below.isSolidRender()) continue;
                 if (z == -1) {
-                    if (!top.canBeReplaced() || !below.isSolidRender()) return null;
+                    if (!SiteClearance.vegetation(top) || !below.isSolidRender()) return null;
                     continue;
                 }
-                if (!top.canBeReplaced()) {
+                if (!SiteClearance.vegetation(top)) {
                     if (!soil(top) || !below.isSolidRender()) return null;
                     plan.cuts.add(p);
                 } else if (!below.isSolidRender()) {

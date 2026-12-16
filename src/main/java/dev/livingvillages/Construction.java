@@ -68,7 +68,7 @@ final class Construction {
             var pos = origin.offset(part.offset());
             if (occupied.contains(pos)) continue;
             if (!level.isLoaded(pos) || !level.getFluidState(pos).isEmpty()
-                || !(level.getBlockState(pos).canBeReplaced() || earth(part, level.getBlockState(pos)))) {
+                || !(SiteClearance.vegetation(level.getBlockState(pos)) || earth(part, level.getBlockState(pos)))) {
                 data.putString("blocked", "occupied " + part.offset());
                 return false;
             }
@@ -86,6 +86,12 @@ final class Construction {
         int index = data.getIntOr("building", data.getIntOr("inspect", 0));
         if (index >= plan.parts().size()) {
             boolean installed = data.contains("building");
+            if (installed) {
+                for (var station : plan.chests()) {
+                    if (!SiteClearance.clear(worker, data, origin.offset(station.offset()))) return true;
+                }
+                if (!SiteClearance.clear(worker, data, origin.offset(plan.table().offset()))) return true;
+            }
             if (installed && !new HouseSites(level, worker, data).install(plan, supplies)) {
                 data.putString("blocked", "workstations");
                 return true;
@@ -132,6 +138,7 @@ final class Construction {
             }
             return true;
         }
+        if (SiteClearance.vegetation(current) && !SiteClearance.clear(worker, data, pos)) return true;
         if (part.state().isAir() || !current.canBeReplaced() || !level.getFluidState(pos).isEmpty()) {
             data.putString("blocked", "occupied");
             return false;

@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Clear snow, plants and natural leaves at building positions. Use a reusable work lead to guide loose animals off the site before placing blocks. Leave pets, riders and existing leashes alone.
+
 - Check sight and reachable standing positions before using storage or a bench. Prefer stocked or available chests, search all owned boxes for food, wait for viewers before moving storage and scale four wood stock goals with capacity.
 
 - Upgrades keep matching blocks, chests and benches, reuse reclaimed materials and refresh the level sign. Workers face the job, swing and play sounds when removing blocks. Dismantling takes 20 ticks and placement takes 10.

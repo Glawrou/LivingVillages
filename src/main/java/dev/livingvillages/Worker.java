@@ -39,6 +39,7 @@ public final class Worker {
      */
     public static void died(Villager worker, ServerLevel level) {
         var data = state(worker, level);
+        SiteClearance.lead(worker, level, data, true);
         Plots.of(level).vacate(worker.getUUID(), data);
         var axe = Equipment.axe(data);
         if (!axe.isEmpty()) worker.spawnAtLocation(level, axe);
@@ -85,6 +86,7 @@ public final class Worker {
             Territory.doors(worker, level, data);
             CatchUp.snapshot(data, level.getGameTime(), level.getOverworldClockTime(), Routine.profile(worker, data),
                 level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.RANDOM_TICK_SPEED));
+            if (SiteClearance.lead(worker, level, data, false)) return;
             if (CatchUp.run(worker, level, data)) return;
             if (data.getLongOr("resume", 0) > level.getGameTime()
                 && level.getEntity(data.getIntOr("visitor", -1)) instanceof Player player) {

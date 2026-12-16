@@ -103,7 +103,7 @@ record Territory(int x, int z) {
     }
 
     static boolean replaceable(ServerLevel level, BlockPos pos) {
-        return level.isLoaded(pos) && level.getBlockState(pos).canBeReplaced() && level.getFluidState(pos).isEmpty();
+        return level.isLoaded(pos) && SiteClearance.vegetation(level.getBlockState(pos)) && level.getFluidState(pos).isEmpty();
     }
 
     static BlockPos surface(ServerLevel level, int x, int z) {

@@ -76,7 +76,7 @@ final class HouseSites {
     private boolean relocateTable(BlockPos source, BlockPos dest) {
         if (source.equals(dest)) return level.getBlockState(source).is(Blocks.CRAFTING_TABLE);
         if (!level.isLoaded(source) || !level.isLoaded(dest) || !level.getBlockState(source).is(Blocks.CRAFTING_TABLE)
-            || !level.getBlockState(dest).canBeReplaced() || !level.getFluidState(dest).isEmpty()) return false;
+            || !Territory.replaceable(level, dest) || !level.getFluidState(dest).isEmpty()) return false;
         if (!level.setBlockAndUpdate(dest, Blocks.CRAFTING_TABLE.defaultBlockState())) return false;
         if (!level.setBlockAndUpdate(source, Blocks.AIR.defaultBlockState())) {
             level.setBlockAndUpdate(dest, Blocks.AIR.defaultBlockState());
