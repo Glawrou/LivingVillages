@@ -64,7 +64,7 @@ abstract class VillagerModelMixin {
         if (pose == null) return;
         left.xRot = state.hasPose(Pose.SLEEPING) ? -.2f : root.getChild("right_leg").xRot;
         if (pose.eating()) right.xRot = -1.6f + .15f * (float)Math.sin(state.ageInTicks);
-        else if (pose.swing() > 0 || !state.heldItem.isEmpty()) {
+        else if (pose.looping() || pose.swing() > 0 || !state.heldItem.isEmpty()) {
             float t = pose.swing();
             float down = t < .5f ? 4 * t * t : 2 - 2 * t;
             right.xRot = (float)Math.toRadians(-105 + 30 * down);

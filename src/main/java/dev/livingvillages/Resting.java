@@ -127,7 +127,7 @@ final class Resting {
         if (!nav.isDone() && worker.tickCount % 40 != 0) return true;
         var path = nav.createPath(dest, 0);
         if (path == null || !path.canReach()) return false;
-        nav.moveTo(path, .8 / 3);
+        nav.moveTo(path, Territory.speed(.8));
         return true;
     }
 

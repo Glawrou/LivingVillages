@@ -118,7 +118,7 @@ final class Forestry implements Economy {
             return false;
         }
         boolean leaves = index >= data.getIntOr("logs", tree.length);
-        Activity.set(data, leaves ? "shearing" : "chopping");
+        Activity.set(data, "walking");
         if (leaves) {
             if (!data.getBooleanOr("shears", false) || data.getIntOr("tier", 0) < 3
                 || worker.getInventory().countItem(wood.block("leaves").asItem()) >= data.getIntOr("leafDemand", 0)) {
@@ -174,10 +174,11 @@ final class Forestry implements Economy {
         var tool = shear ? new ItemStack(net.minecraft.world.item.Items.SHEARS) : Equipment.axe(data);
         WorkAction.look(worker, data, pos);
         if (log || shear) {
+            Activity.set(data, shear ? "shearing" : "chopping");
             WorkDisplay.show(worker, tool);
             long progress = data.getLongOr("progress", 0) + workTicks;
             data.putLong("progress", progress);
-            if (!data.getBooleanOr("replay", false) && worker.tickCount % 8 == 0) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+            if (!data.getBooleanOr("replay", false) && worker.tickCount % 4 == 0) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
             if (progress < Math.ceil(30 * state.getDestroySpeed(level, pos) / tool.getDestroySpeed(state)) * 100) return false;
         }
         Stock bag = new Stock(worker.getInventory());

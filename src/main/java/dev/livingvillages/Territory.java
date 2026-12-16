@@ -10,6 +10,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 record Territory(int x, int z) {
+    static double speed(double factor) {
+        return factor * 1.3 / 3;
+    }
+
     static Territory around(BlockPos center) {
         return new Territory((center.getX() & ~15) - 16, (center.getZ() & ~15) - 16);
     }
@@ -79,7 +83,7 @@ record Territory(int x, int z) {
             options.remove(worker.blockPosition());
         }
         var path = nav.createPath(options, 0);
-        if (path != null) nav.moveTo(path, 1.0 / 3);
+        if (path != null) nav.moveTo(path, speed(1));
         return false;
     }
 
@@ -98,7 +102,7 @@ record Territory(int x, int z) {
         for (int i = 0; i < path.getNodeCount(); i++) {
             if (!contains(path.getNodePos(i))) return false;
         }
-        nav.moveTo(path, speed / 3);
+        nav.moveTo(path, speed(speed));
         return false;
     }
 

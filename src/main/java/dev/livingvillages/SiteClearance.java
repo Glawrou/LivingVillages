@@ -64,7 +64,7 @@ final class SiteClearance {
                 var target = BlockPos.of(data.getLongOr("leadTo", 0));
                 if (worker.distanceToSqr(animal) > 36) worker.getNavigation().stop();
                 else if (worker.tickCount % 10 == 0 || worker.getNavigation().isDone())
-                    worker.getNavigation().moveTo(target.getX() + .5, target.getY(), target.getZ() + .5, 1.0 / 3);
+                    worker.getNavigation().moveTo(target.getX() + .5, target.getY(), target.getZ() + .5, Territory.speed(1));
                 if (worker.tickCount % 10 == 0) animal.getNavigation().moveTo(worker, 1);
                 return true;
             }

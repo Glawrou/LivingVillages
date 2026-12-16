@@ -40,7 +40,10 @@ final class WorkerRendering {
             state.heldItem.clear();
             return;
         }
-        state.setRenderData(ArmPose.KEY, new ArmPose(entity.getSwingAnimation(state.partialTick), entity.isUsingItem()));
+        boolean cutting = activity.equals("chopping") || activity.equals("shearing");
+        // Ванильный взмах занимает шесть тиков. Четыре тика дают непрерывный цикл в 1,5 раза быстрее.
+        float swing = cutting ? (entity.tickCount % 4 + state.partialTick) / 4f : entity.getSwingAnimation(state.partialTick);
+        state.setRenderData(ArmPose.KEY, new ArmPose(swing, entity.isUsingItem(), cutting));
         var held = entity.getMainHandItem().isEmpty() ? WorkDisplay.visible(entity) : entity.getMainHandItem();
         Minecraft.getInstance().getItemModelResolver().updateForLiving(state.heldItem, held,
             ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, entity);

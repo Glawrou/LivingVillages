@@ -50,7 +50,7 @@ final class Access {
         var path = options.isEmpty() ? null : nav.createPath(options, 0);
         if (path != null && path.canReach()) {
             for (int i = 0; i < path.getNodeCount(); i++) if (!area.contains(path.getNodePos(i))) return false;
-            nav.moveTo(path, 1.0 / 3);
+            nav.moveTo(path, Territory.speed(1));
             data.remove("unreachable");
         } else data.putLong("unreachable", target.asLong());
         return false;
