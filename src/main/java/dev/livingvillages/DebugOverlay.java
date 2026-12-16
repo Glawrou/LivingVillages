@@ -17,7 +17,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 
 @EventBusSubscriber(modid = "livingvillages", value = Dist.CLIENT)
 final class DebugOverlay {
-    private static final KeyMapping TOGGLE = new KeyMapping("livingvillages.debug", InputConstants.getKey("key.keyboard.f6").getValue(), KeyMapping.Category.MISC);
+    private static final KeyMapping TOGGLE = new KeyMapping("livingvillages.debug", InputConstants.KEY_F6, KeyMapping.Category.MISC);
     private static boolean enabled;
 
     static boolean enabled() { return enabled; }
@@ -53,7 +53,8 @@ final class DebugOverlay {
             String task = Activity.action(data).replace('_' , ' ');
             String why = data.getStringOr("blocked", "").replace('_', ' ');
             if (!why.isEmpty() && (task.equals("resting") || task.equals("building") || task.equals("moving")
-                || task.equals("collecting") || why.equals("no path"))) task += " / " + why;
+                || task.equals("collecting") || task.equals("dismantling") || task.equals("waiting storage")
+                || why.equals("no path"))) task += " / " + why;
             Gizmos.billboardText(Character.toUpperCase(task.charAt(0)) + task.substring(1),
                 new Vec3(pos.x, box.maxY + .28, pos.z), net.minecraft.gizmos.TextGizmo.Style.forColorAndCentered(color).withScale(.24f))
                 .setAlwaysOnTop();

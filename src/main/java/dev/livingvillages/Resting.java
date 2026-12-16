@@ -27,6 +27,13 @@ final class Resting {
         return bed != null ? bed : Direction.from2DDataValue(view.getIntOr("facing", 0));
     }
 
+    // Физика вычисляет позицию по центру коллайдера. Перед движением возвращаем центр к голове.
+    @SubscribeEvent
+    static void beforeMovement(EntityTickEvent.Pre event) {
+        if (event.getEntity() instanceof Villager v && v.getPose() == Pose.SLEEPING && Worker.matches(v))
+            v.setBoundingBox(v.getDimensions(Pose.SLEEPING).makeBoundingBox(v.position()));
+    }
+
     @SubscribeEvent
     static void bounds(EntityTickEvent.Post event) {
         if (!(event.getEntity() instanceof Villager v) || v.getPose() != Pose.SLEEPING || !Worker.matches(v)) return;
@@ -45,6 +52,8 @@ final class Resting {
         data.remove("nap");
         data.remove("floorSleep");
         data.remove("sleepPath");
+        data.remove("sleepFeet");
+        data.remove("sleepAxis");
     }
 
     private static boolean space(ServerLevel level, BlockPos p, boolean roof) {
@@ -60,8 +69,12 @@ final class Resting {
                 for (Direction axis : Direction.Plane.HORIZONTAL) {
                     if ((axis == side) != (pass == 0) || axis == side.getOpposite()) continue;
                     var head = feet.relative(axis);
-                    if (space(level, head, true) && Access.visible(worker, Vec3.atBottomCenterOf(feet).add(0, 1.5, 0), bench))
+                    if (!space(level, head, true) || !Access.visible(worker, Vec3.atBottomCenterOf(feet).add(0, 1.5, 0), bench))
+                        continue;
+                    if (feet.closerToCenterThan(worker.position(), 1.15) && Access.visible(worker, worker.getEyePosition(), bench))
                         return new Spot(feet, axis);
+                    var path = worker.getNavigation().createPath(feet, 0);
+                    if (path != null && path.canReach()) return new Spot(feet, axis);
                 }
             }
         }
@@ -140,13 +153,21 @@ final class Resting {
         }
         if (housed) {
             var bench = new HouseSites(level, worker, data).bench();
-            var spot = floor(level, worker, bench);
+            var planned = BlockPos.of(data.getLongOr("sleepFeet", 0));
+            Spot spot = null;
+            if (data.contains("sleepFeet") && !worker.getNavigation().isDone() && worker.tickCount % 40 != 0) {
+                var cached = new Spot(planned, Direction.from2DDataValue(data.getIntOr("sleepAxis", 0)));
+                if (space(level, planned, true) && space(level, cached.head(), true)) spot = cached;
+            }
+            if (spot == null) spot = floor(level, worker, bench);
             if (spot != null) {
                 data.putLong("sleep", spot.head().asLong());
                 if (spot.feet().closerToCenterThan(worker.position(), 1.15) && Access.visible(worker, worker.getEyePosition(), bench)) {
                     lie(worker, data, spot, false);
                     return;
                 }
+                data.putLong("sleepFeet", spot.feet().asLong());
+                data.putInt("sleepAxis", spot.facing().get2DDataValue());
                 if (travel(worker, data, spot.feet())) return;
             }
         }

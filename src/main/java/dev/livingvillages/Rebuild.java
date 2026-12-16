@@ -109,7 +109,15 @@ final class Rebuild {
             data.putInt("remove", index - 1);
             return;
         }
-        if (!state.is(part.state().getBlock()) || !Territory.around(origin).buildFromOutside(worker, origin, pos)) return;
+        if (!state.is(part.state().getBlock())) {
+            data.putString("blocked", "unexpected block " + part.offset());
+            return;
+        }
+        if (!Territory.around(origin).buildFromOutside(worker, origin, pos)) {
+            data.putString("blocked", "approaching " + part.offset());
+            return;
+        }
+        data.remove("blocked");
         WorkAction.look(worker, data, pos);
         long elapsed = ticks + data.getLongOr("break", 0);
         data.putLong("break", elapsed);

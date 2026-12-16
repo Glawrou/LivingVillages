@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Use the platform F6 key and show blocked dismantling targets. Check paths to floor sleeping spots, reuse the chosen route and keep the extended hitbox from shifting the sleeper during physics updates.
+
 - Skip the full canopy scan when the worker does not need leaves. Recognize adjacent trunks rooted in grass, face work targets and keep the tool visible through the strike.
 
 - Check live chest menus before moving storage. Deposit partial stacks into reachable chests, update only changed slots and retry full storage once a second. Use the upgrade difference for spare planks and check support under work positions.
