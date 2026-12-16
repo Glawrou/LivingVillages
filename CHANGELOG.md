@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- Tested two days of missed work across a real chunk unload and reload. The server test checks the saved owner, work budget, finished house, log balance, health and hunger.
+
 - Added a daily routine test for sleep, healing, meals, weather, actual death drops and a successor who inherits both chests and equips a stored axe.
 
 - Moved worker poses to the NeoForge render state event so a frame reset no longer clears them. Shared the name formatter and added a two-client test for one worker, translated signs, right-click interaction and the rendered tool. Documented its isolated Gradle runs and PowerShell launcher.

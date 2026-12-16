@@ -22,6 +22,7 @@ final class Scenarios {
         }
         switch (scenario) {
             case "catalog", "supply" -> new CatalogTest(helper).run(scenario.equals("supply"));
+            case "absence" -> new AbsenceTest(helper).run();
             case "daily" -> DailyTest.run(helper);
             case "capacity" -> capacity(helper);
             case "terrain" -> terrain(helper);

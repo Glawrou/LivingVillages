@@ -11,6 +11,7 @@ Use JDK 25 and run each command from the repository root. The GameTest server cr
 | `gradlew.bat runGameTestServer -Pscenario=capacity` | Two full temporary chests, protected building supplies, paid expansion and a full destination during cleanup |
 | `gradlew.bat runGameTestServer -Pscenario=daily` | Ground and bed sleep, healing, waking, rain and thunder, eating, the daily apple limit, the death drop and ownership of both inherited chests |
 | `gradlew.bat runGameTestServer -Pscenario=terrain` | An uneven site, an unexpected chest in the way, a saved grading cursor and a check that each fill uses real dirt |
+| `gradlew.bat runGameTestServer -Pscenario=absence` | Loads a remote plot, removes the test tickets, waits for the worker and chunk to unload, advances game time by two days and reloads. The saved worker builds the first home from stored parts without spending health or food. |
 | `gradlew.bat runGameTestServer -Pscenario=profile` | A growing group on a flat 48 by 48 test site. The server adds workers, lets them settle for 220 ticks per group and reports the last 100 ticks. |
 
 Append 0, 1, 2 or 3 to the scenario name to test a specific rotation. For example, `gradlew.bat runGameTestServer -Pscenario=cycle0` checks the original template orientation. The other numbers rotate the house clockwise in 90-degree steps.
