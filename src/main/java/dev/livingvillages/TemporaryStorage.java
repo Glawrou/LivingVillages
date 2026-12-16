@@ -97,7 +97,7 @@ final class TemporaryStorage {
                 return;
             }
         }
-        if (!Territory.around(plot).approach(worker, PlotLayout.of(data).bench(), 1)) return;
+        if (!Access.reach(worker, data, BlockPos.of(data.getLongOr("bench", PlotLayout.of(data).bench().asLong())))) return;
         long time = Math.min(2000L, data.getLongOr("expand", 0) + ticks);
         data.putLong("expand", time);
         if (time < 2000) return;

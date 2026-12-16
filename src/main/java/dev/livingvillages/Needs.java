@@ -46,15 +46,16 @@ final class Needs {
         if (apple.isEmpty() && data.contains("plot") && Routine.profile(worker, data).at(level.getOverworldClockTime())
             == Schedule.Activity.LEISURE) {
             var plot = BlockPos.of(data.getLongOr("plot", 0));
-            var pos = HouseSites.stores(data).getFirst();
-            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof ChestBlockEntity chest
-                && chest.getPersistentData().getStringOr("livingvillages", "").equals(worker.getStringUUID())) {
+            for (var pos : HouseSites.stores(data)) {
+                if (!(level.isLoaded(pos) && level.getBlockEntity(pos) instanceof ChestBlockEntity chest)
+                    || !chest.getPersistentData().getStringOr("livingvillages", "").equals(worker.getStringUUID())) continue;
                 for (int i = 0; i < chest.getContainerSize(); i++) {
                     if (!chest.getItem(i).is(Items.APPLE)) continue;
-                    if (!Territory.around(plot).approach(worker, pos, 1)) return true;
+                    if (!Access.reach(worker, data, pos)) return true;
                     apple = chest.removeItem(i, 1);
                     break;
                 }
+                if (!apple.isEmpty()) break;
             }
         }
         if (apple.isEmpty()) return false;

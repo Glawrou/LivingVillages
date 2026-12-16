@@ -21,7 +21,7 @@ final class Workshop implements Economy {
     private final CompoundTag data;
     private final HouseSites sites;
     private final BlockPos bench;
-    private final BlockPos store;
+    private BlockPos store;
     private final Territory area;
     private final Wood wood;
 
@@ -33,8 +33,43 @@ final class Workshop implements Economy {
         area = Territory.around(plot);
         sites = new HouseSites(level, worker, data);
         bench = sites.bench();
-        store = sites.stores().stream().min(java.util.Comparator.comparingDouble(pos -> pos.distSqr(bench))).orElseThrow();
+        store = sites.stores().getFirst();
         wood = new Wood(data.getStringOr("wood", "oak"));
+    }
+
+    private BlockPos chooseStore(boolean depositing) {
+        BlockPos best = null;
+        double score = Double.NEGATIVE_INFINITY;
+        for (var pos : sites.stores()) {
+            if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof ChestBlockEntity box)
+                || !worker.getStringUUID().equals(box.getPersistentData().getStringOr("livingvillages", ""))) continue;
+            double rank = -pos.distToCenterSqr(worker.position());
+            if (data.getLongOr("unreachable", Long.MIN_VALUE) == pos.asLong()) rank -= 100000;
+            if (depositing) {
+                for (int i = 0; i < box.getContainerSize(); i++) {
+                    if (box.getItem(i).isEmpty()) { rank += 10000; break; }
+                }
+            } else if (!box.isEmpty()) rank += 10000;
+            if (best == null || rank > score) {
+                best = pos;
+                score = rank;
+            }
+        }
+        return best == null ? store : best;
+    }
+
+    private boolean visitStore(boolean depositing) {
+        Activity.set(data, depositing ? "depositing" : "collecting");
+        store = chooseStore(depositing);
+        return Access.reach(worker, data, store);
+    }
+
+    private int targetStock(net.minecraft.world.item.Item item, int boxes) {
+        if (item == wood.block("planks").asItem() || item == wood.block("log").asItem()
+            || item == wood.block("slab").asItem() || item == wood.block("stairs").asItem()) {
+            return 64 * Math.max(1, 2 * boxes);
+        }
+        return Integer.getInteger("livingvillages.stock", 8);
     }
 
     private boolean timed(String task, long ticks) {
@@ -56,7 +91,7 @@ final class Workshop implements Economy {
             if (timed("planks", ticks)) recipe.craft(inventory);
             return true;
         }
-        if (!area.approach(worker, table ? pos : bench, 1) || !timed(table ? "table" : "chest", ticks)) return true;
+        if (!Access.reach(worker, data, table ? pos : bench) || !timed(table ? "table" : "chest", ticks)) return true;
         Stock stock = new Stock(inventory);
         if (!stock.take(plank, cost)) return true;
         if (!table) {
@@ -92,13 +127,22 @@ final class Workshop implements Economy {
         var bag = worker.getInventory();
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.getItem(i);
-            if (stack.isEmpty() || stack.is(wood.seed().asItem()) || stack.is(Items.APPLE)) continue;
-            Stock stock = new Stock(chest);
-            if (stock.add(java.util.List.of(stack))) {
-                if (stock.commit(() -> true)) bag.setItem(i, ItemStack.EMPTY);
+            if (stack.isEmpty()) continue;
+            int keep = stack.is(wood.seed().asItem()) ? wood.width() * wood.width() : stack.is(Items.APPLE) ? 3 : 0;
+            int amount = Math.min(stack.getCount(), bag.countItem(stack.getItem()) - keep);
+            if (amount <= 0) continue;
+            var preferred = (ChestBlockEntity)level.getBlockEntity(store);
+            Stock stock = new Stock(preferred);
+            if (!stock.add(java.util.List.of(stack.copyWithCount(amount)))) {
+                stock = new Stock(chest);
+                if (!stock.add(java.util.List.of(stack.copyWithCount(amount)))) continue;
             }
+            if (stock.commit(() -> true)) bag.removeItem(i, amount);
         }
-        if (bag.canAddItem(new ItemStack(wood.block("log")))) data.remove("full");
+        if (bag.canAddItem(new ItemStack(wood.block("log")))) {
+            data.remove("full");
+            data.remove("blocked");
+        } else data.putString("blocked", "stock_full");
     }
 
     /** Выполняет восстановление, разгрузку или доступный рецепт.
@@ -111,13 +155,19 @@ final class Workshop implements Economy {
     }
 
     boolean advance(long workTicks, long buildingTicks) {
+        if (data.contains("moving") || data.contains("building")) {
+            if (sites.busy()) {
+                Activity.set(data, "waiting_storage");
+                return true;
+            }
+        }
         if (!level.isLoaded(bench) || !level.isLoaded(store)) return true;
         Container chest = sites.inventory();
         if (data.contains("moving")) return new Rebuild(worker, level, data, chest).advance(buildingTicks);
         var bag = worker.getInventory();
         Container all = chest == null ? bag : new CompoundContainer(chest, bag);
         if (!level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) {
-            if (chest != null && !area.approach(worker, store, 1)) return true;
+            if (chest != null && !visitStore(false)) return true;
             return restore(all, bench, true, workTicks);
         }
         if (chest == null) return restore(bag, store, false, workTicks);
@@ -131,22 +181,28 @@ final class Workshop implements Economy {
         if (!full && (data.contains("tree") || data.getBooleanOr("plant", false))) return false;
         boolean carrying = bag.hasAnyMatching(stack -> !stack.is(wood.seed().asItem()) && !stack.is(Items.APPLE));
         if (carrying || full) {
-            if (!area.approach(worker, store, 1)) return true;
+            if (!visitStore(true)) return true;
             deposit(chest);
             if (data.getBooleanOr("full", false)) return true;
         }
-        if (!data.contains("crafting") && !area.approach(worker, store, 1)) return true;
-        Equipment.visit(chest, data);
-        if (rebuild.advance(buildingTicks)) return true;
+        if (!data.contains("crafting")) {
+            if (!visitStore(false)) return true;
+            Equipment.visit(chest, data);
+            if (rebuild.advance(buildingTicks)) return true;
+        }
         var recipe = production(chest, house);
         if (recipe != null) {
             data.putBoolean("crafting", true);
-            if (!area.approach(worker, bench, 1)) return true;
-            if (timed("craft_" + recipe.output(), workTicks)) recipe.craft(chest);
+            Activity.set(data, "crafting");
+            if (!Access.reach(worker, data, bench)) return true;
+            if (timed("craft_" + recipe.output(), workTicks)) {
+                data.remove("crafting");
+                if (!recipe.craft(chest)) data.putString("blocked", "stock_full");
+            }
             return true;
         }
         data.remove("crafting");
-        int reserve = 64;
+        int reserve = targetStock(wood.block("log").asItem(), chest.getContainerSize() / 27);
         int next = Equipment.nextTier(data);
         int leaves = Integer.getInteger("livingvillages.stock", 8);
         if (next > 0) {
@@ -157,6 +213,7 @@ final class Workshop implements Economy {
         int missing = leaves - chest.countItem(wood.block("leaves").asItem());
         data.putInt("leafDemand", Math.clamp(missing, 0, 16));
         boolean needLeaves = missing > 0 && data.getIntOr("tier", 0) >= 3 && data.getBooleanOr("shears", false);
+        Activity.set(data, "resting");
         return (!needLeaves && chest.countItem(wood.block("log").asItem()) >= reserve)
             || !new Stock(chest).add(java.util.List.of(new ItemStack(wood.block("log"))));
     }
@@ -197,7 +254,7 @@ final class Workshop implements Economy {
         }
         for (var recipe : recipes) {
             var item = recipe.output().asItem();
-            int target = item == wood.block("planks").asItem() ? 64 : Integer.getInteger("livingvillages.stock", 8);
+            int target = targetStock(item, chest.getContainerSize() / 27);
             if (next > 0) {
                 target = bill.getOrDefault(item, 0);
                 if (item == wood.block("planks").asItem()) {

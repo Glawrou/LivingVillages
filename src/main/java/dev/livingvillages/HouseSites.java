@@ -43,6 +43,17 @@ final class HouseSites {
 
     List<BlockPos> stores() { return stores(data); }
 
+    boolean busy() {
+        for (var p : stores()) {
+            if (!level.isLoaded(p) || ChestBlockEntity.getOpenCount(level, p) > 0) return true;
+        }
+        for (int i = 0; i < TemporaryStorage.count(data); i++) {
+            var p = TemporaryStorage.position(data, i);
+            if (!level.isLoaded(p) || ChestBlockEntity.getOpenCount(level, p) > 0) return true;
+        }
+        return false;
+    }
+
     Container inventory() {
         Container all = null;
         for (var pos : stores()) {

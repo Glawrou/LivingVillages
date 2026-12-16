@@ -36,7 +36,7 @@ final class Rebuild {
     }
 
     private boolean begin(int next) {
-        if (next <= 1) return false;
+        if (next <= 1 || new HouseSites(level, worker, data).busy()) return false;
         int count = TemporaryStorage.required(chest, plan(next - 1));
         int extra = plan(next).chests().size() - plan(next - 1).chests().size();
         if (chest.countItem(Blocks.CHEST.asItem()) < extra) return false;
