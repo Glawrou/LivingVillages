@@ -1,0 +1,39 @@
+package dev.livingvillages;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import java.util.function.Supplier;
+
+/** Синхронизирует только видимое состояние работника и координаты его хозяйства. */
+final class Activity {
+    private static final Supplier<AttachmentType<CompoundTag>> VIEW =
+        WorkDisplay.registerView(() -> AttachmentType.builder(() -> new CompoundTag())
+            .sync(ByteBufCodecs.COMPOUND_TAG).build());
+
+    static void init() {}
+
+    static CompoundTag view(Villager worker) {
+        var current = worker.getExistingDataOrNull(VIEW);
+        return current == null ? new CompoundTag() : current;
+    }
+
+    static void set(CompoundTag data, String action) {
+        data.putString("activity", action);
+    }
+
+    static String action(CompoundTag data) {
+        return data.getStringOr("activity", "idle");
+    }
+
+    static void publish(Villager worker, CompoundTag data) {
+        var previous = view(worker);
+        if (action(previous).equals(action(data)) && worker.tickCount % 10 != 0) return;
+        var next = new CompoundTag();
+        for (String key : new String[]{"activity", "plot", "rotation", "bench", "tier", "wood", "sleep", "facing", "packed", "boxes", "blocked"}) {
+            if (data.contains(key)) next.put(key, data.get(key).copy());
+        }
+        if (!next.equals(previous)) worker.setData(VIEW, next);
+    }
+}

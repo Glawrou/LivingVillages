@@ -17,7 +17,13 @@ public final class WorkDisplay {
 
     private WorkDisplay() {}
 
+    static Supplier<AttachmentType<net.minecraft.nbt.CompoundTag>> registerView(
+            Supplier<AttachmentType<net.minecraft.nbt.CompoundTag>> type) {
+        return TYPES.register("activity", type);
+    }
+
     static void register(IEventBus bus) {
+        Activity.init();
         TYPES.register(bus);
     }
 

@@ -31,7 +31,15 @@ abstract class VillagerModelMixin {
         if (state.getRenderData(ArmPose.KEY) == null || !root.hasChild("lv_right")) return;
         root.translateAndRotate(stack);
         root.getChild("lv_right").translateAndRotate(stack);
-        stack.translate(0, .50f, .27f);
+        // Хват как в ItemInHandLayer. Убираем последующее смещение слоя скрещённых рук.
+        var x = com.mojang.math.Axis.XP;
+        stack.rotateDegrees(x, -90);
+        stack.rotateDegrees(com.mojang.math.Axis.YP, 180);
+        stack.translate(1f / 16, 2f / 16, -10f / 16);
+        stack.rotate(x, -(float)Math.PI);
+        stack.translate(0, -.13f, .34f);
+        stack.scale(1 / 1.07f, 1 / 1.07f, 1 / 1.07f);
+        stack.rotate(x, -.75f);
         ci.cancel();
     }
 
@@ -46,7 +54,11 @@ abstract class VillagerModelMixin {
         left.visible = right.visible = pose != null;
         if (pose == null) return;
         left.xRot = state.hasPose(Pose.SLEEPING) ? -.2f : root.getChild("right_leg").xRot;
-        right.xRot = pose.eating() ? -1.6f + .15f * (float)Math.sin(state.ageInTicks)
-            : -left.xRot - 2.2f * (float)Math.sin(Math.PI * pose.swing());
+        if (pose.eating()) right.xRot = -1.6f + .15f * (float)Math.sin(state.ageInTicks);
+        else if (pose.swing() > 0 || !state.heldItem.isEmpty()) {
+            float t = pose.swing();
+            float down = t < .5f ? 4 * t * t : 2 - 2 * t;
+            right.xRot = (float)Math.toRadians(-105 + 30 * down);
+        } else right.xRot = -left.xRot;
     }
 }

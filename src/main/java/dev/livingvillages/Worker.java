@@ -60,6 +60,7 @@ public final class Worker {
 
     static void economy(Villager worker, ServerLevel level, CompoundTag data, long ticks) {
         if (data.contains("grade")) {
+            Activity.set(data, "grading");
             Groundwork.advance(worker, level, data, ticks);
             return;
         }
@@ -76,6 +77,7 @@ public final class Worker {
         try {
             CompoundTag data = state(worker, level);
             if (data.getIntOr("schema", 0) != 1) return;
+            Activity.set(data, "idle");
             Plots.of(level).inherit(worker.getUUID(), data, level);
             WorkDisplay.expire(worker, level.getGameTime());
             Workshop.close(worker, level, data);
@@ -85,16 +87,26 @@ public final class Worker {
             if (CatchUp.run(worker, level, data)) return;
             if (data.getLongOr("resume", 0) > level.getGameTime()
                 && level.getEntity(data.getIntOr("visitor", -1)) instanceof Player player) {
+                Activity.set(data, "greeting");
                 worker.getLookControl().setLookAt(player, 30, 30);
                 return;
             }
-            if (Safety.react(worker, level, data) || Needs.tick(worker, level, data)) return;
+            if (Safety.react(worker, level, data)) {
+                Activity.set(data, level.isThundering() ? "sheltering" : "danger");
+                return;
+            }
+            if (Needs.tick(worker, level, data)) {
+                Activity.set(data, "eating");
+                return;
+            }
             if (!data.contains("grade") && !data.contains("building") && !data.contains("moving") && !Routine.working(worker, level, data)) return;
+            Activity.set(data, "searching");
             if (!Territory.settle(worker, level, data)) return;
             var plot = net.minecraft.core.BlockPos.of(data.getLongOr("plot", 0));
             if (!data.contains("grade")) Territory.moveBench(worker, level, data, plot);
             economy(worker, level, data, Needs.speed(data));
         } finally {
+            Activity.publish(worker, state(worker, level));
             profiler.pop();
         }
     }

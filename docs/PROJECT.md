@@ -1,0 +1,17 @@
+# Living Villages source map
+
+Java sources live in [dev.livingvillages](../src/main/java/dev/livingvillages). Use Serena for symbol lookups. The project targets Java 25 and NeoForge 26.3.0.88.
+
+| Area | Entry points |
+| --- | --- |
+| Server tick and profession | LivingVillages, mixin/VillagerMixin, Worker |
+| Shared worker state and visuals | Activity, WorkDisplay, WorkerRendering, ArmPose, mixin/VillagerModelMixin |
+| Daily life | Schedule, Routine, Needs, Safety |
+| Land and movement | Territory, PlotLayout, Plots, Groundwork |
+| Forestry | Forestry, TreeSurvey, Wood, Seedlings |
+| Stock and tools | Stock, Workshop, Recipe, Equipment |
+| Houses | Blueprint, HouseSites, HouseSign, Construction, Rebuild, TemporaryStorage |
+| Background work | CatchUp, Economy |
+| Development fixtures | WorkerTests, Scenarios, *Test, src/clientCheck, src/pairCheck |
+
+[Resources](../src/main/resources) contain mixin settings, translations, textures and structures. See [blueprints](BLUEPRINTS.md) for import and [checks](TESTING.md) for scenarios. Build only with `gradlew.bat --offline jar`. The artifact is `build/libs/livingvillages-0.1.0.jar`.

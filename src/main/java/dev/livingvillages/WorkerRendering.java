@@ -20,6 +20,15 @@ final class WorkerRendering {
 
     private static void capture(Villager entity, VillagerRenderState state) {
         if (!Worker.matches(entity)) return;
+        var activity = Activity.action(Activity.view(entity));
+        boolean folded = switch (activity) {
+            case "sleeping", "resting", "walking", "idle", "greeting" -> true;
+            default -> false;
+        };
+        if (folded && WorkDisplay.visible(entity).isEmpty() && !entity.isUsingItem()) {
+            state.heldItem.clear();
+            return;
+        }
         state.setRenderData(ArmPose.KEY, new ArmPose(entity.getSwingAnimation(state.partialTick), entity.isUsingItem()));
         var held = entity.getMainHandItem().isEmpty() ? WorkDisplay.visible(entity) : entity.getMainHandItem();
         Minecraft.getInstance().getItemModelResolver().updateForLiving(state.heldItem, held,

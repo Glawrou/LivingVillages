@@ -21,6 +21,8 @@ final class AbsenceTest {
     private final ServerLevel level;
     private UUID owner;
     private Villager returned;
+    private final java.util.List<Villager> group = new java.util.ArrayList<>();
+    private int steps;
 
     AbsenceTest(GameTestHelper helper) {
         this.helper = helper;
@@ -42,6 +44,12 @@ final class AbsenceTest {
             .thenExecute(this::resume)
             .thenExecuteFor(900, this::step)
             .thenExecute(this::verify)
+            .thenExecute(this::queueWorkers)
+            .thenExecuteFor(6, this::drain)
+            .thenExecute(() -> {
+                helper.assertTrue(steps == 150, "Lost or repeated group updates " + steps);
+                tickets(false);
+            })
             .thenSucceed();
     }
 
@@ -119,6 +127,26 @@ final class AbsenceTest {
         }
         helper.assertTrue(new HouseSites(level, returned, data).inventory().countItem(Blocks.OAK_LOG.asItem()) == 0,
             "Unexpected logs");
-        tickets(false);
+    }
+
+    private void queueWorkers() {
+        for (int i = 0; i < 50; i++) {
+            var worker = EntityTypes.VILLAGER.create(level, EntitySpawnReason.LOAD);
+            var data = Worker.state(worker, level);
+            data.putLong("plot", PLOT.asLong());
+            for (int z = 0; z < 3; z++) Seedlings.plant(data, PLOT.offset(-5, 0, z));
+            Seedlings.accrue(data, 4096, 1);
+            group.add(worker);
+        }
+    }
+
+    private void drain() {
+        int admitted = 0;
+        for (var worker : group) {
+            var data = Worker.state(worker, level);
+            if (CatchUp.run(worker, level, data)) admitted++;
+        }
+        helper.assertTrue(admitted <= 32, "Replay exceeded the default tick budget");
+        steps += admitted;
     }
 }

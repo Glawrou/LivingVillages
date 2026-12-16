@@ -36,12 +36,14 @@ final class Routine {
     static boolean working(Villager worker, ServerLevel level, CompoundTag data) {
         var activity = profile(worker, data).at(level.getOverworldClockTime());
         if (activity == Schedule.Activity.SLEEP) {
+            Activity.set(data, "sleeping");
             sleep(worker, level, data);
             return false;
         }
         if (worker.isSleeping()) worker.stopSleeping();
         if (worker.getPose() == Pose.SLEEPING) worker.setPose(Pose.STANDING);
         if (activity == Schedule.Activity.WORK) return true;
+        Activity.set(data, worker.getNavigation().isDone() ? "resting" : "walking");
         if (worker.tickCount % 120 == 0 && worker.getRandom().nextBoolean()) {
             var random = worker.getRandom();
             BlockPos pos = worker.blockPosition().offset(random.nextInt(9) - 4, 0, random.nextInt(9) - 4);

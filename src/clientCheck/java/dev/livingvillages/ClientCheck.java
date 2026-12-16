@@ -59,7 +59,7 @@ final class ClientCheck {
         state.walkAnimationSpeed = 0;
         state.setRenderData(ArmPose.KEY, new ArmPose(.5f, false));
         model.setupAnim(state);
-        check(right.xRot < -2 && left.xRot == 0, "Swing");
+        check(Math.abs(right.xRot - Math.toRadians(-75)) < .001 && left.xRot == 0, "Swing");
         var transform = new com.mojang.blaze3d.vertex.PoseStack();
         model.translateToArms(state, transform);
         check(transform.last().pose().m30() < -.3f, "Tool must follow the right hand");

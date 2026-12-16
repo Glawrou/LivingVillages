@@ -79,7 +79,7 @@ record Territory(int x, int z) {
             options.remove(worker.blockPosition());
         }
         var path = nav.createPath(options, 0);
-        if (path != null) nav.moveTo(path, 1);
+        if (path != null) nav.moveTo(path, 1.0 / 3);
         return false;
     }
 
@@ -98,7 +98,7 @@ record Territory(int x, int z) {
         for (int i = 0; i < path.getNodeCount(); i++) {
             if (!contains(path.getNodePos(i))) return false;
         }
-        nav.moveTo(path, speed);
+        nav.moveTo(path, speed / 3);
         return false;
     }
 

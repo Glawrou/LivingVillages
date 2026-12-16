@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-17
+
+- Slowed navigation to one third speed. Added shared activity synchronization, folded idle arms, a hand grip and a 30-degree swing. Updated the pose fixture and added a source map.
+
 ## 2026-12-16
 
 - Fixed idle lumberjacks on snowy sites. Workstations, temporary storage and saplings can replace snow and grass while avoiding fluids. Use spruce in windswept hills and update workers still waiting for the first bench move. Added snowy bench and chest regression checks.
