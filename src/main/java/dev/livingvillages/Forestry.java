@@ -45,6 +45,7 @@ final class Forestry implements Economy {
             int x = area.x() + index % 48, z = area.z() + index / 48;
             if (!level.hasChunkAt(x, z)) continue;
             var top = Territory.surface(level, x, z).below();
+            if (level.getBlockState(top).is(Blocks.SNOW)) top = top.below();
             if (!accessible(top) || !level.getBlockState(top).is(BlockTags.LOGS)) continue;
             var base = top;
             while (top.getY() - base.getY() < 48 && level.getBlockState(base.below()).is(BlockTags.LOGS)) base = base.below();
@@ -59,9 +60,10 @@ final class Forestry implements Economy {
         data.putInt("scan", cursor % 2304);
         if (cursor >= 2304 && !data.contains("tree")) {
             int need = wood.width() * wood.width();
-            if (!data.getBooleanOr("starter", false) && worker.getInventory().countItem(wood.seed().asItem()) == 0) {
+            if (worker.getInventory().countItem(wood.seed().asItem()) < need) {
                 Stock bag = new Stock(worker.getInventory());
-                if (bag.add(List.of(new ItemStack(wood.seed(), need))) && bag.commit(() -> true)) data.putBoolean("starter", true);
+                int missing = need - worker.getInventory().countItem(wood.seed().asItem());
+                if (bag.add(List.of(new ItemStack(wood.seed(), missing)))) bag.commit(() -> true);
             }
             data.putBoolean("plant", true);
         }
@@ -88,6 +90,7 @@ final class Forestry implements Economy {
     private void clearTree(boolean plant) {
         plots.release(worker.getUUID());
         data.remove("tree");
+        data.remove("selectedLeaf");
         data.remove("approachTicks");
         data.remove("roots");
         data.remove("progress");
@@ -101,7 +104,9 @@ final class Forestry implements Economy {
      */
     @Override
     public boolean advance(long workTicks) {
+        Activity.set(data, "planting");
         if (data.getBooleanOr("plant", false) && plant()) return true;
+        Activity.set(data, "searching_trees");
         if (!data.contains("tree")) findTree();
         if (!data.contains("tree")) return false;
         long[] tree = data.getLongArray("tree").orElseThrow();
@@ -110,9 +115,40 @@ final class Forestry implements Economy {
             clearTree(true);
             return false;
         }
+        boolean leaves = index >= data.getIntOr("logs", tree.length);
+        Activity.set(data, leaves ? "shearing" : "chopping");
+        if (leaves) {
+            if (!data.getBooleanOr("shears", false) || data.getIntOr("tier", 0) < 3
+                || worker.getInventory().countItem(wood.block("leaves").asItem()) >= data.getIntOr("leafDemand", 0)) {
+                clearTree(true);
+                return false;
+            }
+            if (data.getIntOr("selectedLeaf", -1) != index) {
+                int nearest = -1;
+                double distance = Double.MAX_VALUE;
+                for (int i = index; i < tree.length; i++) {
+                    var leaf = BlockPos.of(tree[i]);
+                    double d = leaf.distToCenterSqr(worker.position());
+                    if (d >= distance || !level.isLoaded(leaf)) continue;
+                    var state = level.getBlockState(leaf);
+                    if (!state.is(wood.block("leaves")) || !TreeSurvey.naturalLeaf(state)) continue;
+                    nearest = i;
+                    distance = d;
+                }
+                if (nearest < 0) {
+                    clearTree(true);
+                    return false;
+                }
+                long swap = tree[index];
+                tree[index] = tree[nearest];
+                tree[nearest] = swap;
+                data.putLongArray("tree", tree);
+                data.putInt("selectedLeaf", index);
+            }
+        }
         var pos = BlockPos.of(tree[index]);
         if (!accessible(pos) || !claimRoots(tree) || !claim(pos)
-            || data.getIntOr("approachTicks", 0) > 400) {
+            || data.getIntOr("approachTicks", 0) > 1200) {
             clearTree(false);
             return false;
         }
@@ -134,6 +170,7 @@ final class Forestry implements Economy {
             && state.is(wood.block("leaves"))
             && worker.getInventory().countItem(state.getBlock().asItem()) < data.getIntOr("leafDemand", 0);
         var tool = shear ? new ItemStack(net.minecraft.world.item.Items.SHEARS) : Equipment.axe(data);
+        WorkAction.look(worker, data, pos);
         if (log || shear) {
             WorkDisplay.show(worker, tool);
             long progress = data.getLongOr("progress", 0) + workTicks;
@@ -147,10 +184,23 @@ final class Forestry implements Economy {
             return false;
         }
         if (!bag.commit(() -> level.getBlockState(pos) == state && level.setBlock(pos, Blocks.AIR.defaultBlockState(),
-            Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS))) return false;
+            Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS))) return false;
+        WorkAction.broken(worker, data, pos, state);
         data.putInt("cut", index + 1);
         data.remove("progress");
         return true;
+    }
+
+    private long[] plantOrder() {
+        var center = PlotLayout.of(data).at(4, 0, 4);
+        List<BlockPos> columns = new ArrayList<>();
+        for (int x = area.x() + 5; x + wood.width() <= area.x() + 43; x += 5) {
+            for (int z = area.z() + 5; z + wood.width() <= area.z() + 43; z += 5) {
+                columns.add(new BlockPos(x, center.getY(), z));
+            }
+        }
+        columns.sort(Comparator.comparingDouble(center::distSqr));
+        return columns.stream().mapToLong(BlockPos::asLong).toArray();
     }
 
     private boolean plant() {
@@ -159,29 +209,38 @@ final class Forestry implements Economy {
             data.remove("plant");
             return false;
         }
+        long[] order = data.getLongArray("plantOrder").orElseGet(this::plantOrder);
+        if (!data.contains("plantOrder")) data.putLongArray("plantOrder", order);
         int index = data.getIntOr("plantIndex", 0);
         var pos = data.contains("plantPos") ? BlockPos.of(data.getLongOr("plantPos", 0)) : null;
         if (pos == null) {
-            int x = area.x() + index % 10 * 5, z = area.z() + index / 10 * 5;
-            data.putInt("plantIndex", (index + 1) % 100);
-            if (!level.hasChunkAt(x, z)) return true;
-            pos = Territory.surface(level, x, z);
+            if (index >= order.length) {
+                data.putInt("plantIndex", 0);
+                data.remove("plant");
+                return false;
+            }
+            var column = BlockPos.of(order[index]);
+            data.putInt("plantIndex", index + 1);
+            if (!level.hasChunkAt(column)) return true;
+            pos = Territory.surface(level, column.getX(), column.getZ());
+            if (level.getBlockState(pos.below()).is(Blocks.SNOW)) pos = pos.below();
         }
         var seed = wood.seed().defaultBlockState();
         List<BlockPos> cells = new ArrayList<>();
         for (int x = 0; x < width; x++) {
             for (int z = 0; z < width; z++) {
                 var p = pos.offset(x, 0, z);
-                if (!accessible(p) || !Territory.replaceable(level, p) || !seed.canSurvive(level, p) || !claim(p)) {
+                if (!area.contains(p.offset(-5, 0, -5)) || !area.contains(p.offset(5, 0, 5))
+                    || !plots.plantingSpace(p) || !Territory.replaceable(level, p) || !seed.canSurvive(level, p) || !claim(p)) {
                     data.remove("plantPos");
-                    if (index == 99) data.remove("plant");
+                    plots.release(worker.getUUID());
                     return true;
                 }
                 cells.add(p);
             }
         }
         if (!data.contains("plantPos")) data.putLong("plantStart", level.getGameTime());
-        if (level.getGameTime() - data.getLongOr("plantStart", level.getGameTime()) > 300) {
+        if (level.getGameTime() - data.getLongOr("plantStart", level.getGameTime()) > 900) {
             data.remove("plantPos");
             plots.release(worker.getUUID());
             return true;
@@ -201,6 +260,7 @@ final class Forestry implements Economy {
             return true;
         })) {
             Seedlings.plant(data, pos);
+            data.putInt("plantIndex", 0);
             data.remove("plant");
             data.remove("plantPos");
             plots.release(worker.getUUID());

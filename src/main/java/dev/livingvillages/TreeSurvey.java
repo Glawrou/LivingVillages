@@ -63,8 +63,17 @@ final class TreeSurvey {
     private void branches(ServerLevel level, BlockPos log) {
         for (BlockPos cursor : BlockPos.betweenClosed(log.offset(-1, -1, -1), log.offset(1, 1, 1))) {
             if (cursor.getY() <= base.getY() || cursor.getY() - base.getY() > 48
-                || Math.abs(cursor.getX() - base.getX()) > 7 || Math.abs(cursor.getZ() - base.getZ()) > 7
-                || seen.contains(cursor) || !accessible(level, cursor) || !level.getBlockState(cursor).is(trunk)) continue;
+                || seen.contains(cursor)) continue;
+            if (!level.isLoaded(cursor)) {
+                invalid = true;
+                return;
+            }
+            if (!level.getBlockState(cursor).is(trunk)) continue;
+            if (!accessible(level, cursor) || Math.abs(cursor.getX() - base.getX()) > 7
+                || Math.abs(cursor.getZ() - base.getZ()) > 7) {
+                invalid = true;
+                return;
+            }
             BlockPos pos = cursor.immutable();
             if (!otherTree(level, pos) && seen.add(pos)) logs.add(pos);
         }

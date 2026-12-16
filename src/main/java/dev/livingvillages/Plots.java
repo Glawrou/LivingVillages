@@ -104,6 +104,16 @@ final class Plots extends SavedData {
         return false;
     }
 
+    boolean plantingSpace(BlockPos pos) {
+        for (String key : records.keySet()) {
+            if (key.startsWith("vacant:") || key.equals("turns")) continue;
+            var lot = layout(key);
+            if (pos.getX() >= lot.minX() - 5 && pos.getX() <= lot.maxX() + 5
+                && pos.getZ() >= lot.minZ() - 5 && pos.getZ() <= lot.maxZ() + 5) return false;
+        }
+        return true;
+    }
+
     void survey(UUID owner, TreeSurvey survey) {
         if (surveys.size() >= 128) surveys.remove(surveys.keySet().iterator().next());
         surveys.put(owner, survey);
