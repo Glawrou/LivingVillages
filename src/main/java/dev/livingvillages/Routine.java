@@ -10,6 +10,12 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.BedBlock;
 
 final class Routine {
+    static Component name(int first, int last) {
+        return Component.translatable("livingvillages.name",
+            Component.translatable("livingvillages.first." + first),
+            Component.translatable("livingvillages.last." + last));
+    }
+
     static Schedule profile(Villager worker, CompoundTag data) {
         if (!data.contains("wake")) {
             var rng = worker.getRandom();
@@ -20,9 +26,7 @@ final class Routine {
             data.putInt("efficiency", 80 + rng.nextInt(21));
             data.putInt("first", rng.nextInt(8));
             data.putInt("last", rng.nextInt(8));
-            worker.setCustomName(Component.translatable("livingvillages.name",
-                Component.translatable("livingvillages.first." + data.getIntOr("first", 0)),
-                Component.translatable("livingvillages.last." + data.getIntOr("last", 0))));
+            worker.setCustomName(name(data.getIntOr("first", 0), data.getIntOr("last", 0)));
             worker.setCustomNameVisible(true);
         }
         return new Schedule(data.getIntOr("wake", 8), data.getIntOr("hours", 8),

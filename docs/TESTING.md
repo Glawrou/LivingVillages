@@ -43,6 +43,12 @@ Run `gradlew.bat runClient -PclientCheck=en_us` and `gradlew.bat runClient -Pcli
 
 The English client resolved the name as Ivan Oakwood. The Russian client resolved the same keys as Иван Дубов. Both checked walking, swinging, eating, sleeping and the folded arms of ordinary villagers. These checks do not open a multiplayer connection.
 
+## Two clients in one world
+
+After Gradle has downloaded the game assets, run `pwsh -File tools/check_pair.ps1` from the repository on Windows. The script runs two Minecraft processes and needs local TCP port 25763. Each run creates a fresh world under `run/pair-en_us/saves`. The server accepts connections only on the loopback address. Keep the test windows open until they exit. Logs are under `build/pair`.
+
+The English host and Russian guest read the same worker UUID, visible name, regular sign and hanging sign. The guest interacts with the worker. The server changes the displayed axe after receiving the greeting. Both clients check the final render state for a pose and held item and verify that trade did not open. This fixture uses a stationary worker. The model test above covers movement. Both client test classes are excluded from the mod JAR.
+
 ## Checks in a real world
 
 Use two clients with English and Russian selected. Compare names, arm movement, sleeping, food, and the reaction to a right click. Save and restart during construction. Leave the area for several game days, return from one side, then verify supplies and blocks after another restart. Repeat with missing materials, an occupied repair position and a full chest.

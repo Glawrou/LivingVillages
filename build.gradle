@@ -6,6 +6,8 @@ version = '0.1.0'
 group = 'dev.livingvillages'
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 def clientCheck = providers.gradleProperty("clientCheck").orNull
+def pairCheck = providers.gradleProperty("pairCheck").isPresent()
+if (pairCheck) sourceSets.main.java.srcDir("src/pairCheck/java")
 if (clientCheck != null) {
     if (!(clientCheck in ["en_us", "ru_ru"])) throw new GradleException("Unknown client language")
     sourceSets.main.java.srcDir("src/clientCheck/java")
@@ -34,13 +36,28 @@ neoForge {
                 programArgument "360"
             }
         }
-        server { server(); programArgument '--nogui' }
+        if (pairCheck) {
+            ["en_us", "ru_ru"].each { lang ->
+                create("pair_" + lang) {
+                    client()
+                    gameDirectory = layout.projectDirectory.dir("run/pair-" + lang)
+                    systemProperty "livingvillages.pair", lang
+                    programArgument "--username"
+                    programArgument (lang == "en_us" ? "LvHost" : "LvGuest")
+                    programArgument "--width"
+                    programArgument "640"
+                    programArgument "--height"
+                    programArgument "360"
+                }
+            }
+        }
+        server { server(); programArgument "--nogui" }
     }
     mods { livingvillages { sourceSet sourceSets.main } }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 
 jar {
-    exclude("dev/livingvillages/ClientCheck*.class")
+    exclude("dev/livingvillages/ClientCheck*.class", "dev/livingvillages/PairCheck*.class")
     manifest.attributes('Implementation-Version': project.version)
 }

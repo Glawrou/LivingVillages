@@ -1,0 +1,28 @@
+package dev.livingvillages;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.VillagerRenderer;
+import net.minecraft.client.renderer.entity.state.VillagerRenderState;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
+
+/** Передаёт позу после очистки данных кадра в NeoForge. */
+@EventBusSubscriber(modid = "livingvillages", value = Dist.CLIENT)
+final class WorkerRendering {
+    @SubscribeEvent
+    static void register(RegisterRenderStateModifiersEvent event) {
+        event.registerEntityModifier(VillagerRenderer.class, WorkerRendering::capture);
+    }
+
+    private static void capture(Villager entity, VillagerRenderState state) {
+        if (!Worker.matches(entity)) return;
+        state.setRenderData(ArmPose.KEY, new ArmPose(entity.getSwingAnimation(state.partialTick), entity.isUsingItem()));
+        var held = entity.getMainHandItem().isEmpty() ? WorkDisplay.visible(entity) : entity.getMainHandItem();
+        Minecraft.getInstance().getItemModelResolver().updateForLiving(state.heldItem, held,
+            ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, entity);
+    }
+}
