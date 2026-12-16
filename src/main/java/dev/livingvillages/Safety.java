@@ -60,6 +60,7 @@ final class Safety {
         if (worker.distanceToSqr(enemy) > 4) {
             area.approach(worker, enemy.blockPosition(), 1.3);
         } else if (now >= data.getLongOr("attack", 0) && worker.hasLineOfSight(enemy)) {
+            WorkDisplay.show(worker, Equipment.axe(data));
             worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
             enemy.hurtServer(level, worker.damageSources().mobAttack(worker), Equipment.axe(data).isEmpty() ? 1 : 7);
             data.putLong("attack", now + 20);

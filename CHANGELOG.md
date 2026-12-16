@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- 0.0.2 synchronizes a temporary tool or building block with the right arm without creating inventory items. Client checks cover hand placement. Server tests check cleanup and item counts.
+
 - 0.0.2 adds separate English and Russian Minecraft client checks for translated names, the profession texture and arm poses. The test harness stays out of the release JAR.
 
 - 0.0.5 adds saved grading tasks for shallow soil cuts and fills. The worker checks for obstructions and available dirt before changing the plot. Added a terrain test and documented the limits.

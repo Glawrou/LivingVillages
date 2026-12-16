@@ -77,6 +77,7 @@ public final class Worker {
             CompoundTag data = state(worker, level);
             if (data.getIntOr("schema", 0) != 1) return;
             Plots.of(level).inherit(worker.getUUID(), data, level);
+            WorkDisplay.expire(worker, level.getGameTime());
             Workshop.close(worker, level, data);
             Territory.doors(worker, level, data);
             CatchUp.snapshot(data, level.getGameTime(), level.getOverworldClockTime(), Routine.profile(worker, data),

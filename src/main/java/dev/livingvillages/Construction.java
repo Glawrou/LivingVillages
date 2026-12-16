@@ -83,6 +83,7 @@ final class Construction {
         }
         if (!Territory.around(origin).approach(worker, pos, 1)) return true;
         data.putString("task", building ? "build" : "repair");
+        WorkDisplay.show(worker, new net.minecraft.world.item.ItemStack(part.state().getBlock()));
         long time = data.getLongOr("place", 0) + ticks;
         data.putLong("place", time);
         if (time < 2000) return true;

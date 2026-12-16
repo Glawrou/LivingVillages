@@ -24,6 +24,17 @@ abstract class VillagerModelMixin {
         }
     }
 
+    @Inject(method = "translateToArms(Lnet/minecraft/client/renderer/entity/state/VillagerRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V",
+        at = @At("HEAD"), cancellable = true)
+    private void attachTool(VillagerRenderState state, com.mojang.blaze3d.vertex.PoseStack stack, CallbackInfo ci) {
+        var root = ((VillagerModel)(Object)this).root();
+        if (state.getRenderData(ArmPose.KEY) == null || !root.hasChild("lv_right")) return;
+        root.translateAndRotate(stack);
+        root.getChild("lv_right").translateAndRotate(stack);
+        stack.translate(0, .50f, .27f);
+        ci.cancel();
+    }
+
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/VillagerRenderState;)V", at = @At("TAIL"))
     private void animate(VillagerRenderState state, CallbackInfo ci) {
         var root = ((VillagerModel)(Object)this).root();

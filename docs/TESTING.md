@@ -36,7 +36,7 @@ The last group ran out of flat space. Some workers were still searching. This sa
 
 ## Client model checks
 
-Run `gradlew.bat runClient -PclientCheck=en_us` and `gradlew.bat runClient -PclientCheck=ru_ru` separately. Each starts Minecraft in its own directory, checks the loaded name, profession texture and baked models, logs `LV_CLIENT_PASS` and exits. The test class is excluded from the release JAR.
+Run `gradlew.bat runClient -PclientCheck=en_us` and `gradlew.bat runClient -PclientCheck=ru_ru` separately. Each starts Minecraft in its own directory, checks the loaded name, profession texture, baked models and right-hand item transform, logs `LV_CLIENT_PASS` and exits. The test class is excluded from the release JAR.
 
 The English client resolved the name as Ivan Oakwood. The Russian client resolved the same keys as Иван Дубов. Both checked walking, swinging, eating, sleeping and the folded arms of ordinary villagers. These checks do not open a multiplayer connection.
 

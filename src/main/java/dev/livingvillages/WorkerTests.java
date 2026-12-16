@@ -210,6 +210,11 @@ final class WorkerTests {
         data.putLongArray("tree", new long[]{root.asLong()});
         data.putLong("started", level.getGameTime());
         var forest = new Forestry(worker, level, data);
+        WorkDisplay.show(worker, new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS));
+        helper.assertTrue(WorkDisplay.visible(worker).is(Blocks.OAK_PLANKS.asItem()) && worker.getMainHandItem().isEmpty()
+            && worker.getInventory().isEmpty(), "Display duplicated an item");
+        WorkDisplay.expire(worker, level.getGameTime() + 2);
+        helper.assertTrue(WorkDisplay.visible(worker).isEmpty(), "Display did not clear");
         for (int i = 0; i < 8; i++) worker.getInventory().setItem(i, new net.minecraft.world.item.ItemStack(Blocks.STONE, 64));
         forest.advance(6000);
         helper.assertTrue(level.getBlockState(root).is(Blocks.OAK_LOG), "Lost log with full inventory");

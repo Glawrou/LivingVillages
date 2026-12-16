@@ -32,6 +32,7 @@ public final class LivingVillages {
      * @param bus шина NeoForge для этого мода
      */
     public LivingVillages(IEventBus bus) {
+        WorkDisplay.register(bus);
         SITES.register(bus);
         JOBS.register(bus);
         if (Boolean.getBoolean("livingvillages.tests")) WorkerTests.install(bus);

@@ -52,6 +52,9 @@ final class ClientCheck {
         state.setRenderData(ArmPose.KEY, new ArmPose(.5f, false));
         model.setupAnim(state);
         check(right.xRot < -2 && left.xRot == 0, "Swing");
+        var transform = new com.mojang.blaze3d.vertex.PoseStack();
+        model.translateToArms(state, transform);
+        check(transform.last().pose().m30() < -.3f, "Tool must follow the right hand");
         state.setRenderData(ArmPose.KEY, new ArmPose(0, true));
         model.setupAnim(state);
         check(right.xRot < -1, "Eating");
