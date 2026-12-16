@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Finish the last step to a visible position at a chest or bench. Keep the chosen chest while walking, try another approach after a stall and avoid standing in fire.
+
 - Raised worker travel speed by 30% and looped chopping and shearing every four ticks, keeping the arm raised across cycle boundaries. Updated movement and animation notes.
 
 - Updated the controls, source map, blueprint costs, design and roadmap. Marked earlier check results as historical. Included the additional background replay scenario in AbsenceTest without running it.

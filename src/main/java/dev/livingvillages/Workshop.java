@@ -44,6 +44,7 @@ final class Workshop implements Economy {
             if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof ChestBlockEntity box)
                 || !worker.getStringUUID().equals(box.getPersistentData().getStringOr("livingvillages", ""))) continue;
             double rank = -pos.distToCenterSqr(worker.position());
+            if (data.getLongOr("route", Long.MIN_VALUE) == pos.asLong()) rank += 100;
             if (data.getLongOr("unreachable", Long.MIN_VALUE) == pos.asLong()) rank -= 100000;
             if (depositing) {
                 for (int i = 0; i < box.getContainerSize(); i++) {
@@ -190,7 +191,7 @@ final class Workshop implements Economy {
         boolean carrying = bag.hasAnyMatching(stack -> !stack.is(wood.seed().asItem()) && !stack.is(Items.APPLE));
         if (carrying || full) {
             if (full && "stock_full".equals(data.getStringOr("blocked", ""))
-                && !data.getBooleanOr("replay", false) && worker.tickCount % 20 != 0) {
+                && !data.contains("route") && !data.getBooleanOr("replay", false) && worker.tickCount % 20 != 0) {
                 Activity.set(data, "waiting_storage");
                 return true;
             }

@@ -19,13 +19,18 @@ final class Access {
     }
 
     static boolean stand(ServerLevel level, BlockPos pos) {
-        return level.isLoaded(pos) && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), net.minecraft.core.Direction.UP)
+        return level.isLoaded(pos) && !level.getBlockState(pos).is(net.minecraft.tags.BlockTags.FIRE)
+            && !level.getBlockState(pos.above()).is(net.minecraft.tags.BlockTags.FIRE) && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), net.minecraft.core.Direction.UP)
             && level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()
             && level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()
             && level.getFluidState(pos).isEmpty();
     }
 
     static boolean reach(Villager worker, CompoundTag data, BlockPos target) {
+        return reach(worker, data, target, Territory.around(PlotLayout.of(data).origin()), 1);
+    }
+
+    static boolean reach(Villager worker, CompoundTag data, BlockPos target, Territory area, double speed) {
         var level = (ServerLevel)worker.level();
         if (!level.isLoaded(target)) return false;
         if (data.getBooleanOr("replay", false)) return true;
@@ -34,14 +39,41 @@ final class Access {
             nav.stop();
             WorkAction.look(worker, data, target);
             data.remove("unreachable");
+            data.remove("route");
+            data.remove("standAt");
             return true;
         }
-        if (data.getLongOr("route", 0) == target.asLong() && worker.tickCount % 20 != 0
-            && (!nav.isDone() || data.contains("unreachable"))) return false;
-        data.putLong("route", target.asLong());
-        var area = Territory.around(PlotLayout.of(data).origin());
+        long now = level.getGameTime();
+        if (data.getLongOr("route", Long.MIN_VALUE) != target.asLong()) {
+            data.putLong("route", target.asLong());
+            data.remove("standAt");
+            data.remove("avoidStand");
+            data.remove("retryRoute");
+            nav.stop();
+        }
+        if (data.getLongOr("retryRoute", 0) > now) return false;
+        if (data.contains("standAt")) {
+            var end = BlockPos.of(data.getLongOr("standAt", 0));
+            double distance = worker.position().distanceTo(Vec3.atBottomCenterOf(end));
+            if (distance + .08 < data.getDoubleOr("bestDistance", Double.MAX_VALUE)) {
+                data.putDouble("bestDistance", distance);
+                data.putLong("progressAt", now);
+            }
+            if (now - data.getLongOr("progressAt", now) < 40 && stand(level, end)) {
+                if (!nav.isDone() && end.equals(nav.getTargetPos())) return false;
+                // Навигация останавливается у края ячейки. Дойти до проверенного центра внутри неё.
+                if (worker.blockPosition().equals(end) && distance > .03) {
+                    worker.getMoveControl().setWantedPosition(end.getX() + .5, end.getY(), end.getZ() + .5, Territory.speed(speed));
+                    return false;
+                }
+            }
+            nav.stop();
+            data.putLong("avoidStand", end.asLong());
+            data.remove("standAt");
+        }
         var options = new HashSet<BlockPos>();
         for (var pos : BlockPos.betweenClosed(target.offset(-2, -1, -2), target.offset(2, 1, 2))) {
+            if (pos.asLong() == data.getLongOr("avoidStand", Long.MIN_VALUE)) continue;
             if (area.contains(pos) && stand(level, pos)
                 && visible(worker, Vec3.atBottomCenterOf(pos).add(0, worker.getEyeHeight(), 0), target)) {
                 options.add(pos.immutable());
@@ -49,10 +81,19 @@ final class Access {
         }
         var path = options.isEmpty() ? null : nav.createPath(options, 0);
         if (path != null && path.canReach()) {
-            for (int i = 0; i < path.getNodeCount(); i++) if (!area.contains(path.getNodePos(i))) return false;
-            nav.moveTo(path, Territory.speed(1));
-            data.remove("unreachable");
-        } else data.putLong("unreachable", target.asLong());
+            boolean inside = true;
+            for (int i = 0; i < path.getNodeCount(); i++) if (!area.contains(path.getNodePos(i))) inside = false;
+            if (inside && (path.getTarget().equals(worker.blockPosition()) || nav.moveTo(path, Territory.speed(speed)))) {
+                data.putLong("standAt", path.getTarget().asLong());
+                data.putLong("progressAt", now);
+                data.remove("bestDistance");
+                data.remove("unreachable");
+                return false;
+            }
+        }
+        data.remove("avoidStand");
+        data.putLong("unreachable", target.asLong());
+        data.putLong("retryRoute", now + 20);
         return false;
     }
 }
