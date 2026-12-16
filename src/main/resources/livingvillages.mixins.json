@@ -1,7 +1,7 @@
 {
   "required": true,
   "package": "dev.livingvillages.mixin",
-  "mixins": ["VillagerMixin"],
+  "mixins": ["VillagerMixin", "SleepCollisionMixin"],
   "client": ["VillagerModelMixin"],
   "injectors": {"defaultRequire": 1}
 }

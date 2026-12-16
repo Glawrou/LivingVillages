@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Choose a bed or covered floor space beside the bench for sleep. Align the body with its hitbox and name, close the eyes, fold the arms and prevent pushing. Added occasional open-eyed rest on bare grass.
+
 - Clear snow, plants and natural leaves at building positions. Use a reusable work lead to guide loose animals off the site before placing blocks. Leave pets, riders and existing leashes alone.
 
 - Check sight and reachable standing positions before using storage or a bench. Prefer stocked or available chests, search all owned boxes for food, wait for viewers before moving storage and scale four wood stock goals with capacity.

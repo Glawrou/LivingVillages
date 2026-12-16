@@ -8,6 +8,8 @@ import net.minecraft.util.context.ContextKey;
  * @param eating поднята ли рука ко рту
  */
 public record ArmPose(float swing, boolean eating) {
+    /** Признак ночного сна, при котором модель закрывает глаза. */
+    public static final ContextKey<Boolean> SLEEP = new ContextKey<>(Identifier.parse("livingvillages:sleep"));
     /** Ключ позы в состоянии отрисовки жителя. */
     public static final ContextKey<ArmPose> KEY = new ContextKey<>(Identifier.parse("livingvillages:arms"));
 }

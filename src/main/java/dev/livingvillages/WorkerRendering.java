@@ -21,6 +21,16 @@ final class WorkerRendering {
     private static void capture(Villager entity, VillagerRenderState state) {
         if (!Worker.matches(entity)) return;
         var activity = Activity.action(Activity.view(entity));
+        if (state.hasPose(net.minecraft.world.entity.Pose.SLEEPING)) {
+            state.bedOrientation = Resting.facing(entity, Activity.view(entity));
+            state.eyeHeight = entity.getEyeHeight(net.minecraft.world.entity.Pose.STANDING);
+            state.nameTagAttachment = new net.minecraft.world.phys.Vec3(0, .56, 0);
+            if (!activity.equals("relaxing")) {
+                state.setRenderData(ArmPose.SLEEP, true);
+                state.heldItem.clear();
+                return;
+            }
+        }
         boolean folded = switch (activity) {
             case "sleeping", "resting", "walking", "idle", "greeting" -> true;
             default -> false;

@@ -37,11 +37,11 @@ final class Routine {
         var activity = profile(worker, data).at(level.getOverworldClockTime());
         if (activity == Schedule.Activity.SLEEP) {
             Activity.set(data, "sleeping");
-            sleep(worker, level, data);
+            Resting.sleep(worker, level, data);
             return false;
         }
-        if (worker.isSleeping()) worker.stopSleeping();
-        if (worker.getPose() == Pose.SLEEPING) worker.setPose(Pose.STANDING);
+        if (activity == Schedule.Activity.LEISURE && Resting.nap(worker, level, data)) return false;
+        Resting.wake(worker, data);
         if (activity == Schedule.Activity.WORK) return true;
         Activity.set(data, worker.getNavigation().isDone() ? "resting" : "walking");
         if (worker.tickCount % 120 == 0 && worker.getRandom().nextBoolean()) {
@@ -53,38 +53,4 @@ final class Routine {
         return false;
     }
 
-    private static void sleep(Villager worker, ServerLevel level, CompoundTag data) {
-        if (worker.isSleeping()) return;
-        if (worker.tickCount % 100 == 0 && worker.getBrain().getMemory(MemoryModuleType.HOME).isEmpty()) {
-            var anchor = BlockPos.of(data.getLongOr("plot", worker.blockPosition().asLong()));
-            var area = Territory.around(anchor);
-            level.getPoiManager().take(type -> type.is(net.minecraft.world.entity.ai.village.poi.PoiTypes.HOME),
-                (type, pos) -> area.contains(pos) && level.isLoaded(pos)
-                    && level.getBlockState(pos).getBlock() instanceof BedBlock
-                    && !level.getBlockState(pos).getValue(BedBlock.OCCUPIED), anchor, 12)
-                .ifPresent(pos -> worker.getBrain().setMemory(MemoryModuleType.HOME,
-                    net.minecraft.core.GlobalPos.of(level.dimension(), pos)));
-        }
-        var home = worker.getBrain().getMemory(MemoryModuleType.HOME)
-            .filter(site -> site.dimension().equals(level.dimension()));
-        if (home.isPresent() && level.hasChunkAt(home.get().pos())) {
-            var bed = home.get().pos();
-            var state = level.getBlockState(bed);
-            if (!(state.getBlock() instanceof BedBlock)) {
-                worker.getBrain().eraseMemory(MemoryModuleType.HOME);
-            } else if (!state.getValue(BedBlock.OCCUPIED)) {
-                worker.setPose(Pose.STANDING);
-                if (bed.closerToCenterThan(worker.position(), 1.6)) {
-                    worker.getNavigation().stop();
-                    if (worker.startSleeping(bed)) return;
-                } else {
-                    var anchor = BlockPos.of(data.getLongOr("plot", worker.blockPosition().asLong()));
-                    if (worker.tickCount % 40 == 0) Territory.around(anchor).approach(worker, bed, .8);
-                    if (!worker.getNavigation().isDone()) return;
-                }
-            }
-        }
-        worker.getNavigation().stop();
-        if (worker.onGround()) worker.setPose(Pose.SLEEPING);
-    }
 }

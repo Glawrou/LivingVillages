@@ -46,8 +46,7 @@ final class Safety {
             if (worker.tickCount % 20 == 0) area.approach(worker, home.offset(5, 1, 5), 1);
             return true;
         }
-        if (worker.isSleeping()) worker.stopSleeping();
-        worker.setPose(Pose.STANDING);
+        Resting.wake(worker, data);
         if (DANGER.contains(enemy.getType()) || worker.getHealth() <= Integer.getInteger("livingvillages.retreatHp", 4)
             || (enemy instanceof Player && !data.getBooleanOr("defend", false))) {
             var away = worker.position().subtract(enemy.position()).normalize().scale(8);
