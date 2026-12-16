@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- Check the existing house and the entire new footprint before dismantling. The catalog test now places ore at the future basement workbench and verifies that the old house and stock stay intact.
+
 - Set minimum axes for levels 1, 4, 7 and 10. Workers keep better axes at all levels and prepare wood, signs, ladders and extra chests for each plan.
 
 - Replaced the three sample houses with eleven author-built homes. Added a repeatable NBT import, basement excavation, rotated workstations and storage, translated wall and hanging signs, and construction from outside the walls. Updated the project guides, client checks, restart fixture and server tests.

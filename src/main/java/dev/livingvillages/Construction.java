@@ -48,14 +48,32 @@ final class Construction {
                 return false;
             }
         }
-        for (var part : plan.parts()) {
+        return available(level, origin, data, plan, null);
+    }
+
+    static boolean available(ServerLevel level, BlockPos origin, CompoundTag data, Blueprint next, Blueprint previous) {
+        var occupied = new java.util.HashSet<BlockPos>();
+        if (previous != null) {
+            for (var part : previous.footprint()) {
+                if (part.state().isAir()) continue;
+                var pos = origin.offset(part.offset());
+                if (!level.isLoaded(pos) || !level.getBlockState(pos).is(part.state().getBlock())) {
+                    data.putString("blocked", "repair " + part.offset());
+                    return false;
+                }
+                occupied.add(pos);
+            }
+        }
+        for (var part : next.footprint()) {
             var pos = origin.offset(part.offset());
-            if (!level.isLoaded(pos) || (!level.getBlockState(pos).canBeReplaced() && !earth(part, level.getBlockState(pos)))
-                || !level.getFluidState(pos).isEmpty()) {
-                data.putString("blocked", "occupied " + part.offset() + " " + (level.isLoaded(pos) ? level.getBlockState(pos) : "unloaded"));
+            if (occupied.contains(pos)) continue;
+            if (!level.isLoaded(pos) || !level.getFluidState(pos).isEmpty()
+                || !(level.getBlockState(pos).canBeReplaced() || earth(part, level.getBlockState(pos)))) {
+                data.putString("blocked", "occupied " + part.offset());
                 return false;
             }
         }
+        data.remove("blocked");
         return true;
     }
 

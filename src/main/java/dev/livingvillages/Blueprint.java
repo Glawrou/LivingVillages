@@ -54,6 +54,13 @@ record Blueprint(int tier, List<Part> parts, Map<Item, Integer> bill, Part table
         }
     }
 
+    List<Part> footprint() {
+        var all = new ArrayList<>(parts);
+        all.add(table);
+        all.addAll(chests);
+        return all;
+    }
+
     private record Key(int tier, Wood wood, Rotation rotation) {}
     private static final Map<Key, Blueprint> CACHE = new HashMap<>();
 

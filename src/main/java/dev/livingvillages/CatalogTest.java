@@ -51,6 +51,7 @@ final class CatalogTest {
             var plan = Blueprint.get(tier, new Wood("oak"), 0);
             var stock = new HouseSites(level, worker, data).inventory();
             furnish(stock, plan);
+            if (tier == 5) checkObstruction(stock, plan);
             build(stock, plan);
             verify(plan);
             helper.assertTrue(level.getBlockState(untouched).is(Blocks.DIAMOND_ORE), "Changed natural ore");
@@ -75,6 +76,19 @@ final class CatalogTest {
             if (extra > 0) input.addItem(new ItemStack(Blocks.CHEST, extra));
         }
         helper.assertTrue(Rebuild.transfer(input, stock), "Failed to stage supplies");
+    }
+
+    private void checkObstruction(Container stock, Blueprint plan) {
+        var pos = origin.offset(plan.table().offset());
+        var natural = level.getBlockState(pos);
+        var planks = stock.countItem(Blocks.OAK_PLANKS.asItem());
+        level.setBlockAndUpdate(pos, Blocks.DIAMOND_ORE.defaultBlockState());
+        helper.assertTrue(!new Rebuild(worker, level, data, stock).advance(50000)
+            && !data.contains("moving") && !data.contains("boxes")
+            && stock.countItem(Blocks.OAK_PLANKS.asItem()) == planks
+            && level.getBlockState(pos).is(Blocks.DIAMOND_ORE), "Obstructed basement");
+        verify(Blueprint.current(data));
+        level.setBlockAndUpdate(pos, natural);
     }
 
     private void build(Container source, Blueprint plan) {

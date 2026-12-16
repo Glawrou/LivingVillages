@@ -46,6 +46,7 @@ final class Rebuild {
             int reserve = e.getKey() == wood.block("planks").asItem() ? 8 * count : 0;
             if (chest.countItem(e.getKey()) < e.getValue() + reserve) return false;
         }
+        if (!Construction.available(level, origin, data, plan(next), plan(next - 1))) return false;
         if (!temporary.create(count, stock)) return false;
         data.putInt("target", next);
         data.putInt("remove", plan(next - 1).parts().size() - 1);
