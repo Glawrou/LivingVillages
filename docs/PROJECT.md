@@ -10,7 +10,7 @@ Java sources live in [dev.livingvillages](../src/main/java/dev/livingvillages). 
 | Land and movement | Territory, PlotLayout, Plots, Groundwork |
 | Forestry | Forestry, TreeSurvey, Wood, Seedlings |
 | Stock and tools | Stock, Workshop, Recipe, Equipment |
-| Houses | Blueprint, HouseSites, HouseSign, Construction, Rebuild, TemporaryStorage |
+| Houses | Blueprint, HouseSites, HouseSign, Construction, Upgrade, Rebuild, TemporaryStorage |
 | Background work | CatchUp, Economy |
 | Development fixtures | WorkerTests, Scenarios, *Test, src/clientCheck, src/pairCheck |
 

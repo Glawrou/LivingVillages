@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Upgrades keep matching blocks, chests and benches, reuse reclaimed materials and refresh the level sign. Workers face the job, swing and play sounds when removing blocks. Dismantling takes 20 ticks and placement takes 10.
+
 - Plant from the house outward on a cached five-block grid, leave five blocks clear near roads, plots and borders and renew starter saplings after fruitless surveys. Update neighbors for natural decay, shear nearest leaves first, skip trees with branches beyond the boundary and play block break sounds.
 
 - Slowed navigation to one third speed. Added shared activity synchronization, folded idle arms, a hand grip and a 30-degree swing. Updated the pose fixture and added a source map.

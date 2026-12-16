@@ -64,7 +64,8 @@ public final class Worker {
             Groundwork.advance(worker, level, data, ticks);
             return;
         }
-        if (!new Workshop(worker, level, data).advance(ticks)) new Forestry(worker, level, data).advance(ticks);
+        long buildingTicks = data.getBooleanOr("replay", false) ? ticks * 100 / Needs.speed(data) : 100;
+        if (!new Workshop(worker, level, data).advance(ticks, buildingTicks)) new Forestry(worker, level, data).advance(ticks);
     }
 
     /** Выполняет один такт поведения и обновляет сохранённое состояние.

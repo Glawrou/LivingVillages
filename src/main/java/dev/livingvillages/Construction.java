@@ -102,12 +102,21 @@ final class Construction {
         if (!level.isLoaded(pos)) return data.contains("building");
         boolean building = data.contains("building");
         var current = level.getBlockState(pos);
+        if (building) Activity.set(data, "building");
         if ((!building && part.state().isAir()) || current.is(part.state().getBlock())) {
             data.putInt(building ? "building" : "inspect", index + 1);
             return building;
         }
+        if (building && part.state().isAir() && data.contains("differential")
+            && (current.is(net.minecraft.world.level.block.Blocks.CHEST) || current.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE))
+            && plan.previous().footprint().contains(new Blueprint.Part(part.offset(), current))
+            && !Upgrade.to(plan).remove().contains(part.offset())) {
+            data.putInt("building", index + 1);
+            return true;
+        }
         if (building && earth(part, current)) {
             if (!Territory.around(origin).buildFromOutside(worker, origin, pos)) return true;
+            WorkAction.look(worker, data, pos);
             long elapsed = data.getLongOr("dig", 0) + ticks;
             data.putLong("dig", elapsed);
             if (elapsed < Math.ceil(30 * current.getDestroySpeed(level, pos)) * 100) return true;
@@ -118,6 +127,7 @@ final class Construction {
             }
             if (dug.commit(() -> level.getBlockState(pos) == current && level.setBlock(pos,
                 net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE))) {
+                WorkAction.broken(worker, data, pos, current);
                 data.remove("dig");
             }
             return true;
@@ -136,11 +146,13 @@ final class Construction {
             return false;
         }
         if (!Territory.around(origin).buildFromOutside(worker, origin, pos)) return true;
+        WorkAction.look(worker, data, pos);
+        Activity.set(data, building ? "building" : "repairing");
         data.putString("task", building ? "build" : "repair");
         WorkDisplay.show(worker, new net.minecraft.world.item.ItemStack(part.state().getBlock()));
         long time = data.getLongOr("place", 0) + ticks;
         data.putLong("place", time);
-        if (time < 2000) return true;
+        if (time < 1000) return true;
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         if (stock.commit(() -> level.getBlockState(pos) == current && level.setBlock(pos, part.state(), flags))) {
             if (part.state().getBlock() instanceof net.minecraft.world.level.block.SignBlock) HouseSign.write(level, pos, plan.tier());

@@ -107,9 +107,13 @@ final class Workshop implements Economy {
      */
     @Override
     public boolean advance(long workTicks) {
+        return advance(workTicks, workTicks);
+    }
+
+    boolean advance(long workTicks, long buildingTicks) {
         if (!level.isLoaded(bench) || !level.isLoaded(store)) return true;
         Container chest = sites.inventory();
-        if (data.contains("moving")) return new Rebuild(worker, level, data, chest).advance(workTicks);
+        if (data.contains("moving")) return new Rebuild(worker, level, data, chest).advance(buildingTicks);
         var bag = worker.getInventory();
         Container all = chest == null ? bag : new CompoundContainer(chest, bag);
         if (!level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) {
@@ -123,7 +127,7 @@ final class Workshop implements Economy {
             if (repairChest(chest, workTicks)) return true;
         }
         var house = new Construction(worker, level, data, chest);
-        if (house.advance(workTicks)) return true;
+        if (house.advance(buildingTicks)) return true;
         if (!full && (data.contains("tree") || data.getBooleanOr("plant", false))) return false;
         boolean carrying = bag.hasAnyMatching(stack -> !stack.is(wood.seed().asItem()) && !stack.is(Items.APPLE));
         if (carrying || full) {
@@ -133,7 +137,7 @@ final class Workshop implements Economy {
         }
         if (!data.contains("crafting") && !area.approach(worker, store, 1)) return true;
         Equipment.visit(chest, data);
-        if (rebuild.advance(workTicks)) return true;
+        if (rebuild.advance(buildingTicks)) return true;
         var recipe = production(chest, house);
         if (recipe != null) {
             data.putBoolean("crafting", true);
@@ -146,7 +150,7 @@ final class Workshop implements Economy {
         int next = Equipment.nextTier(data);
         int leaves = Integer.getInteger("livingvillages.stock", 8);
         if (next > 0) {
-            var bill = plan(next).bill();
+            var bill = Upgrade.to(plan(next)).needed();
             reserve = Math.max(reserve, bill.getOrDefault(wood.block("log").asItem(), 0) + 1);
             leaves = Math.max(leaves, bill.getOrDefault(wood.block("leaves").asItem(), 0));
         }
@@ -184,7 +188,7 @@ final class Workshop implements Economy {
         }
         int next = Equipment.nextTier(data);
         if (next > 0 && !externalsReady(chest, plan(next), recipes)) next = 0;
-        var bill = next == 0 ? house.bill() : plan(next).bill();
+        var bill = next == 0 ? house.bill() : Upgrade.to(plan(next)).needed();
         if (tier > 0 && next == 0) {
             for (var tool : Equipment.tools(wood)) {
                 if (tool.output() != Items.WOODEN_AXE && chest.countItem(tool.output().asItem()) == 0
@@ -210,7 +214,7 @@ final class Workshop implements Economy {
     }
 
     private boolean externalsReady(Container chest, Blueprint target, java.util.List<Recipe> recipes) {
-        for (var e : target.bill().entrySet()) {
+        for (var e : Upgrade.to(target).needed().entrySet()) {
             var item = e.getKey();
             if (item == wood.block("log").asItem() || item == wood.block("leaves").asItem()
                 || recipes.stream().anyMatch(r -> r.output().asItem() == item)) continue;

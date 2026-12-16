@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.state.properties.*;
 import java.io.IOException;
 import java.util.*;
 
-record Blueprint(int tier, List<Part> parts, Map<Item, Integer> bill, Part table,
+record Blueprint(int tier, Wood wood, Rotation rotation, List<Part> parts, Map<Item, Integer> bill, Part table,
                  List<Part> chests, List<BlockPos> beds, BlockPos entry) {
     static final int LAST = 11;
     private static final int SURFACE = 20;
@@ -52,6 +52,10 @@ record Blueprint(int tier, List<Part> parts, Map<Item, Integer> bill, Part table
                 || block instanceof FlowerPotBlock) return 3;
             return 1;
         }
+    }
+
+    Blueprint previous() {
+        return get(tier - 1, wood, rotation.ordinal());
     }
 
     List<Part> footprint() {
@@ -127,7 +131,7 @@ record Blueprint(int tier, List<Part> parts, Map<Item, Integer> bill, Part table
             if (door == null || bench == null || chests.isEmpty() || signs != 1) throw new IOException("Incomplete house");
             parts.sort(Comparator.comparingInt(Part::order).thenComparingInt(p ->
                 p.state().isAir() ? -p.offset().getY() : p.offset().getY()));
-            return new Blueprint(key.tier, List.copyOf(parts), Map.copyOf(bill), bench,
+            return new Blueprint(key.tier, key.wood, key.rotation, List.copyOf(parts), Map.copyOf(bill), bench,
                 List.copyOf(chests), List.copyOf(beds), door);
         } catch (IOException ex) {
             throw new IllegalStateException(path + " " + ex.getMessage(), ex);

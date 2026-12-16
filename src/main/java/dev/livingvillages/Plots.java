@@ -31,7 +31,7 @@ final class Plots extends SavedData {
         if (!records.contains(owner.toString()) || !data.contains("bench")) return;
         var estate = new CompoundTag();
         for (String key : List.of("plot", "bench", "tier", "wood", "rotation", "building", "target", "moving", "remove",
-            "grade", "cutCount", "earthIndex", "earthTime", "boxes", "expand", "packed", "dig")) {
+            "grade", "cutCount", "earthIndex", "earthTime", "boxes", "expand", "packed", "differential", "dig")) {
             if (data.contains(key)) estate.put(key, data.get(key).copy());
         }
         estate.putString("owner", owner.toString());
@@ -47,7 +47,7 @@ final class Plots extends SavedData {
         String previous = estate.getStringOr("owner", "");
         var plot = BlockPos.of(estate.getLongOr("plot", 0));
         var positions = new ArrayList<BlockPos>();
-        if (!estate.contains("packed")) positions.addAll(HouseSites.stores(estate));
+        if (!estate.contains("packed") || estate.contains("differential")) positions.addAll(HouseSites.stores(estate));
         for (int i = 0; i < TemporaryStorage.count(estate); i++) positions.add(TemporaryStorage.position(estate, i));
         if (positions.stream().anyMatch(pos -> !level.isLoaded(pos))) return;
         for (var pos : positions) {

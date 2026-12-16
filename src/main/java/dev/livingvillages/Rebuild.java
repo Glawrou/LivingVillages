@@ -42,12 +42,13 @@ final class Rebuild {
         if (chest.countItem(Blocks.CHEST.asItem()) < extra) return false;
         var stock = new Stock(chest);
         if (!stock.take(wood.block("planks"), 8 * count)) return false;
-        for (var e : plan(next).bill().entrySet()) {
+        for (var e : Upgrade.to(plan(next)).needed().entrySet()) {
             int reserve = e.getKey() == wood.block("planks").asItem() ? 8 * count : 0;
             if (chest.countItem(e.getKey()) < e.getValue() + reserve) return false;
         }
         if (!Construction.available(level, origin, data, plan(next), plan(next - 1))) return false;
         if (!temporary.create(count, stock)) return false;
+        data.putBoolean("differential", true);
         data.putInt("target", next);
         data.putInt("remove", plan(next - 1).parts().size() - 1);
         data.putBoolean("moving", true);
@@ -67,6 +68,7 @@ final class Rebuild {
 
     boolean advance(long ticks) {
         if (!data.contains("moving")) return begin(Equipment.nextTier(data));
+        Activity.set(data, data.contains("remove") ? "dismantling" : "moving");
         Container storage = temporary.contents();
         if (storage == null) {
             data.putString("blocked", "missing_storage");
@@ -95,6 +97,11 @@ final class Rebuild {
             return;
         }
         var part = plan(data.getIntOr("tier", 1)).parts().get(index);
+        if (data.getBooleanOr("differential", false) && (part.state().isAir()
+                || !Upgrade.to(plan(data.getIntOr("target", 2))).remove().contains(part.offset()))) {
+            data.putInt("remove", index - 1);
+            return;
+        }
         var pos = origin.offset(part.offset());
         if (!level.isLoaded(pos)) return;
         var state = level.getBlockState(pos);
@@ -103,9 +110,10 @@ final class Rebuild {
             return;
         }
         if (!state.is(part.state().getBlock()) || !Territory.around(origin).buildFromOutside(worker, origin, pos)) return;
+        WorkAction.look(worker, data, pos);
         long elapsed = ticks + data.getLongOr("break", 0);
         data.putLong("break", elapsed);
-        if (elapsed < state.getDestroySpeed(level, pos) * 3000) return;
+        if (elapsed < 2000) return;
         var stock = new Stock(storage);
         if (!stock.add(part.materials())) {
             temporary.expand(storage, wood, plan(data.getIntOr("target", 2)), ticks);
@@ -113,6 +121,7 @@ final class Rebuild {
         }
         if (stock.commit(() -> level.setBlock(pos, Blocks.AIR.defaultBlockState(),
             Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS))) {
+            WorkAction.broken(worker, data, pos, state);
             data.remove("break");
             data.putInt("remove", index - 1);
         }

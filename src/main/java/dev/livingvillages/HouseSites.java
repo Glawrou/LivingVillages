@@ -75,21 +75,30 @@ final class HouseSites {
         return true;
     }
 
+    private boolean retained(Blueprint.Part part, Blueprint next) {
+        return home != null && data.getBooleanOr("differential", false)
+            && !Upgrade.to(next).remove().contains(part.offset()) && home.footprint().contains(part);
+    }
+
     boolean pack() {
         if (data.contains("packed")) return true;
         Container source = inventory();
         if (source == null || !source.isEmpty() || source.getContainerSize() != 27 * stores().size()) return false;
-        if (!relocateTable(bench(), layout.bench())) return false;
-        var removed = new ArrayList<BlockPos>();
-        for (var pos : stores()) {
+        var next = Blueprint.get(data.getIntOr("target", 2), home.wood(), layout.turn());
+        boolean move = !retained(home.table(), next);
+        if (move && !relocateTable(bench(), layout.bench())) return false;
+        var removed = new ArrayList<Blueprint.Part>();
+        for (var part : home.chests()) {
+            if (retained(part, next)) continue;
+            var pos = layout.origin().offset(part.offset());
             if (!level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)) {
-                for (int i = 0; i < removed.size(); i++) placeChest(removed.get(i), home.chests().get(i));
-                relocateTable(layout.bench(), bench());
+                for (var restore : removed) placeChest(layout.origin().offset(restore.offset()), restore);
+                if (move) relocateTable(layout.bench(), bench());
                 return false;
             }
-            removed.add(pos);
+            removed.add(part);
         }
-        data.putInt("packed", removed.size());
+        data.putInt("packed", home.chests().size());
         return true;
     }
 
@@ -111,15 +120,22 @@ final class HouseSites {
         if (home == null && (inventory() == null || supplies.getContainerSize() != 27)) return false;
         for (var part : plan.chests()) {
             var pos = layout.origin().offset(part.offset());
-            if (!level.isLoaded(pos) || !level.getBlockState(pos).canBeReplaced() || !level.getFluidState(pos).isEmpty()) return false;
+            if (retained(part, plan)) {
+                if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof ChestBlockEntity existing)
+                    || !worker.getStringUUID().equals(existing.getPersistentData().getStringOr("livingvillages", ""))) return false;
+                continue;
+            }
+            if (!Territory.replaceable(level, pos)) return false;
         }
-        if (!relocateTable(layout.bench(), destination)) return false;
+        boolean move = !retained(plan.table(), plan);
+        if (move && !relocateTable(layout.bench(), destination)) return false;
         List<BlockPos> placed = new ArrayList<>();
         for (var part : plan.chests()) {
             var pos = layout.origin().offset(part.offset());
+            if (retained(part, plan)) continue;
             if (!placeChest(pos, part)) {
                 placed.forEach(p -> level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
-                relocateTable(destination, layout.bench());
+                if (move) relocateTable(destination, layout.bench());
                 return false;
             }
             placed.add(pos);
@@ -129,11 +145,16 @@ final class HouseSites {
             if (!Rebuild.transfer(supplies, dest) || !level.setBlockAndUpdate(layout.store(), Blocks.AIR.defaultBlockState())) {
                 Rebuild.transfer(dest, supplies);
                 level.setBlockAndUpdate(placed.getFirst(), Blocks.AIR.defaultBlockState());
-                relocateTable(destination, layout.bench());
+                if (move) relocateTable(destination, layout.bench());
                 return false;
             }
         } else cost.commit(() -> true);
         data.remove("packed");
+        data.remove("differential");
+        for (var part : plan.parts()) {
+            if (part.state().getBlock() instanceof net.minecraft.world.level.block.SignBlock)
+                HouseSign.write(level, layout.origin().offset(part.offset()), plan.tier());
+        }
         if (!plan.beds().isEmpty()) {
             var bed = layout.origin().offset(plan.beds().getFirst());
             worker.getBrain().setMemory(MemoryModuleType.HOME, GlobalPos.of(level.dimension(), bed));
