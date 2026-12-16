@@ -2,6 +2,8 @@
 
 ## 2026-12-16
 
+- 0.0.8 now saves separate growth work for each planted site, honors random tick speed and skips replaced seedlings. Workers that waited for replay capacity get priority on the next tick. Added queue and reload checks.
+
 - 0.0.8 follow-up checks that all nine chunks are present without loading them. Two GameTest processes verify saved inventory and work across shutdown, plus a partially loaded boundary. Added restart instructions and ignored generated Eclipse launch files.
 
 - 0.1.0 packages the prototype and adds installation, template and testing guides. Added outdoor and load scenarios, door handling, bed lookup, replay conflict checks and danger tests. The outdoor test covers a save during construction, repair and a second house.

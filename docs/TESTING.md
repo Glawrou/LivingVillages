@@ -4,7 +4,7 @@ Use JDK 25 and run each command from the repository root. The GameTest server cr
 
 | Command | Coverage |
 | --- | --- |
-| `gradlew.bat runGameTestServer` | Job competition, saved identity, schedules, territories, harvesting, recipes, chest recovery, hut cost, repair, tool selection, food, danger responses, ownership, replay accounting and changed trees |
+| `gradlew.bat runGameTestServer` | Job competition, saved identity, schedules, territories, harvesting, recipes, chest recovery, hut cost, repair, tool selection, food, danger responses, ownership, replay accounting, changed trees and a saved queue of planting positions |
 | `gradlew.bat runGameTestServer -Pscenario=cycle` | An unemployed villager, one crafting table and a grove. The test holds the clock in working hours, saves and reloads the worker during construction, damages a finished wall and supplies a stone axe after the repair. It checks the second house and temporary storage cleanup. |
 | `gradlew.bat runGameTestServer -Pscenario=profile` | A growing group on a flat 48 by 48 test site. The server adds workers, lets them settle for 220 ticks per group and reports the last 100 ticks. |
 
@@ -39,5 +39,5 @@ Use two clients with English and Russian selected. Compare names, arm movement, 
 
 - The test templates use a flat site and outdoor storage. The worker searches for a flat site and skips obstructed sites. It does not grade uneven ground.
 - Harvesting works best on straight trunks. Branches, neighboring canopies, giant trees and mangrove roots need more testing.
-- The replay budget is saved with the worker. Replay checks the current blocks and containers and waits for the whole work area to load. Growth attempts cover the last saved seedling. There is no cross-chunk transaction journal for crashes during a world save.
+- The replay budget is saved with the worker. Replay checks the current blocks and containers and waits for the whole work area to load. Growth attempts use the random tick speed and saved planting positions. Replay visits one seedling per step and skips replaced blocks. It caps the backlog at 128 attempts per position. There is no cross-chunk transaction journal for crashes during a world save.
 - Temporary storage is limited to two chests. A full destination keeps remaining items in storage until space is available. Imported village houses are disabled.

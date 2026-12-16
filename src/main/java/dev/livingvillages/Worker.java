@@ -75,7 +75,8 @@ public final class Worker {
             Plots.of(level).inherit(worker.getUUID(), data, level);
             Workshop.close(worker, level, data);
             Territory.doors(worker, level, data);
-            CatchUp.snapshot(data, level.getGameTime(), level.getOverworldClockTime(), Routine.profile(worker, data));
+            CatchUp.snapshot(data, level.getGameTime(), level.getOverworldClockTime(), Routine.profile(worker, data),
+                level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.RANDOM_TICK_SPEED));
             if (CatchUp.run(worker, level, data)) return;
             if (data.getLongOr("resume", 0) > level.getGameTime()
                 && level.getEntity(data.getIntOr("visitor", -1)) instanceof Player player) {

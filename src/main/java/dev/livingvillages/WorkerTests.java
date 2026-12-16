@@ -242,10 +242,25 @@ final class WorkerTests {
         var schedule = new Schedule(7, 6, 21, 80);
         var history = new net.minecraft.nbt.CompoundTag();
         history.putLong("plot", 1);
-        CatchUp.snapshot(history, 100, 0, schedule);
-        CatchUp.snapshot(history, 48101, 48001, schedule);
+        CatchUp.snapshot(history, 100, 0, schedule, 3);
+        CatchUp.snapshot(history, 48101, 48001, schedule, 3);
         var reload = history.copy();
-        CatchUp.snapshot(reload, 48102, 48002, schedule);
+        CatchUp.snapshot(reload, 48102, 48002, schedule, 3);
+        var seeds = new net.minecraft.nbt.CompoundTag();
+        var p = helper.absolutePos(new net.minecraft.core.BlockPos(2, 1, 2));
+        Seedlings.plant(seeds, p);
+        Seedlings.plant(seeds, p.east());
+        Seedlings.accrue(seeds, 4096, 0);
+        helper.assertTrue(!seeds.contains("growthQueue"), "Growth while random ticks disabled");
+        Seedlings.accrue(seeds, 4096, 1);
+        helper.assertTrue(seeds.getLongArray("growthQueue").orElseThrow().length == 2, "Lost a seedling");
+        helper.setBlock(2, 1, 2, Blocks.STONE);
+        Seedlings.step(helper.getLevel(), seeds, Territory.around(p));
+        var saved = seeds.copy();
+        Seedlings.step(helper.getLevel(), saved, Territory.around(p));
+        helper.assertTrue(!saved.contains("growthQueue") && saved.getCompoundOrEmpty("seeds").isEmpty()
+            && helper.getLevel().getBlockState(p).is(Blocks.STONE), "Stale seedling replay");
+        helper.setBlock(2, 1, 2, Blocks.AIR);
         helper.assertTrue(reload.getLongOr("pending", 0) == 12000, "Duplicate catch-up");
         helper.assertTrue(schedule.at(999) == Schedule.Activity.SLEEP
             && schedule.at(1000) == Schedule.Activity.WORK

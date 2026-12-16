@@ -191,7 +191,7 @@ final class Forestry implements Economy {
             }
             return true;
         })) {
-            data.putLong("sapling", pos.asLong());
+            Seedlings.plant(data, pos);
             data.remove("plant");
             data.remove("plantPos");
             plots.release(worker.getUUID());
