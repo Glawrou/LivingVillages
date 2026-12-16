@@ -1,1 +1,20 @@
-{"profession.livingvillages.lumberjack":"Лесоруб"}
+{
+  "profession.livingvillages.lumberjack": "Лесоруб",
+  "livingvillages.name": "%1$s %2$s",
+  "livingvillages.first.0": "Иван",
+  "livingvillages.last.0": "Дубов",
+  "livingvillages.first.1": "Алексей",
+  "livingvillages.last.1": "Берёзов",
+  "livingvillages.first.2": "Роман",
+  "livingvillages.last.2": "Соснов",
+  "livingvillages.first.3": "Лев",
+  "livingvillages.last.3": "Ручьёв",
+  "livingvillages.first.4": "Тимур",
+  "livingvillages.last.4": "Горин",
+  "livingvillages.first.5": "Никита",
+  "livingvillages.last.5": "Рощин",
+  "livingvillages.first.6": "Егор",
+  "livingvillages.last.6": "Каменев",
+  "livingvillages.first.7": "Павел",
+  "livingvillages.last.7": "Клёнов"
+}

@@ -60,6 +60,7 @@ public final class Worker {
                 worker.getLookControl().setLookAt(player, 30, 30);
                 return;
             }
+            Routine.working(worker, level, data);
         } finally {
             profiler.pop();
         }

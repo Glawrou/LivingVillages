@@ -33,6 +33,11 @@ final class WorkerTests {
             }
         }
         helper.setBlock(3, 1, 3, Blocks.CRAFTING_TABLE);
+        var schedule = new Schedule(7, 6, 21, 80);
+        helper.assertTrue(schedule.at(999) == Schedule.Activity.SLEEP
+            && schedule.at(1000) == Schedule.Activity.WORK
+            && schedule.at(7000) == Schedule.Activity.LEISURE
+            && schedule.at(15000) == Schedule.Activity.SLEEP, "Wrong clock boundaries");
         var a = helper.spawn(EntityTypes.VILLAGER, 2, 1, 3);
         var b = helper.spawn(EntityTypes.VILLAGER, 4, 1, 3);
         helper.runAfterDelay(350, () -> {
@@ -47,6 +52,7 @@ final class WorkerTests {
                 copy.restoreFrom(owner);
                 helper.assertTrue(Worker.matches(copy) && copy.getUUID().equals(owner.getUUID()), "Lost identity");
                 helper.assertTrue(copy.getPersistentData().equals(owner.getPersistentData()), "Lost task data");
+                helper.assertTrue(copy.hasCustomName() && copy.getCustomName().equals(owner.getCustomName()), "Lost name");
                 helper.succeed();
             });
         });

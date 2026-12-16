@@ -1,1 +1,20 @@
-{"profession.livingvillages.lumberjack":"Lumberjack"}
+{
+  "profession.livingvillages.lumberjack": "Lumberjack",
+  "livingvillages.name": "%1$s %2$s",
+  "livingvillages.first.0": "Ivan",
+  "livingvillages.last.0": "Oakwood",
+  "livingvillages.first.1": "Alexey",
+  "livingvillages.last.1": "Birch",
+  "livingvillages.first.2": "Roman",
+  "livingvillages.last.2": "Pine",
+  "livingvillages.first.3": "Lev",
+  "livingvillages.last.3": "Brook",
+  "livingvillages.first.4": "Timur",
+  "livingvillages.last.4": "Hill",
+  "livingvillages.first.5": "Nikita",
+  "livingvillages.last.5": "Grove",
+  "livingvillages.first.6": "Yegor",
+  "livingvillages.last.6": "Stone",
+  "livingvillages.first.7": "Pavel",
+  "livingvillages.last.7": "Maple"
+}
