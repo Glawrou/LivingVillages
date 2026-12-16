@@ -2,6 +2,10 @@
 
 ## 2026-12-17
 
+- Route to ground positions next to the trunk to avoid targeting the canopy. Share the horizontal reach check with ordinary navigation.
+
+- Walk up to the trunk and cut a two-block-high passage through obstructing natural leaves. Keep the log target and collect drops, respect protected plots and persistent leaves, and show the clearing activity in English and Russian. Updated the design, roadmap and source map.
+
 - Bound fire response time, defer unreachable flames, throttle lava checks during planting and document the emergency dirt allowance, search area and shared fire code.
 
 - Share fire scans across workers in loaded chunks and prioritize visible fires. Avoid lava when siting benches and saplings. Cover exposed sources near a fire or bench with dirt from the bag, a single emergency block or personal storage. Extend workstation route searches across the plot territory and add localized activity labels.

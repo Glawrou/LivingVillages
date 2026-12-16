@@ -40,7 +40,7 @@ final class WorkerRendering {
             state.heldItem.clear();
             return;
         }
-        boolean cutting = activity.equals("chopping") || activity.equals("shearing");
+        boolean cutting = activity.equals("chopping") || activity.equals("shearing") || activity.equals("clearing_leaves");
         // Ванильный взмах занимает шесть тиков. Четыре тика дают непрерывный цикл в 1,5 раза быстрее.
         float swing = cutting ? (entity.tickCount % 4 + state.partialTick) / 4f : entity.getSwingAnimation(state.partialTick);
         state.setRenderData(ArmPose.KEY, new ArmPose(swing, entity.isUsingItem(), cutting));

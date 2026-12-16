@@ -93,6 +93,10 @@ final class Forestry implements Economy {
         plots.release(worker.getUUID());
         data.remove("tree");
         data.remove("selectedLeaf");
+        data.remove("treeGoal");
+        data.remove("treeRouteUntil");
+        data.remove("passage");
+        data.remove("passageTime");
         data.remove("approachTicks");
         data.remove("roots");
         data.remove("progress");
@@ -163,21 +167,48 @@ final class Forestry implements Economy {
             data.putInt("cut", index + 1);
             return false;
         }
-        if (!area.approach(worker, pos, 1)) {
+        boolean base = log && index < data.getIntOr("roots", 1);
+        if (log && !data.getBooleanOr("replay", false)) {
+            var approach = new TreeApproach(area, level, worker);
+            if (base && approach.beside(pos)) {
+                worker.getNavigation().stop();
+            } else if (base || !area.inReach(worker, pos, 3)) {
+                data.putInt("approachTicks", data.getIntOr("approachTicks", 0) + 1);
+                var leaf = approach.obstacle(pos);
+                if (leaf != null && claim(leaf)) {
+                    worker.getNavigation().stop();
+                    if (data.getLongOr("passage", Long.MIN_VALUE) != leaf.asLong()) {
+                        data.putLong("passage", leaf.asLong());
+                        data.remove("passageTime");
+                    }
+                    data.remove("treeRouteUntil");
+                    return cut(leaf, level.getBlockState(leaf), workTicks, true);
+                }
+                approach.walk(base ? pos : pos.atY(worker.blockPosition().getY()), data);
+                return false;
+            }
+        }
+        if (!base && !area.approach(worker, pos, 1)) {
             data.putInt("approachTicks", data.getIntOr("approachTicks", 0) + 1);
             return false;
         }
         data.remove("approachTicks");
+        return cut(pos, state, workTicks, false);
+    }
+
+    private boolean cut(BlockPos pos, net.minecraft.world.level.block.state.BlockState state, long workTicks, boolean passage) {
+        boolean log = state.is(BlockTags.LOGS);
+        String timer = passage ? "passageTime" : "progress";
         boolean shear = !log && data.getIntOr("tier", 0) >= 3 && data.getBooleanOr("shears", false)
             && state.is(wood.block("leaves"))
             && worker.getInventory().countItem(state.getBlock().asItem()) < data.getIntOr("leafDemand", 0);
         var tool = shear ? new ItemStack(net.minecraft.world.item.Items.SHEARS) : Equipment.axe(data);
         WorkAction.look(worker, data, pos);
-        if (log || shear) {
-            Activity.set(data, shear ? "shearing" : "chopping");
+        if (log || shear || passage) {
+            Activity.set(data, passage ? "clearing_leaves" : shear ? "shearing" : "chopping");
             WorkDisplay.show(worker, tool);
-            long progress = data.getLongOr("progress", 0) + workTicks;
-            data.putLong("progress", progress);
+            long progress = data.getLongOr(timer, 0) + workTicks;
+            data.putLong(timer, progress);
             if (!data.getBooleanOr("replay", false) && worker.tickCount % 4 == 0) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
             if (progress < Math.ceil(30 * state.getDestroySpeed(level, pos) / tool.getDestroySpeed(state)) * 100) return false;
         }
@@ -189,8 +220,11 @@ final class Forestry implements Economy {
         if (!bag.commit(() -> level.getBlockState(pos) == state && level.setBlock(pos, Blocks.AIR.defaultBlockState(),
             Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS))) return false;
         WorkAction.broken(worker, data, pos, state);
-        data.putInt("cut", index + 1);
-        data.remove("progress");
+        if (passage) {
+            data.remove("passage");
+            data.remove("approachTicks");
+        } else data.putInt("cut", data.getIntOr("cut", 0) + 1);
+        data.remove(timer);
         return true;
     }
 
