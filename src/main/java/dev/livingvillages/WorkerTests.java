@@ -139,6 +139,13 @@ final class WorkerTests {
             }
         }
         var schedule = new Schedule(7, 6, 21, 80);
+        var history = new net.minecraft.nbt.CompoundTag();
+        history.putLong("plot", 1);
+        CatchUp.snapshot(history, 100, 0, schedule);
+        CatchUp.snapshot(history, 48101, 48001, schedule);
+        var reload = history.copy();
+        CatchUp.snapshot(reload, 48102, 48002, schedule);
+        helper.assertTrue(reload.getLongOr("pending", 0) == 12000, "Duplicate catch-up");
         helper.assertTrue(schedule.at(999) == Schedule.Activity.SLEEP
             && schedule.at(1000) == Schedule.Activity.WORK
             && schedule.at(7000) == Schedule.Activity.LEISURE

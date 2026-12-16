@@ -20,6 +20,7 @@ record Territory(int x, int z) {
 
     boolean approach(Villager worker, BlockPos target, double speed) {
         if (!contains(target)) return false;
+        if (worker.getPersistentData().getCompoundOrEmpty("livingvillages").getBooleanOr("replay", false)) return true;
         double dx = worker.getX() - target.getX() - .5, dz = worker.getZ() - target.getZ() - .5;
         if (dx * dx + dz * dz <= (speed == 1 ? 9 : 1) && speed != .8) {
             worker.getNavigation().stop();

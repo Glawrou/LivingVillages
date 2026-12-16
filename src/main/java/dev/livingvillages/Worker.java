@@ -58,6 +58,10 @@ public final class Worker {
         data.putLong("resume", level.getGameTime() + Integer.getInteger("livingvillages.greetingTicks", 40));
     }
 
+    static void economy(Villager worker, ServerLevel level, CompoundTag data, long ticks) {
+        if (!new Workshop(worker, level, data).advance(ticks)) new Forestry(worker, level, data).advance(ticks);
+    }
+
     /** Выполняет один такт поведения и обновляет сохранённое состояние.
      * @param worker лесоруб
      * @param level его серверный мир
@@ -70,6 +74,8 @@ public final class Worker {
             if (data.getIntOr("schema", 0) != 1) return;
             Plots.of(level).inherit(worker.getUUID(), data, level);
             Workshop.close(worker, level, data);
+            CatchUp.snapshot(data, level.getGameTime(), level.getOverworldClockTime(), Routine.profile(worker, data));
+            if (CatchUp.run(worker, level, data)) return;
             if (data.getLongOr("resume", 0) > level.getGameTime()
                 && level.getEntity(data.getIntOr("visitor", -1)) instanceof Player player) {
                 worker.getLookControl().setLookAt(player, 30, 30);
@@ -80,8 +86,7 @@ public final class Worker {
             if (!Territory.settle(worker, level, data)) return;
             var plot = net.minecraft.core.BlockPos.of(data.getLongOr("plot", 0));
             Territory.moveBench(worker, level, data, plot);
-            long ticks = Needs.speed(data);
-            if (!new Workshop(worker, level, data).advance(ticks)) new Forestry(worker, level, data).advance(ticks);
+            economy(worker, level, data, Needs.speed(data));
         } finally {
             profiler.pop();
         }

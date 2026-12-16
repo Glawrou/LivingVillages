@@ -88,7 +88,7 @@ final class Construction {
         if (time < 2000) return true;
         int flags = part.state().getBlock() instanceof DoorBlock ? Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE : Block.UPDATE_ALL;
         if (stock.commit(() -> level.getBlockState(pos) == current && level.setBlock(pos, part.state(), flags))) {
-            worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+            if (!data.getBooleanOr("replay", false)) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
             data.remove("place");
             data.remove("blocked");
             data.putInt(building ? "building" : "inspect", index + 1);

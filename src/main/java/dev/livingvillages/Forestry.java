@@ -124,7 +124,7 @@ final class Forestry implements Economy {
         if (log) {
             long progress = data.getLongOr("progress", 0) + workTicks;
             data.putLong("progress", progress);
-            if (worker.tickCount % 8 == 0) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+            if (!data.getBooleanOr("replay", false) && worker.tickCount % 8 == 0) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
             if (progress < Math.ceil(30 * state.getDestroySpeed(level, pos) / tool.getDestroySpeed(state)) * 100) return false;
         }
         Stock bag = new Stock(worker.getInventory());
@@ -180,6 +180,7 @@ final class Forestry implements Economy {
             }
             return true;
         })) {
+            data.putLong("sapling", pos.asLong());
             data.remove("plant");
             data.remove("plantPos");
             plots.release(worker.getUUID());

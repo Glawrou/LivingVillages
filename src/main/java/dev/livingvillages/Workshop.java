@@ -45,7 +45,7 @@ final class Workshop implements Economy {
         if (!task.equals(data.getStringOr("task", ""))) data.remove("craft");
         data.putString("task", task);
         long elapsed = data.getLongOr("craft", 0) + ticks;
-        if (worker.tickCount % 8 == 0) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+        if (!data.getBooleanOr("replay", false) && worker.tickCount % 8 == 0) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
         data.putLong("craft", elapsed % 2000);
         return elapsed >= 2000;
     }
@@ -85,8 +85,10 @@ final class Workshop implements Economy {
     }
 
     private void deposit(ChestBlockEntity chest) {
-        level.blockEvent(store, Blocks.CHEST, 1, 1);
-        data.putLong("lid", level.getGameTime() + 12);
+        if (!data.getBooleanOr("replay", false)) {
+            level.blockEvent(store, Blocks.CHEST, 1, 1);
+            data.putLong("lid", level.getGameTime() + 12);
+        }
         var bag = worker.getInventory();
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.getItem(i);
