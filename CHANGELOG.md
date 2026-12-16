@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Right-clicking a registered home sign opens a read-only two-tab screen with local item names, progress bars, axe requirement, resident name, profession and activity. Added server updates and English and Russian translations.
+
 - Added a rebindable F6 overlay with stable per-worker colors, English activity labels and translucent outlines for workers, sleep positions, workbenches and storage.
 
 - Choose a bed or covered floor space beside the bench for sleep. Align the body with its hitbox and name, close the eyes, fold the arms and prevent pushing. Added occasional open-eyed rest on bare grass.

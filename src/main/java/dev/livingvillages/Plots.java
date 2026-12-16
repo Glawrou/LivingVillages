@@ -104,6 +104,14 @@ final class Plots extends SavedData {
         return false;
     }
 
+    UUID ownerAt(BlockPos pos) {
+        for (String key : records.keySet()) {
+            if (key.startsWith("vacant:") || key.equals("turns")) continue;
+            if (layout(key).contains(pos)) return UUID.fromString(key);
+        }
+        return null;
+    }
+
     boolean plantingSpace(BlockPos pos) {
         for (String key : records.keySet()) {
             if (key.startsWith("vacant:") || key.equals("turns")) continue;

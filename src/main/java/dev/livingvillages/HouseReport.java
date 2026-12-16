@@ -1,0 +1,118 @@
+package dev.livingvillages;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.CompoundContainer;
+import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.SignBlock;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import java.util.*;
+
+/** Передаёт только сводку запасов дома, к табличке которого подошёл игрок. */
+@EventBusSubscriber(modid = "livingvillages")
+final class HouseReport {
+    record Message(CompoundTag info) implements CustomPacketPayload {
+        static final Type<Message> ID = new Type<>(Identifier.parse("livingvillages:house"));
+        /** Возвращает идентификатор пакета сведений о доме. */
+        @Override
+        public Type<Message> type() { return ID; }
+    }
+
+    private record Session(BlockPos pos, UUID owner) {}
+    private static final Map<ServerPlayer, Session> OPEN = new WeakHashMap<>();
+
+    @SubscribeEvent
+    static void register(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").playBidirectional(Message.ID, ByteBufCodecs.COMPOUND_TAG.map(Message::new, Message::info),
+            (message, context) -> OPEN.remove(context.player()));
+    }
+
+    @SubscribeEvent
+    static void click(PlayerInteractEvent.RightClickBlock event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || event.getHand() != InteractionHand.MAIN_HAND
+            || !(event.getLevel().getBlockState(event.getPos()).getBlock() instanceof SignBlock)) return;
+        var owner = Plots.of(player.level()).ownerAt(event.getPos());
+        if (owner == null) return;
+        var session = new Session(event.getPos().immutable(), owner);
+        if (!send(player, session, true)) return;
+        OPEN.put(player, session);
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+    }
+
+    @SubscribeEvent
+    static void update(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 20 != 0) return;
+        var session = OPEN.get(player);
+        if (session != null && !send(player, session, false)) OPEN.remove(player);
+    }
+
+    private static boolean send(ServerPlayer player, Session session, boolean open) {
+        var level = player.level();
+        var pos = session.pos();
+        if (!pos.closerToCenterThan(player.position(), 8) || !level.isLoaded(pos)
+            || !(level.getBlockState(pos).getBlock() instanceof SignBlock)
+            || !(level.getEntity(session.owner()) instanceof Villager worker) || !Worker.matches(worker)) return false;
+        var data = Worker.state(worker, level);
+        if (data.getIntOr("tier", 0) == 0 || !data.contains("plot")) return false;
+        var current = Blueprint.current(data);
+        var layout = PlotLayout.of(data);
+        if (current.parts().stream().noneMatch(p -> p.state().getBlock() instanceof SignBlock
+            && layout.origin().offset(p.offset()).equals(pos))) return false;
+        var info = new CompoundTag();
+        info.putLong("sign", pos.asLong());
+        info.putBoolean("open", open);
+        info.putInt("tier", current.tier());
+        info.putInt("first", data.getIntOr("first", 0));
+        info.putInt("last", data.getIntOr("last", 0));
+        info.putString("activity", Activity.action(data));
+        info.putString("axe", id(Equipment.axe(data).getItem()));
+        if (current.tier() < Blueprint.LAST) requirements(worker, data, current, info);
+        PacketDistributor.sendToPlayer(player, new Message(info));
+        return true;
+    }
+
+    private static String id(Item item) { return BuiltInRegistries.ITEM.getKey(item).toString(); }
+
+    private static void requirements(Villager worker, CompoundTag data, Blueprint current, CompoundTag info) {
+        var level = (net.minecraft.server.level.ServerLevel)worker.level();
+        Container stock = new HouseSites(level, worker, data).inventory();
+        if (data.contains("moving")) {
+            var temp = new TemporaryStorage(worker, level, data).contents();
+            if (temp != null) stock = stock == null ? temp : new CompoundContainer(stock, temp);
+        }
+        var next = Blueprint.get(current.tier() + 1, current.wood(), current.rotation().ordinal());
+        var cost = new HashMap<>(Upgrade.to(next).needed());
+        int boxes = stock == null || data.contains("moving") ? 0 : TemporaryStorage.required(stock, current);
+        cost.merge(current.wood().block("planks").asItem(), 8 * boxes, Integer::sum);
+        cost.put(Items.CHEST, next.chests().size() - current.chests().size());
+        var required = new CompoundTag();
+        var held = new CompoundTag();
+        for (var entry : cost.entrySet()) {
+            if (entry.getValue() <= 0) continue;
+            String key = id(entry.getKey());
+            required.putInt(key, entry.getValue());
+            held.putInt(key, stock == null ? 0 : stock.countItem(entry.getKey()));
+        }
+        String axe = id(Equipment.required(next.tier()));
+        required.putInt(axe, 1);
+        held.putInt(axe, Equipment.nextTier(data) == 0 ? 0 : 1);
+        info.put("required", required);
+        info.put("held", held);
+    }
+}
