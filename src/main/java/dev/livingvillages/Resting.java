@@ -9,6 +9,9 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -55,6 +58,7 @@ final class Resting {
         data.remove("homeWait");
         data.remove("sleepFeet");
         data.remove("sleepAxis");
+        data.remove("bedRetry");
     }
 
     private static boolean space(ServerLevel level, BlockPos p, boolean roof) {
@@ -120,7 +124,7 @@ final class Resting {
         return space(level, pos, false) && level.getBlockState(pos.below()).is(Blocks.GRASS_BLOCK);
     }
 
-    private static boolean travel(Villager worker, CompoundTag data, java.util.Set<BlockPos> goals) {
+    private static boolean travel(Villager worker, CompoundTag data, Set<BlockPos> goals) {
         Activity.set(data, "going_home");
         var nav = worker.getNavigation();
         if (data.getIntOr("sleepPath", 0) >= 900) return false;
@@ -138,33 +142,28 @@ final class Resting {
         if (data.contains("nap")) wake(worker, data);
         Activity.set(data, "sleeping");
         if (worker.isSleeping()) return;
-        if (data.contains("floorSleep") && worker.getPose() == Pose.SLEEPING) return;
-        var bed = worker.getBrain().getMemory(MemoryModuleType.HOME)
-            .filter(home -> home.dimension().equals(level.dimension())).map(net.minecraft.core.GlobalPos::pos).orElse(null);
+        boolean onFloor = data.contains("floorSleep") && worker.getPose() == Pose.SLEEPING;
+        if (onFloor && worker.tickCount % 40 != 0) return;
         boolean housed = data.getIntOr("tier", 0) > 0;
+        var beds = new LinkedHashSet<BlockPos>();
         if (housed) {
-            var plan = Blueprint.current(data);
             var origin = PlotLayout.of(data).origin();
-            if (HomeEntry.enter(worker, data, origin, .8)) {
-                Activity.set(data, "going_home");
-                return;
-            }
-            bed = plan.beds().stream().map(origin::offset).filter(p -> freeBed(level, p)).findFirst().orElse(null);
+            for (var offset : Blueprint.current(data).beds()) addBed(level, origin.offset(offset), beds);
         }
-        if (bed != null && freeBed(level, bed)) {
-            data.putLong("sleep", bed.asLong());
-            if (bed.closerToCenterThan(worker.position(), 1.8) && Access.visible(worker, worker.getEyePosition(), bed)) {
-                worker.getNavigation().stop();
-                if (worker.startSleeping(bed)) return;
-            } else {
-                var options = new java.util.HashSet<BlockPos>();
-                for (var side : Direction.Plane.HORIZONTAL) {
-                    var feet = bed.relative(side);
-                    if (Access.stand(level, feet) && Access.visible(worker,
-                        Vec3.atBottomCenterOf(feet).add(0, worker.getEyeHeight(), 0), bed)) options.add(feet);
-                }
-                if (travel(worker, data, options)) return;
-            }
+        worker.getBrain().getMemory(MemoryModuleType.HOME)
+            .filter(home -> home.dimension().equals(level.dimension()))
+            .ifPresent(home -> addBed(level, home.pos(), beds));
+        if (onFloor) {
+            if (beds.isEmpty()) return;
+            wake(worker, data);
+        }
+        if (housed && HomeEntry.enter(worker, data, PlotLayout.of(data).origin(), .8)) {
+            Activity.set(data, "going_home");
+            return;
+        }
+        if (!beds.isEmpty()) {
+            sleepInBed(worker, level, data, beds);
+            return;
         }
         if (housed) {
             var bench = new HouseSites(level, worker, data).bench();
@@ -205,8 +204,56 @@ final class Resting {
         data.putLong("sleep", worker.blockPosition().asLong());
     }
 
-    private static boolean freeBed(ServerLevel level, BlockPos pos) {
-        return level.isLoaded(pos) && level.getBlockState(pos).getBlock() instanceof BedBlock
-            && !level.getBlockState(pos).getValue(BedBlock.OCCUPIED);
+    private static void addBed(ServerLevel level, BlockPos pos, Set<BlockPos> beds) {
+        if (!level.isLoaded(pos)) return;
+        var state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof BedBlock)) return;
+        var facing = state.getValue(BedBlock.FACING);
+        var head = state.getValue(BedBlock.PART) == BedPart.HEAD ? pos : pos.relative(facing);
+        var foot = head.relative(facing.getOpposite());
+        if (!level.isLoaded(head) || !level.isLoaded(foot)) return;
+        var pillow = level.getBlockState(head);
+        var end = level.getBlockState(foot);
+        if (pillow.is(state.getBlock()) && end.is(state.getBlock())
+            && pillow.getValue(BedBlock.PART) == BedPart.HEAD && end.getValue(BedBlock.PART) == BedPart.FOOT
+            && pillow.getValue(BedBlock.FACING) == facing && end.getValue(BedBlock.FACING) == facing
+            && !pillow.getValue(BedBlock.OCCUPIED) && !end.getValue(BedBlock.OCCUPIED)) beds.add(head);
+    }
+
+    private static void sleepInBed(Villager worker, ServerLevel level, CompoundTag data, Set<BlockPos> beds) {
+        Activity.set(data, "going_home");
+        data.putLong("sleep", beds.iterator().next().asLong());
+        if (level.getGameTime() < data.getLongOr("bedRetry", 0)) return;
+        var goals = new LinkedHashSet<BlockPos>();
+        for (var head : beds) {
+            var foot = head.relative(level.getBlockState(head).getValue(BedBlock.FACING).getOpposite());
+            for (var half : java.util.List.of(head, foot)) {
+                if (half.closerToCenterThan(worker.position(), 1.8) && Access.visible(worker, worker.getEyePosition(), half)) {
+                    worker.getNavigation().stop();
+                    // Точка подхода может быть у любой половины. Для сна всегда передаём изголовье.
+                    if (worker.startSleeping(head)) {
+                        data.putLong("sleep", head.asLong());
+                        data.remove("sleepPath");
+                        data.remove("bedRetry");
+                        data.remove("floorSleep");
+                        data.remove("unreachable");
+                        Activity.set(data, "sleeping");
+                        return;
+                    }
+                }
+                for (var side : Direction.Plane.HORIZONTAL) {
+                    var feet = half.relative(side);
+                    if (Access.stand(level, feet) && Access.visible(worker,
+                        Vec3.atBottomCenterOf(feet).add(0, worker.getEyeHeight(), 0), half)) goals.add(feet);
+                }
+            }
+        }
+        if (travel(worker, data, goals)) {
+            data.remove("unreachable");
+            return;
+        }
+        data.remove("sleepPath");
+        data.putLong("unreachable", beds.iterator().next().asLong());
+        data.putLong("bedRetry", level.getGameTime() + 40);
     }
 }

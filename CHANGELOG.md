@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Use either end of any free intact home bed for approach and start sleep on the pillow. Retry a blocked path instead of sleeping on the floor. Recheck beds during floor sleep. Updated design and roadmap.
+
 - Index road and house bounds without precomputing unvisited terrain. Document the worker survey window, block change handling, cache lifetime and furniture cost in the project guides.
 
 - Use height masks to skip unchanged columns as workers move. Reconsider a route when newly surveyed furniture lies ahead. Approach beds from free floor cells for sleep.
