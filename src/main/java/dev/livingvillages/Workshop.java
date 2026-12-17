@@ -102,10 +102,10 @@ final class Workshop implements Economy {
 
     private boolean restore(Container inventory, BlockPos pos, boolean table, long ticks) {
         if (!Territory.replaceable(level, pos)) return true;
-        var plank = wood.block("planks");
         int cost = table ? 4 : 8;
+        var recipe = Recipe.stationPlanks(wood, inventory, cost, data.getIntOr("tier", 0) == 0);
+        var plank = recipe.output();
         if (inventory.countItem(plank.asItem()) < cost) {
-            var recipe = Recipe.supplies(wood).getFirst();
             if (!recipe.ready(inventory)) return false;
             if (timed("planks", ticks)) recipe.craft(inventory);
             return true;

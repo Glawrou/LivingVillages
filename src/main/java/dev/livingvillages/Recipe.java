@@ -7,9 +7,30 @@ import net.minecraft.world.level.ItemLike;
 import java.util.List;
 
 record Recipe(ItemLike output, int amount, ItemLike material, int cost, int sticks) {
+    private static final List<Recipe> PLANKS = java.util.stream.Stream.of("oak", "birch", "spruce",
+        "dark_oak", "pale_oak", "acacia", "jungle", "cherry", "mangrove")
+        .map(Wood::new).map(Recipe::planks).toList();
+
+    private static Recipe planks(Wood wood) {
+        return new Recipe(wood.block("planks"), 4, wood.block("log"), 1, 0);
+    }
+
+    private boolean enoughAfterCrafting(Container source, int needed) {
+        return source.countItem(output.asItem()) + amount * source.countItem(material.asItem()) >= needed;
+    }
+
+    static Recipe stationPlanks(Wood local, Container source, int needed, boolean initial) {
+        var preferred = planks(local);
+        if (!initial || preferred.enoughAfterCrafting(source, needed)) return preferred;
+        for (var recipe : PLANKS) {
+            if (recipe.enoughAfterCrafting(source, needed)) return recipe;
+        }
+        return preferred;
+    }
+
     static List<Recipe> supplies(Wood wood) {
         var plank = wood.block("planks");
-        return List.of(new Recipe(plank, 4, wood.block("log"), 1, 0),
+        return List.of(planks(wood),
             new Recipe(Items.STICK, 4, plank, 2, 0),
             new Recipe(wood.block("sign"), 3, plank, 6, 1),
             new Recipe(Items.CHEST, 1, plank, 8, 0),
