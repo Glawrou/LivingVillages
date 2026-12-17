@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Replace timed surface scans with a shared sliding 8 by 8 window within three blocks above and below each special worker. Invalidate affected floor, feet and head cells on block edits. Pathfinding and F6 only read stored cells. Skip unchanged overlay packets.
+
 - Give furniture and workstations a high walking cost. Keep them out of standing positions for work and walks, and show them in red in the walking overlay.
 
 - Documented the controls, walking scores, cache, door behavior, item collection and exploration defaults. Added the new navigation and debug files to the source map.

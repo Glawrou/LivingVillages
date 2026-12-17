@@ -25,8 +25,16 @@ public final class Worker {
      * @return штраф за менее предпочтительную поверхность
      */
     public static float walkingCost(ServerLevel level, net.minecraft.core.BlockPos feet) {
-        int score = Plots.of(level).walking().score(level, feet);
-        return score < 0 ? 8f : (100 - score) / 65f;
+        var map = WalkingMap.existing(level);
+        return map == null ? 0 : map.cost(feet);
+    }
+
+    /** Помечает устаревшие клетки уже обследованной местности без загрузки чанков.
+     * @param level серверное измерение
+     * @param pos изменённый блок
+     */
+    public static void terrainChanged(ServerLevel level, net.minecraft.core.BlockPos pos) {
+        WalkingMap.invalidate(level, pos);
     }
 
     static CompoundTag state(Villager worker, ServerLevel level) {
@@ -90,7 +98,9 @@ public final class Worker {
             CompoundTag data = state(worker, level);
             if (data.getIntOr("schema", 0) != 1) return;
             Activity.set(data, "idle");
-            Plots.of(level).inherit(worker.getUUID(), data, level);
+            var plots = Plots.of(level);
+            plots.inherit(worker.getUUID(), data, level);
+            plots.walking().observe(level, worker);
             WorkDisplay.expire(worker, level.getGameTime());
             Workshop.close(worker, level, data);
             Territory.doors(worker, level, data);
