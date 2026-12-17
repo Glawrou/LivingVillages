@@ -22,11 +22,15 @@ final class Forestry implements Economy {
     private final Plots plots;
 
     Forestry(Villager worker, ServerLevel level, CompoundTag data) {
+        this(worker, level, data, Territory.around(PlotLayout.of(data).origin()), Wood.of(data));
+    }
+
+    Forestry(Villager worker, ServerLevel level, CompoundTag data, Territory area, Wood wood) {
         this.worker = worker;
         this.level = level;
         this.data = data;
-        area = Territory.around(BlockPos.of(data.getLongOr("plot", 0)));
-        wood = Wood.of(data);
+        this.area = area;
+        this.wood = wood;
         plots = Plots.of(level);
     }
 
@@ -92,7 +96,7 @@ final class Forestry implements Economy {
         if (!survey.reserve(level, owner, data)) plots.release(owner);
     }
 
-    private void clearTree(boolean plant) {
+    void clearTree(boolean plant) {
         plots.release(worker.getUUID());
         data.remove("tree");
         data.remove("selectedLeaf");
@@ -117,17 +121,21 @@ final class Forestry implements Economy {
         Activity.set(data, "searching_trees");
         if (!data.contains("tree")) findTree();
         if (!data.contains("tree")) return false;
+        return harvest(workTicks, true);
+    }
+
+    boolean harvest(long workTicks, boolean replant) {
         long[] tree = data.getLongArray("tree").orElseThrow();
         int index = data.getIntOr("cut", 0);
         if (index >= tree.length) {
-            clearTree(true);
+            clearTree(replant);
             return false;
         }
         boolean leaves = index >= data.getIntOr("logs", tree.length);
         Activity.set(data, "walking");
         if (leaves) {
             if (!needsLeaves()) {
-                clearTree(true);
+                clearTree(replant);
                 return false;
             }
             if (data.getIntOr("selectedLeaf", -1) != index) {
@@ -143,7 +151,7 @@ final class Forestry implements Economy {
                     distance = d;
                 }
                 if (nearest < 0) {
-                    clearTree(true);
+                    clearTree(replant);
                     return false;
                 }
                 long swap = tree[index];

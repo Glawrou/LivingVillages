@@ -12,6 +12,14 @@ final class SiteSurvey {
     private static final int CANDIDATES = 17 * 17 * 4;
 
     static boolean advance(Villager worker, ServerLevel level, CompoundTag data, BlockPos source) {
+        if (data.contains("clearing")) {
+            var clearing = data.getCompoundOrEmpty("clearing");
+            if (!PlotClearing.advance(worker, level, data, clearing, source)) return false;
+            data.remove("clearing");
+            if (!settle(worker, level, data, source, clearing)) return false;
+            finish(data, data.getIntOr("search", 0));
+            return true;
+        }
         if (level.getGameTime() < data.getLongOr("searchAfter", 0)) {
             patrol(worker, level, source);
             return false;
@@ -32,10 +40,7 @@ final class SiteSurvey {
             if (!DryRoute.approach(worker, level, Territory.around(source), source)) return false;
             data.remove("survey");
             if (survey.contains("best") && settle(worker, level, data, source, survey.getCompoundOrEmpty("best"))) {
-                if (data.getLongOr("bench", 0) != PlotLayout.of(data).bench().asLong())
-                    data.putInt("surveyResume", cursor);
-                data.remove("search");
-                data.remove("searchAfter");
+                finish(data, cursor);
                 return true;
             }
             if (cursor >= CANDIDATES) {
@@ -52,6 +57,13 @@ final class SiteSurvey {
             consider(worker, level, source, survey, count, cursor++);
         }
         return false;
+    }
+
+    private static void finish(CompoundTag data, int cursor) {
+        if (data.getLongOr("bench", 0) != PlotLayout.of(data).bench().asLong())
+            data.putInt("surveyResume", cursor);
+        data.remove("search");
+        data.remove("searchAfter");
     }
 
     private static void patrol(Villager worker, ServerLevel level, BlockPos source) {
@@ -132,7 +144,7 @@ final class SiteSurvey {
         if (plan == null || DryRoute.to(worker, level, area, source) == null) return;
         int spots = ForestrySite.plantingSpots(worker, level, lot, source, localWood(level, lot), plan);
         if (spots == 0) return;
-        int score = 4 * spots - plan.cost() - 5 * plan.shortage(worker.getInventory().countItem(Blocks.DIRT.asItem())) - lot.bench().distManhattan(source);
+        int score = 4 * spots - plan.effort() - 5 * plan.shortage(worker.getInventory().countItem(Blocks.DIRT.asItem())) - lot.bench().distManhattan(source);
         if (score > survey.getIntOr("score", Integer.MIN_VALUE)) {
             survey.putInt("score", score);
             survey.put("best", visit);
@@ -153,7 +165,8 @@ final class SiteSurvey {
         if (plan == null) return false;
         var wood = localWood(level, lot);
         if (ForestrySite.plantingSpots(worker, level, lot, source, wood, plan) == 0
-            || !Plots.of(level).reserve(worker.getUUID(), lot)) return false;
+            || !Plots.of(level).available(worker.getUUID(), lot) || plan.queueTrees(data, lot, wood)) return false;
+        if (!Plots.of(level).reserve(worker.getUUID(), lot)) return false;
         plan.save(data);
         data.putLong("plot", lot.origin().asLong());
         data.putInt("rotation", lot.turn());

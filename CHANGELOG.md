@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Let workers select wooded plots, favor fewer trees and harvest natural trunks on the chosen site before reserving it. Reuse normal forestry checks, animation and inventory handling. Updated the project map.
+
 - Restore indoor walking preferences and door approaches for registered plots before their residents tick. Save changes to entrances and house levels.
 
 - Save up to 1,024 walking map sections per dimension with the world. Restore surveyed surfaces and known empty cells before workers start moving. Updated the README, design, roadmap and project map.

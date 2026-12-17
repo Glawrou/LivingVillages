@@ -13,6 +13,7 @@ import java.util.List;
 /** Подготавливает ровное основание из грунта, добытого на том же участке. */
 final class Groundwork {
     private static final int MAX_EDITS = 96;
+    private final List<BlockPos> trees = new ArrayList<>();
     private final List<BlockPos> cuts = new ArrayList<>();
     private BlockPos plantingSpot;
     private final List<BlockPos> fills = new ArrayList<>();
@@ -41,7 +42,21 @@ final class Groundwork {
                 var p = layout.at(x, 0, z);
                 var top = level.getBlockState(p);
                 var below = level.getBlockState(p.below());
-                if (!SiteClearance.vegetation(level.getBlockState(p.above()))) return null;
+                var above = level.getBlockState(p.above());
+                if (below.is(net.minecraft.tags.BlockTags.LOGS) || top.is(net.minecraft.tags.BlockTags.LOGS)
+                    || above.is(net.minecraft.tags.BlockTags.LOGS)) {
+                    var root = below.is(net.minecraft.tags.BlockTags.LOGS) ? p.below()
+                        : top.is(net.minecraft.tags.BlockTags.LOGS) ? p : p.above();
+                    if (!TreeSurvey.standingTree(level, root)) return null;
+                    plan.trees.add(root);
+                    if (root.equals(p.above())) {
+                        if (!soil(top) || !below.isSolidRender()) return null;
+                        plan.cuts.add(p);
+                    } else if (root.equals(p.below())) plan.fills.add(p.below());
+                    if (plan.cost() > MAX_EDITS) return null;
+                    continue;
+                }
+                if (!SiteClearance.vegetation(above)) return null;
                 if (p.equals(bench) && below.isSolidRender()) {
                     if (p.equals(layout.bench()) && sand(below)) return null;
                     continue;
@@ -105,6 +120,21 @@ final class Groundwork {
                 if (sand(state) || state.is(Blocks.WATER)) fills.add(ground);
             }
         }
+    }
+
+    int effort() {
+        return cost() + trees.size() * 6;
+    }
+
+    boolean queueTrees(CompoundTag data, PlotLayout lot, Wood wood) {
+        if (trees.isEmpty()) return false;
+        var clearing = new CompoundTag();
+        clearing.putLong("plot", lot.origin().asLong());
+        clearing.putInt("rotation", lot.turn());
+        clearing.putString("wood", wood.type());
+        clearing.putLongArray("roots", trees.stream().mapToLong(BlockPos::asLong).toArray());
+        data.put("clearing", clearing);
+        return true;
     }
 
     int cost() {

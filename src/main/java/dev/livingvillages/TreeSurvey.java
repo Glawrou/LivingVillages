@@ -46,6 +46,27 @@ final class TreeSurvey {
         return state.is(BlockTags.DIRT) || state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT);
     }
 
+    // Для расчистки участка требуем вертикальный ствол на почве и естественную крону.
+    static boolean standingTree(ServerLevel level, BlockPos base) {
+        var state = level.getBlockState(base);
+        if (!state.is(BlockTags.LOGS) || !soil(level.getBlockState(base.below()))) return false;
+        var block = state.getBlock();
+        for (int height = 0; height < 48; height++) {
+            var log = base.above(height);
+            var part = level.getBlockState(log);
+            if (!part.is(block) || part.getValueOrElse(net.minecraft.world.level.block.RotatedPillarBlock.AXIS,
+                    Direction.Axis.Y) != Direction.Axis.Y) return false;
+            if (height < 2) continue;
+            for (var direction : Direction.values()) {
+                var neighbor = log.relative(direction);
+                if (!level.isLoaded(neighbor)) continue;
+                var leaf = level.getBlockState(neighbor);
+                if (naturalLeaf(leaf) && leaf.getValueOrElse(LeavesBlock.DISTANCE, 7) == 1) return true;
+            }
+        }
+        return false;
+    }
+
     private void findSquare(ServerLevel level) {
         for (int x : new int[]{-1, 1}) {
             for (int z : new int[]{-1, 1}) {
