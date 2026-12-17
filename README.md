@@ -18,7 +18,7 @@ The prototype targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25
 
 Press **F6** to show nearby workers and their workstations, chests and sleep positions in matching colors. An English activity label replaces the name. Right-click a house sign to see upgrade progress and the resident. Scroll the materials list to see more items.
 
-Hold **F6** and press **1** to toggle the walking map. Press F6 alone to hide both overlays. The map shows the nearest floor at each position in a 25 by 25 square around you. Green means preferred, yellow means neutral and red means less preferred. The server sends updates once per second while the map is open. A changed surface can take up to five seconds to replace its cached score.
+Hold **F6** and press **1** to toggle the walking map. Press F6 alone to hide both overlays. The map shows the nearest floor at each position in a 25 by 25 square around you. Green means preferred, yellow means neutral and red means less preferred. Only special workers survey the terrain. Each worker covers an 8 by 8 window from three blocks below its feet to three above. The overlay reads shared cached surfaces. Blank cells have no recorded walking surface. Block changes invalidate affected cells until a worker is nearby. Furniture appears red and has a high path cost.
 
 Workers collect loose items within three blocks. During leisure walks they search up to nine blocks away, stop to look around for two to six seconds, then explore another sector. Items with a pickup delay or another owner's restriction stay on the ground.
 

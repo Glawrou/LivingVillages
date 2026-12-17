@@ -1,7 +1,9 @@
 package dev.livingvillages;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
-import java.util.HashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
@@ -19,7 +21,7 @@ final class WalkingMap {
     private static final int HALF = 4;
     private static final int HEIGHT = 3;
     private static final int EMPTY = -1;
-    private final Map<Long, Integer> zones = new HashMap<>();
+    private final Long2ObjectOpenHashMap<List<Zone>> zones = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectLinkedOpenHashMap<Tile> tiles = new Long2ObjectLinkedOpenHashMap<>();
     private final Map<Villager, Window> observers = new WeakHashMap<>();
     private long revision;
@@ -124,22 +126,46 @@ final class WalkingMap {
         }
     }
 
+    // Индекс хранит границы участка и полосы дороги, без разметки отдельных клеток.
+    private record Zone(int x, int z, int roadX, int roadZ, int endX, int endZ) {
+        int preference(int px, int pz) {
+            if (px >= roadX && px <= endX && pz >= roadZ && pz <= endZ) return 100;
+            int distance = Math.max(Math.abs(px - x), Math.abs(pz - z)) - PlotLayout.CENTER;
+            return distance > 0 && distance <= 3 ? 15 * (distance - 1) : 50;
+        }
+    }
+
     void add(PlotLayout lot) {
-        for (int x = -3; x < PlotLayout.SIZE + 3; x++) {
-            for (int z = -3; z < PlotLayout.SIZE + 3; z++) {
-                var p = lot.at(x, 0, z);
-                long key = p.atY(0).asLong();
-                if (x >= 0 && x < PlotLayout.SIZE && z < 0) {
-                    zones.put(key, 100);
-                    continue;
+        var start = lot.at(0, 0, -PlotLayout.CELL);
+        var end = lot.at(PlotLayout.SIZE - 1, 0, -1);
+        var center = lot.at(PlotLayout.CENTER, 0, PlotLayout.CENTER);
+        var zone = new Zone(center.getX(), center.getZ(), Math.min(start.getX(), end.getX()),
+            Math.min(start.getZ(), end.getZ()), Math.max(start.getX(), end.getX()), Math.max(start.getZ(), end.getZ()));
+        int radius = PlotLayout.CENTER + 3;
+        for (int x = (center.getX() - radius) & ~7; x <= center.getX() + radius; x += 8) {
+            for (int z = (center.getZ() - radius) & ~7; z <= center.getZ() + radius; z += 8) {
+                long id = key(x, 0, z);
+                var nearby = zones.get(id);
+                if (nearby == null) {
+                    nearby = new ArrayList<>();
+                    zones.put(id, nearby);
                 }
-                int distance = Math.max(Math.max(-x, x - 8), Math.max(-z, z - 8));
-                if (distance <= 0) continue;
-                int score = 15 * (distance - 1);
-                zones.merge(key, score, (old, value) -> old == 100 ? old : Math.min(old, value));
+                nearby.add(zone);
             }
         }
         revision++;
+    }
+
+    private int zoneScore(int x, int z) {
+        var nearby = zones.get(key(x, 0, z));
+        if (nearby == null) return 50;
+        int score = 50;
+        for (int i = 0; i < nearby.size(); i++) {
+            int local = nearby.get(i).preference(x, z);
+            if (local == 100) return 100;
+            score = Math.min(score, local);
+        }
+        return score;
     }
 
     static boolean furniture(BlockState floor) {
@@ -183,7 +209,7 @@ final class WalkingMap {
 
     int score(int x, int z, int cell) {
         if (cell <= 0) return 50;
-        int zone = zones.getOrDefault(BlockPos.asLong(x, 0, z), 50);
+        int zone = zoneScore(x, z);
         return switch (cell >> 5) {
             case 1 -> -1;
             case 3 -> Math.max(85, zone);
