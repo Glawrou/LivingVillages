@@ -150,12 +150,7 @@ final class Groundwork {
 
     boolean queueTrees(CompoundTag data, PlotLayout lot, Wood wood) {
         if (trees.isEmpty()) return false;
-        var clearing = new CompoundTag();
-        clearing.putLong("plot", lot.origin().asLong());
-        clearing.putInt("rotation", lot.turn());
-        clearing.putString("wood", wood.type());
-        clearing.putLongArray("roots", trees.stream().mapToLong(BlockPos::asLong).toArray());
-        data.put("clearing", clearing);
+        PlotClearing.queue(data, lot, wood, trees.stream().mapToLong(BlockPos::asLong).toArray());
         return true;
     }
 

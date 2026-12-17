@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Check claimed sites before the first build, including existing saves. Clear nearby trees first and trace overhanging logs back to a natural tree. Keep other plots protected and pause offline work during clearing.
+
 - Search for trees by horizontal distance from the worker instead of scanning from a territory corner. Finish harvesting the trunk before crafting the first chest or workbench while inventory space allows. Updated the design and project map.
 
 - Help lumberjacks jump onto clear one-block ledges and cut natural leaves above the takeoff point. Check ongoing route progress every five ticks and avoid repeated checks of the same path. Updated the design.

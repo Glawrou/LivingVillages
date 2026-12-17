@@ -17,6 +17,7 @@ final class TreeSurvey {
     private final BlockPos base;
     private final Block trunk;
     private final boolean harvestLeaves;
+    private final UUID clearingOwner;
     private final Territory area;
     private final Set<BlockPos> roots = new HashSet<>();
     private final List<BlockPos> logs = new ArrayList<>();
@@ -27,10 +28,11 @@ final class TreeSurvey {
     private boolean invalid;
 
     TreeSurvey(ServerLevel level, BlockPos base, Territory area) {
-        this(level, base, area, true);
+        this(level, base, area, true, null);
     }
 
-    TreeSurvey(ServerLevel level, BlockPos base, Territory area, boolean harvestLeaves) {
+    TreeSurvey(ServerLevel level, BlockPos base, Territory area, boolean harvestLeaves, UUID clearingOwner) {
+        this.clearingOwner = clearingOwner;
         this.harvestLeaves = harvestLeaves;
         this.base = base;
         this.area = area;
@@ -81,7 +83,7 @@ final class TreeSurvey {
     }
 
     private boolean accessible(ServerLevel level, BlockPos p) {
-        return area.contains(p) && level.isLoaded(p) && !Plots.of(level).protectedAt(p);
+        return area.contains(p) && level.isLoaded(p) && Plots.of(level).allowsHarvest(p, clearingOwner);
     }
 
     private boolean otherTree(ServerLevel level, BlockPos p) {
@@ -147,6 +149,10 @@ final class TreeSurvey {
             } else return true;
         }
         return false;
+    }
+
+    boolean includes(BlockPos obstruction) {
+        return logs.contains(obstruction);
     }
 
     boolean reserve(ServerLevel level, UUID owner, CompoundTag data) {

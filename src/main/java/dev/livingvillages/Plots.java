@@ -125,11 +125,15 @@ final class Plots extends SavedData {
     }
 
     boolean protectedAt(BlockPos pos) {
+        return !allowsHarvest(pos, null);
+    }
+
+    boolean allowsHarvest(BlockPos pos, UUID clearingOwner) {
         for (String key : records.keySet()) {
             if (key.startsWith("vacant:") || key.equals("turns")) continue;
-            if (layout(key).contains(pos)) return true;
+            if (layout(key).contains(pos)) return clearingOwner != null && key.equals(clearingOwner.toString());
         }
-        return false;
+        return true;
     }
 
     UUID ownerAt(BlockPos pos) {

@@ -20,6 +20,7 @@ final class Forestry implements Economy {
     private final Territory area;
     private final Wood wood;
     private final Plots plots;
+    private final UUID clearingOwner;
 
     Forestry(Villager worker, ServerLevel level, CompoundTag data) {
         this(worker, level, data, Territory.around(PlotLayout.of(data).origin()), Wood.of(data));
@@ -32,10 +33,12 @@ final class Forestry implements Economy {
         this.area = area;
         this.wood = wood;
         plots = Plots.of(level);
+        clearingOwner = data.contains("clearing") && data.contains("plot") && data.getIntOr("tier", 0) == 0
+            && !data.contains("building") ? worker.getUUID() : null;
     }
 
     private boolean accessible(BlockPos p) {
-        return area.contains(p) && level.hasChunkAt(p) && !plots.protectedAt(p);
+        return area.contains(p) && level.hasChunkAt(p) && plots.allowsHarvest(p, clearingOwner);
     }
 
     private boolean claim(BlockPos p) {
@@ -67,7 +70,7 @@ final class Forestry implements Economy {
             if (top.getY() - base.getY() < 2 || (!ground.is(BlockTags.DIRT) && !ground.is(Blocks.GRASS_BLOCK) && !ground.is(Blocks.DIRT)
                 && !ground.is(Blocks.MANGROVE_ROOTS) && !ground.is(Blocks.MUDDY_MANGROVE_ROOTS))) continue;
             if (!claim(base)) continue;
-            plots.survey(worker.getUUID(), new TreeSurvey(level, base, area, needsLeaves()));
+            plots.survey(worker.getUUID(), new TreeSurvey(level, base, area, needsLeaves(), null));
             break;
         }
         search.save(data);
@@ -187,7 +190,7 @@ final class Forestry implements Economy {
         }
         boolean base = log && index < data.getIntOr("roots", 1);
         if (log && !data.getBooleanOr("replay", false)) {
-            var approach = new TreeApproach(area, level, worker);
+            var approach = new TreeApproach(area, level, worker, this::accessible);
             if (base && approach.beside(pos)) {
                 worker.getNavigation().stop();
             } else if (base || !area.inReach(worker, pos, 3)) {

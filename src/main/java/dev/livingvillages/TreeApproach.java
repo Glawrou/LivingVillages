@@ -14,7 +14,10 @@ final class TreeApproach {
     private final ServerLevel level;
     private final Villager worker;
 
-    TreeApproach(Territory area, ServerLevel level, Villager worker) {
+    private final java.util.function.Predicate<BlockPos> accessible;
+
+    TreeApproach(Territory area, ServerLevel level, Villager worker, java.util.function.Predicate<BlockPos> accessible) {
+        this.accessible = accessible;
         this.area = area;
         this.level = level;
         this.worker = worker;
@@ -33,8 +36,8 @@ final class TreeApproach {
     }
 
     private boolean removable(BlockPos p) {
-        return area.contains(p) && level.isLoaded(p) && TreeSurvey.naturalLeaf(level.getBlockState(p))
-            && level.getFluidState(p).isEmpty() && !Plots.of(level).protectedAt(p);
+        return accessible.test(p) && TreeSurvey.naturalLeaf(level.getBlockState(p))
+            && level.getFluidState(p).isEmpty();
     }
 
     private boolean clearable(BlockPos p) {

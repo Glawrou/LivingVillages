@@ -142,6 +142,7 @@ public final class Worker {
             } else if (!Routine.working(worker, level, data)) return;
             Activity.set(data, "searching");
             if (!Territory.settle(worker, level, data)) return;
+            if (PlotClearing.onPlot(worker, level, data)) return;
             var plot = net.minecraft.core.BlockPos.of(data.getLongOr("plot", 0));
             if (!data.contains("grade") && !Territory.moveBench(worker, level, data, plot)) return;
             economy(worker, level, data, Needs.speed(data));
