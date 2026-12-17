@@ -1,5 +1,6 @@
 package dev.livingvillages;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -71,7 +72,7 @@ final class HouseScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         int x = (int)event.x() - left(), y = (int)event.y() - top();
-        if (event.button() == 0 && y >= -28 && y < 0 && x >= 0 && x < 54) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && y >= -28 && y < 0 && x >= 0 && x < 54) {
             residents = x >= 27;
             return true;
         }
