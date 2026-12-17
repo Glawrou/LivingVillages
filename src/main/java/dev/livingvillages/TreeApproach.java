@@ -96,34 +96,40 @@ final class TreeApproach {
     }
 
     static void reset(CompoundTag data) {
-        for (String key : new String[]{"treeGoal", "treeRouteUntil", "treeStep", "treeFeet", "treeMoved"})
+        for (String key : new String[]{"treeGoal", "treeRouteUntil", "treeStep", "treeFeet", "treeMoved", "treeRoute", "treeHeight"})
             data.remove(key);
     }
 
-    BlockPos advance(BlockPos trunk, CompoundTag data) {
+    BlockPos advance(BlockPos log, boolean base, CompoundTag data) {
         var nav = worker.getNavigation();
         long now = level.getGameTime();
-        var feet = worker.blockPosition();
-        if (data.getLongOr("treeGoal", Long.MIN_VALUE) != trunk.asLong()) {
+        if (data.getLongOr("treeGoal", Long.MIN_VALUE) != log.asLong() || !data.contains("treeRoute")) {
             reset(data);
             nav.stop();
-            data.putLong("treeGoal", trunk.asLong());
+            data.putLong("treeGoal", log.asLong());
+            data.putInt("treeHeight", base ? log.getY() : worker.getBlockY());
+            data.put("treeRoute", new CompoundTag());
         }
+        var trunk = log.atY(data.getIntOr("treeHeight", log.getY()));
+        var progress = new RouteProgress(data.getCompoundOrEmpty("treeRoute"), now);
         if (data.contains("treeStep")) {
             var step = BlockPos.of(data.getLongOr("treeStep", 0));
             var leaf = visibleLeaf(step);
             if (leaf != null) return leaf;
         }
-        if (data.getLongOr("treeFeet", Long.MIN_VALUE) != feet.asLong()) {
-            data.putLong("treeFeet", feet.asLong());
-            data.putLong("treeMoved", now);
-        }
         if (now < data.getLongOr("treeRouteUntil", 0)) return null;
-        boolean stuck = now - data.getLongOr("treeMoved", now) >= 40;
-        if (!nav.isDone() && !stuck && nav.getPath().canReach()) return null;
+        boolean stuck = progress.stalled(worker, nav.getPath());
+        if (!stuck && !nav.isDone() && nav.getPath().canReach()
+            && nav.getPath().getTarget().equals(progress.target())) return null;
         nav.stop();
         data.remove("treeStep");
         data.putLong("treeRouteUntil", now + 10);
+        return plan(trunk, data, progress, stuck);
+    }
+
+    private BlockPos plan(BlockPos trunk, CompoundTag data, RouteProgress progress, boolean stuck) {
+        var nav = worker.getNavigation();
+        long now = level.getGameTime();
         var open = new java.util.HashSet<BlockPos>();
         var blocked = new java.util.HashSet<BlockPos>();
         for (var side : Direction.Plane.HORIZONTAL) {
@@ -133,10 +139,23 @@ final class TreeApproach {
                 else if (passage(spot)) blocked.add(spot);
             }
         }
+        var preferred = progress.target();
+        boolean alternative = open.stream().anyMatch(p -> !progress.coolingDown(p))
+            || blocked.stream().anyMatch(p -> !progress.coolingDown(p));
+        if (alternative) {
+            open.removeIf(progress::coolingDown);
+            blocked.removeIf(progress::coolingDown);
+        }
         nav.setRequiredPathLength(80);
-        var ordinary = open.isEmpty() ? null : nav.createPath(open, 0);
-        if (!stuck && usable(ordinary)) {
-            nav.moveTo(ordinary, Territory.speed(1));
+        // Сохраняем выбранную сторону при пересчёте, пока она остаётся доступной.
+        Path ordinary = null;
+        if (preferred != null && open.contains(preferred)) {
+            ordinary = nav.createPath(java.util.Set.of(preferred), 0);
+            if (!usable(ordinary)) open.remove(preferred);
+        }
+        if (!usable(ordinary) && !open.isEmpty()) ordinary = nav.createPath(open, 0);
+        if (usable(ordinary) && (!stuck || alternative)) {
+            follow(ordinary, progress);
             return null;
         }
         open.addAll(blocked);
@@ -147,7 +166,7 @@ final class TreeApproach {
                 data.putLong("treeStep", step.asLong());
                 return visibleLeaf(step);
             }
-            if (usable(ordinary)) nav.moveTo(ordinary, Territory.speed(1));
+            if (usable(ordinary)) follow(ordinary, progress);
             data.putLong("treeRouteUntil", now + 40);
             return null;
         }
@@ -161,10 +180,12 @@ final class TreeApproach {
             path.truncateNodes(i);
             break;
         }
-        if (path.getNodeCount() > 0) {
-            data.putLong("treeMoved", now);
-            nav.moveTo(path, Territory.speed(1));
-        }
+        if (path.getNodeCount() > 0) follow(path, progress);
         return null;
+    }
+
+    private void follow(Path path, RouteProgress progress) {
+        progress.select(path.getTarget());
+        worker.getNavigation().moveTo(path, Territory.speed(1));
     }
 }

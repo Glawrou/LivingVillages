@@ -183,7 +183,7 @@ final class Forestry implements Economy {
                 worker.getNavigation().stop();
             } else if (base || !area.inReach(worker, pos, 3)) {
                 data.putInt("approachTicks", data.getIntOr("approachTicks", 0) + 1);
-                var leaf = approach.advance(base ? pos : pos.atY(worker.getBlockY()), data);
+                var leaf = approach.advance(pos, base, data);
                 if (leaf != null && claim(leaf)) {
                     worker.getNavigation().stop();
                     if (data.getLongOr("passage", Long.MIN_VALUE) != leaf.asLong()) {

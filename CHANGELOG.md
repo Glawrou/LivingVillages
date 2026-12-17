@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Keep a stable approach to logs across elevation changes. Track the best distance and remaining steps so pacing does not reset the stall timer. Temporarily avoid a failed side of the trunk when another approach exists. Updated the project map.
+
 - F6 reports the furthest failed site check after a search, including terrain, ownership, soil, dry routes and planting space. Order grading jobs only for the chosen lot. Updated the terrain fixture.
 
 - Measure site elevation at ground level near the planned table. Allow two-block cuts and fills, wildflowers and shallow depressions with grass. Accept natural leaf cover above potential planting spots. Updated the design and roadmap.
