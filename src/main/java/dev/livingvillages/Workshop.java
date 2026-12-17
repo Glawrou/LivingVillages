@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 final class Workshop implements Economy {
+    private final PersonalStorage storage;
     private final Villager worker;
     private final ServerLevel level;
     private final CompoundTag data;
@@ -23,6 +24,7 @@ final class Workshop implements Economy {
 
     Workshop(Villager worker, ServerLevel level, CompoundTag data) {
         this.worker = worker;
+        storage = new PersonalStorage(level, worker);
         this.level = level;
         this.data = data;
         var plot = BlockPos.of(data.getLongOr("plot", 0));
@@ -42,8 +44,9 @@ final class Workshop implements Economy {
         BlockPos best = null;
         double score = Double.NEGATIVE_INFINITY;
         for (var pos : sites.stores()) {
-            if (unavailable(pos) || !level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof ChestBlockEntity box)
-                || !worker.getStringUUID().equals(box.getPersistentData().getStringOr("livingvillages", ""))) continue;
+            if (unavailable(pos)) continue;
+            var box = storage.at(pos);
+            if (box == null) continue;
             double rank = -pos.distToCenterSqr(worker.position());
             if (data.getLongOr("route", Long.MIN_VALUE) == pos.asLong()) rank += 100;
             if (data.getLongOr("unreachable", Long.MIN_VALUE) == pos.asLong()) rank -= 100000;
@@ -151,7 +154,8 @@ final class Workshop implements Economy {
     }
 
     private void deposit() {
-        if (!(level.getBlockEntity(store) instanceof ChestBlockEntity box)) return;
+        var box = storage.at(store);
+        if (box == null) return;
         var stock = new Stock(box);
         if (!data.getBooleanOr("replay", false)) {
             level.blockEvent(store, Blocks.CHEST, 1, 1);

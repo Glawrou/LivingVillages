@@ -12,7 +12,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
@@ -39,16 +38,10 @@ final class BlockPlacement {
         Activity.set(data, chest ? "placing_chest" : "placing_bench");
         int flags = chest ? Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE : Block.UPDATE_ALL;
         if (!place(worker, data, pos, state, flags, ticks)) return false;
-        if (chest) markChest(level, worker, pos);
+        if (chest) new PersonalStorage(level, worker).mark(pos);
         else new HouseSites(level, worker, data).bind(pos);
         data.remove("blocked");
         return true;
-    }
-
-    static void markChest(ServerLevel level, Villager worker, BlockPos pos) {
-        var chest = (ChestBlockEntity)level.getBlockEntity(pos);
-        chest.getPersistentData().putString("livingvillages", worker.getStringUUID());
-        chest.setChanged();
     }
 
     static boolean place(Villager worker, CompoundTag data, BlockPos pos, BlockState state, int flags, long ticks) {

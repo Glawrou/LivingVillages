@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Centralized chest ownership, open-container checks and item lookup for work, food and fire response. Stock now handles stack transfers for any job. Updated callers, fixtures and the project map.
+
 - Shared route boundary checks, standing support, arrival cleanup and walking map zone traversal. The leaf pathfinder now accepts a clearance rule without depending on the tree task.
 
 - Tree approaches now check jump clearance on slopes and can clear an adjacent obstruction even when no complete route is available. The extra pathfinder is allocated only for a detour.

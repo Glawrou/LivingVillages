@@ -14,6 +14,7 @@ import java.util.List;
 /** Управляет временными сундуками по краям участка на время перестройки. */
 final class TemporaryStorage {
     private static final int LIMIT = 20;
+    private final PersonalStorage storage;
     private final Villager worker;
     private final ServerLevel level;
     private final CompoundTag data;
@@ -21,6 +22,7 @@ final class TemporaryStorage {
 
     TemporaryStorage(Villager worker, ServerLevel level, CompoundTag data) {
         this.worker = worker;
+        storage = new PersonalStorage(level, worker);
         this.level = level;
         this.data = data;
         plot = BlockPos.of(data.getLongOr("plot", 0));
@@ -45,10 +47,7 @@ final class TemporaryStorage {
     }
 
     private ChestBlockEntity box(int index) {
-        var pos = position(data, index);
-        if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof ChestBlockEntity box
-            && box.getPersistentData().getStringOr("livingvillages", "").equals(worker.getStringUUID())) return box;
-        return null;
+        return storage.at(position(data, index));
     }
 
     Container contents() {
@@ -107,7 +106,7 @@ final class TemporaryStorage {
     }
 
     void recover(Container chest, Container temporary) {
-        if (!Rebuild.transfer(temporary, chest)) {
+        if (!Stock.transfer(temporary, chest)) {
             data.putString("blocked", "return_full");
             return;
         }

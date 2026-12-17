@@ -61,11 +61,7 @@ final class Plots extends SavedData {
         for (int i = 0; i < TemporaryStorage.count(estate); i++) positions.add(TemporaryStorage.position(estate, i));
         if (positions.stream().anyMatch(pos -> !level.isLoaded(pos))) return;
         for (var pos : positions) {
-            var box = level.getBlockEntity(pos);
-            if (box != null && previous.equals(box.getPersistentData().getStringOr("livingvillages", ""))) {
-                box.getPersistentData().putString("livingvillages", owner.toString());
-                box.setChanged();
-            }
+            PersonalStorage.inherit(level, pos, previous, owner.toString());
         }
         turns().remove(previous);
         turns().putInt(owner.toString(), estate.getIntOr("rotation", 0));

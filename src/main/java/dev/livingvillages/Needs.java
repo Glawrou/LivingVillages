@@ -1,6 +1,5 @@
 package dev.livingvillages;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -8,7 +7,6 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 final class Needs {
     static int speed(CompoundTag data) {
@@ -45,17 +43,10 @@ final class Needs {
         var apple = bag.removeItemType(Items.APPLE, 1);
         if (apple.isEmpty() && data.contains("plot") && Routine.profile(worker, data).at(level.getOverworldClockTime())
             == Schedule.Activity.LEISURE) {
-            var plot = BlockPos.of(data.getLongOr("plot", 0));
-            for (var pos : HouseSites.stores(data)) {
-                if (!(level.isLoaded(pos) && level.getBlockEntity(pos) instanceof ChestBlockEntity chest)
-                    || !chest.getPersistentData().getStringOr("livingvillages", "").equals(worker.getStringUUID())) continue;
-                for (int i = 0; i < chest.getContainerSize(); i++) {
-                    if (!chest.getItem(i).is(Items.APPLE)) continue;
-                    if (!Access.reach(worker, data, pos)) return true;
-                    apple = chest.removeItem(i, 1);
-                    break;
-                }
-                if (!apple.isEmpty()) break;
+            var slot = new PersonalStorage(level, worker).find(HouseSites.stores(data), Items.APPLE);
+            if (slot != null) {
+                if (!Access.reach(worker, data, slot.position())) return true;
+                apple = slot.takeOne();
             }
         }
         if (apple.isEmpty()) return false;

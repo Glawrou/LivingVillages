@@ -102,7 +102,7 @@ final class CatalogTest {
             int extra = plan.chests().size() - prev.chests().size();
             if (extra > 0) input.addItem(new ItemStack(Blocks.CHEST, extra));
         }
-        helper.assertTrue(Rebuild.transfer(input, stock), "Failed to stage supplies");
+        helper.assertTrue(Stock.transfer(input, stock), "Failed to stage supplies");
     }
 
     private void checkObstruction(Container stock, Blueprint plan) {

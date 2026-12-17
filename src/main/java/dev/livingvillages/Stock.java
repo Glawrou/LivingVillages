@@ -17,6 +17,18 @@ final class Stock {
         for (int i = 0; i < buffer.getContainerSize(); i++) buffer.setItem(i, source.getItem(i).copy());
     }
 
+    // Переносит целые стаки по очереди. При нехватке места остаток остаётся в источнике.
+    static boolean transfer(Container from, Container to) {
+        for (int i = 0; i < from.getContainerSize(); i++) {
+            var stack = from.getItem(i);
+            if (stack.isEmpty()) continue;
+            Stock stock = new Stock(to);
+            if (!stock.add(List.of(stack))) return false;
+            if (stock.commit(() -> true)) from.setItem(i, ItemStack.EMPTY);
+        }
+        return true;
+    }
+
     boolean take(ItemLike item, int count) {
         return buffer.countItem(item.asItem()) >= count
             && buffer.removeItemType(item.asItem(), count).getCount() == count;

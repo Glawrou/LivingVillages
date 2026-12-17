@@ -6,11 +6,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
-import java.util.List;
 
 final class Rebuild {
     private final Villager worker;
@@ -55,17 +53,6 @@ final class Rebuild {
         return true;
     }
 
-    static boolean transfer(Container from, Container to) {
-        for (int i = 0; i < from.getContainerSize(); i++) {
-            var stack = from.getItem(i);
-            if (stack.isEmpty()) continue;
-            Stock stock = new Stock(to);
-            if (!stock.add(List.of(stack))) return false;
-            if (stock.commit(() -> true)) from.setItem(i, ItemStack.EMPTY);
-        }
-        return true;
-    }
-
     boolean advance(long ticks) {
         if (!data.contains("moving")) return begin(Equipment.nextTier(data));
         if (data.contains("temporaryLeft")) {
@@ -80,7 +67,7 @@ final class Rebuild {
         }
         if (data.contains("remove")) {
             if (!data.contains("packed") && chest == null) return true;
-            if (!data.contains("packed") && !transfer(chest, storage)) {
+            if (!data.contains("packed") && !Stock.transfer(chest, storage)) {
                 temporary.expand(new CompoundContainer(chest, storage), wood, plan(data.getIntOr("target", 2)), ticks);
                 return true;
             }

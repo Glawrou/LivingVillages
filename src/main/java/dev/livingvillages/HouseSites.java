@@ -22,11 +22,13 @@ final class HouseSites {
     private final CompoundTag data;
     private final PlotLayout layout;
     private final Blueprint home;
+    private final PersonalStorage storage;
 
     HouseSites(ServerLevel level, Villager worker, CompoundTag data) {
         this.level = level;
         this.worker = worker;
         this.data = data;
+        storage = new PersonalStorage(level, worker);
         layout = PlotLayout.of(data);
         home = data.getIntOr("tier", 0) == 0 ? null : Blueprint.current(data);
     }
@@ -43,25 +45,13 @@ final class HouseSites {
 
     List<BlockPos> stores() { return stores(data); }
 
-    private boolean inUse(BlockPos pos) {
-        if (!level.isLoaded(pos)) return true;
-        if (!(level.getBlockEntity(pos) instanceof ChestBlockEntity box)) return false;
-        for (var player : level.players()) {
-            if (player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu menu) {
-                var open = menu.getContainer();
-                if (open == box || open instanceof CompoundContainer pair && pair.contains(box)) return true;
-            }
-        }
-        return false;
-    }
-
     boolean busy() {
         for (var p : stores()) {
-            if (inUse(p)) return true;
+            if (storage.inUse(p)) return true;
         }
         for (int i = 0; i < TemporaryStorage.count(data); i++) {
             var p = TemporaryStorage.position(data, i);
-            if (inUse(p)) return true;
+            if (storage.inUse(p)) return true;
         }
         return false;
     }
@@ -70,8 +60,8 @@ final class HouseSites {
         Container all = null;
         for (var pos : stores()) {
             if (!level.isLoaded(pos)) return null;
-            if (level.getBlockEntity(pos) instanceof ChestBlockEntity chest
-                && chest.getPersistentData().getStringOr("livingvillages", "").equals(worker.getStringUUID())) {
+            var chest = storage.at(pos);
+            if (chest != null) {
                 all = all == null ? chest : new CompoundContainer(all, chest);
             }
         }
@@ -131,20 +121,20 @@ final class HouseSites {
     boolean placeChest(BlockPos pos, Blueprint.Part part) {
         var state = part == null ? Blocks.CHEST.defaultBlockState() : part.state();
         if (!level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)) return false;
-        BlockPlacement.markChest(level, worker, pos);
+        storage.mark(pos);
         return true;
     }
 
     private void loadChest(ChestBlockEntity box, CompoundTag saved) {
         box.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
             net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), saved));
-        BlockPlacement.markChest(level, worker, box.getBlockPos());
+        storage.mark(box.getBlockPos());
     }
 
     private boolean collectYardChest(BlockPos target) {
         if (data.contains("yardCargo")) return true;
         var source = layout.store();
-        if (inUse(source) || !(inventory() instanceof ChestBlockEntity box)) return false;
+        if (storage.inUse(source) || !(inventory() instanceof ChestBlockEntity box)) return false;
         if (!data.getBooleanOr("replay", false)) {
             Activity.set(data, "breaking_chest");
             var area = Territory.around(layout.origin());
@@ -186,8 +176,7 @@ final class HouseSites {
             var part = plan.chests().get(i);
             var pos = layout.origin().offset(part.offset());
             if (retained(part, plan) || i < fitted) {
-                if (inUse(pos) || !(level.getBlockEntity(pos) instanceof ChestBlockEntity existing)
-                    || !worker.getStringUUID().equals(existing.getPersistentData().getStringOr("livingvillages", ""))) return false;
+                if (storage.inUse(pos) || storage.at(pos) == null) return false;
             } else if (!Territory.replaceable(level, pos)) return false;
         }
         if (!retained(plan.table(), plan) && !relocateTable(layout.bench(), destination)) return false;

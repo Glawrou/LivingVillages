@@ -13,7 +13,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LevelEvent;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 /** Прерывает занятие на время тушения и изолирует открытые источники лавы рядом с очагом или верстаком. */
 final class FireResponse {
@@ -138,23 +137,15 @@ final class FireResponse {
         var bag = worker.getInventory();
         if (bag.countItem(Items.DIRT) > 0 || !data.getBooleanOr("usedFireDirt", false)) return true;
         if (!data.contains("plot") || data.contains("moving") || !bag.canAddItem(new ItemStack(Items.DIRT))) return false;
-        for (var pos : HouseSites.stores(data)) {
-            if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof ChestBlockEntity box)
-                || !worker.getStringUUID().equals(box.getPersistentData().getStringOr("livingvillages", ""))) continue;
-            for (int i = 0; i < box.getContainerSize(); i++) {
-                if (!box.getItem(i).is(Items.DIRT)) continue;
-                Resting.wake(worker, data);
-                Activity.set(data, "collecting");
-                if (!Access.reach(worker, data, pos, area, 1.5)) {
-                    if (!data.contains("unreachable")) data.putBoolean("fetchDirt", true);
-                    return false;
-                }
-                var reserve = new Stock(bag);
-                if (!reserve.add(List.of(new ItemStack(Items.DIRT)))) return false;
-                int slot = i;
-                return reserve.commit(() -> !box.removeItem(slot, 1).isEmpty());
-            }
+        var slot = new PersonalStorage(level, worker).find(HouseSites.stores(data), Items.DIRT);
+        if (slot == null) return false;
+        Resting.wake(worker, data);
+        Activity.set(data, "collecting");
+        if (!Access.reach(worker, data, slot.position(), area, 1.5)) {
+            if (!data.contains("unreachable")) data.putBoolean("fetchDirt", true);
+            return false;
         }
-        return false;
+        var reserve = new Stock(bag);
+        return reserve.add(List.of(new ItemStack(Items.DIRT))) && reserve.commit(() -> !slot.takeOne().isEmpty());
     }
 }

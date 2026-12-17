@@ -193,10 +193,10 @@ final class WorkerTests {
         plan.bill().forEach((item, count) -> {
             for (int i = 0; i < count; i++) materials.addItem(new net.minecraft.world.item.ItemStack(item));
         });
-        Rebuild.transfer(materials, stock);
+        Stock.transfer(materials, stock);
         var extra = new net.minecraft.world.SimpleContainer(1);
         extra.addItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_AXE));
-        helper.assertTrue(!Rebuild.transfer(stock, extra), "Overwrote full chest");
+        helper.assertTrue(!Stock.transfer(stock, extra), "Overwrote full chest");
         Equipment.visit(extra, data);
         helper.assertTrue(extra.isEmpty() && Equipment.axe(data).is(net.minecraft.world.item.Items.STONE_AXE), "Equip");
         data.putBoolean("replay", true);
