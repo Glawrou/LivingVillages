@@ -109,18 +109,15 @@ final class Rebuild {
             return;
         }
         data.remove("blocked");
-        WorkAction.look(worker, data, pos);
-        long elapsed = ticks + data.getLongOr("break", 0);
-        data.putLong("break", elapsed);
-        if (elapsed < 2000) return;
-        var stock = new Stock(storage);
-        if (!stock.add(part.materials())) {
+        var removal = new BlockRemoval(worker, data, pos, state);
+        if (!removal.ready("break", ticks, 2000)) return;
+        var result = removal.collect(storage, part.materials(),
+            Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+        if (result == BlockRemoval.Result.FULL) {
             temporary.expand(storage, wood, plan(data.getIntOr("target", 2)), ticks);
             return;
         }
-        if (stock.commit(() -> level.setBlock(pos, Blocks.AIR.defaultBlockState(),
-            Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS))) {
-            WorkAction.broken(worker, data, pos, state);
+        if (result == BlockRemoval.Result.REMOVED) {
             data.remove("break");
             data.putInt("remove", index - 1);
         }

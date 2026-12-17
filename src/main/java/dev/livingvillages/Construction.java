@@ -121,20 +121,14 @@ final class Construction {
         }
         if (building && earth(part, current)) {
             if (!Territory.around(origin).buildFromOutside(worker, origin, pos)) return true;
-            WorkAction.look(worker, data, pos);
-            long elapsed = data.getLongOr("dig", 0) + ticks;
-            data.putLong("dig", elapsed);
-            if (elapsed < Math.ceil(30 * current.getDestroySpeed(level, pos)) * 100) return true;
-            var dug = new Stock(supplies);
-            if (!dug.add(Block.getDrops(current, level, pos, null))) {
+            var removal = new BlockRemoval(worker, data, pos, current);
+            if (!removal.ready("dig", ticks, removal.duration(net.minecraft.world.item.ItemStack.EMPTY))) return true;
+            var result = removal.excavate(supplies, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            if (result == BlockRemoval.Result.FULL) {
                 data.putString("blocked", "excavation_full");
                 return false;
             }
-            if (dug.commit(() -> level.getBlockState(pos) == current && level.setBlock(pos,
-                net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE))) {
-                WorkAction.broken(worker, data, pos, current);
-                data.remove("dig");
-            }
+            if (result == BlockRemoval.Result.REMOVED) data.remove("dig");
             return true;
         }
         if (SiteClearance.vegetation(current) && !SiteClearance.clear(worker, data, pos)) return true;

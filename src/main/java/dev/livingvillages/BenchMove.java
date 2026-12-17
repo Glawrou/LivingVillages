@@ -66,8 +66,7 @@ final class BenchMove {
             return;
         }
         var state = level.getBlockState(source);
-        if (!level.setBlockAndUpdate(source, Blocks.AIR.defaultBlockState())) return;
-        WorkAction.broken(worker, data, source, state);
+        if (!new BlockRemoval(worker, data, source, state).remove(net.minecraft.world.level.block.Block.UPDATE_ALL)) return;
         worker.getBrain().eraseMemory(MemoryModuleType.JOB_SITE);
         data.putBoolean("carryingBench", true);
         data.remove("blocked");

@@ -201,24 +201,18 @@ final class Forestry implements Economy {
             && state.is(wood.block("leaves"))
             && worker.getInventory().countItem(state.getBlock().asItem()) < data.getIntOr("leafDemand", 0);
         var tool = shear ? new ItemStack(net.minecraft.world.item.Items.SHEARS) : Equipment.axe(data);
-        WorkAction.look(worker, data, pos);
+        var removal = new BlockRemoval(worker, data, pos, state);
         if (log || shear || passage) {
             Activity.set(data, passage ? "clearing_leaves" : shear ? "shearing" : "chopping");
             WorkDisplay.show(worker, tool);
-            long progress = data.getLongOr(timer, 0) + workTicks;
-            data.putLong(timer, progress);
             if (!data.getBooleanOr("replay", false) && worker.tickCount % 4 == 0) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
-            if (progress < Math.ceil(30 * state.getDestroySpeed(level, pos) / tool.getDestroySpeed(state)) * 100) return false;
-        }
-        Stock bag = new Stock(worker.getInventory());
-        if (!bag.add(Block.getDrops(state, level, pos, null, worker, tool))) {
-            data.putBoolean("full", true);
-            return false;
-        }
-        if (!bag.commit(() -> level.getBlockState(pos) == state && level.setBlock(pos, Blocks.AIR.defaultBlockState(),
-            Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS))) return false;
+            if (!removal.ready(timer, workTicks, removal.duration(tool))) return false;
+        } else WorkAction.look(worker, data, pos);
+        var result = removal.collect(worker.getInventory(), Block.getDrops(state, level, pos, null, worker, tool),
+            Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+        if (result == BlockRemoval.Result.FULL) data.putBoolean("full", true);
+        if (result != BlockRemoval.Result.REMOVED) return false;
         if (log) LeafHarvest.of(level).felled(level, pos, worker.getUUID());
-        WorkAction.broken(worker, data, pos, state);
         if (passage) {
             TreeApproach.reset(data);
             data.remove("passage");

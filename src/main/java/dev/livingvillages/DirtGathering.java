@@ -50,20 +50,14 @@ final class DirtGathering {
             return;
         }
         if (!DryRoute.approach(worker, level, area, pos)) return;
-        WorkAction.look(worker, data, pos);
-        long elapsed = data.getLongOr("digDirt", 0) + ticks;
-        data.putLong("digDirt", elapsed);
-        if (elapsed < 2000) return;
-        var state = level.getBlockState(pos);
-        var stock = new Stock(worker.getInventory());
-        if (!stock.add(Block.getDrops(state, level, pos, null))) {
+        var removal = new BlockRemoval(worker, data, pos, level.getBlockState(pos));
+        if (!removal.ready("digDirt", ticks, 2000)) return;
+        var result = removal.excavate(worker.getInventory(), Block.UPDATE_ALL);
+        if (result == BlockRemoval.Result.FULL) {
             data.putString("blocked", "full");
             return;
         }
-        if (stock.commit(() -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()))) {
-            WorkAction.broken(worker, data, pos, state);
-            data.remove("blocked");
-        }
+        if (result == BlockRemoval.Result.REMOVED) data.remove("blocked");
         reset(data);
     }
 

@@ -153,12 +153,11 @@ final class HouseSites {
         var saved = box.saveWithoutMetadata(level.registryAccess());
         var previous = level.getBlockState(source);
         box.clearContent();
-        if (!level.setBlockAndUpdate(source, Blocks.AIR.defaultBlockState())) {
+        if (!new BlockRemoval(worker, data, source, previous).remove(Block.UPDATE_ALL)) {
             loadChest(box, saved);
             return false;
         }
         data.put("yardCargo", saved);
-        WorkAction.broken(worker, data, source, previous);
         return true;
     }
 

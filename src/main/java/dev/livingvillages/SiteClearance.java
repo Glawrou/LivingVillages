@@ -8,7 +8,6 @@ import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
@@ -49,7 +48,7 @@ final class SiteClearance {
         if (state.isAir() || !vegetation(state)) return true;
         if (!Territory.around(PlotLayout.of(data).origin()).buildFromOutside(worker, PlotLayout.of(data).origin(), pos)) return false;
         WorkAction.look(worker, data, pos);
-        if (level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState())) WorkAction.broken(worker, data, pos, state);
+        new BlockRemoval(worker, data, pos, state).remove(net.minecraft.world.level.block.Block.UPDATE_ALL);
         return false;
     }
 

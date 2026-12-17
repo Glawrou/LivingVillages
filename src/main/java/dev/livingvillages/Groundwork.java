@@ -162,27 +162,26 @@ final class Groundwork {
             }
             return;
         }
+        int flags = Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS;
         if (cutting) {
-            WorkAction.look(worker, data, pos);
-            long duration = Math.round(Math.ceil(30 * state.getDestroySpeed(level, pos))) * 100;
-            long progress = ticks + data.getLongOr("earthTime", 0);
-            data.putLong("earthTime", Math.min(progress, duration));
-            if (progress < duration) return;
+            var removal = new BlockRemoval(worker, data, pos, state);
+            if (!removal.ready("earthTime", ticks, removal.duration(net.minecraft.world.item.ItemStack.EMPTY))) return;
+            var result = removal.excavate(worker.getInventory(), flags);
+            if (result == BlockRemoval.Result.FULL) data.putString("blocked", "full");
+            if (result == BlockRemoval.Result.REMOVED) next(data, index, jobs.length);
+            return;
         }
         var stock = new Stock(worker.getInventory());
-        if (cutting ? !stock.add(Block.getDrops(state, level, pos, null)) : !stock.take(Blocks.DIRT, 1)) {
-            data.putString("blocked", cutting ? "full" : "dirt");
+        if (!stock.take(Blocks.DIRT, 1)) {
+            data.putString("blocked", "dirt");
             return;
         }
         if (sand(state) && !stock.add(Block.getDrops(state, level, pos, null))) {
             data.putString("blocked", "full");
             return;
         }
-        int flags = Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS;
-        if (stock.commit(() -> level.getBlockState(pos) == state && (cutting
-            ? level.setBlock(pos, Blocks.AIR.defaultBlockState(), flags)
-            : BlockPlacement.place(worker, data, pos, Blocks.DIRT.defaultBlockState(), flags, ticks)))) {
-            if (cutting) WorkAction.broken(worker, data, pos, state);
+        if (stock.commit(() -> level.getBlockState(pos) == state
+            && BlockPlacement.place(worker, data, pos, Blocks.DIRT.defaultBlockState(), flags, ticks))) {
             next(data, index, jobs.length);
         }
     }
