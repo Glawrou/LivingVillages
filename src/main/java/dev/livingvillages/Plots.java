@@ -127,8 +127,7 @@ final class Plots extends SavedData {
         for (String key : records.keySet()) {
             if (key.startsWith("vacant:") || key.equals("turns")) continue;
             var lot = layout(key);
-            if (pos.getX() >= lot.minX() - 5 && pos.getX() <= lot.maxX() + 5
-                && pos.getZ() >= lot.minZ() - 5 && pos.getZ() <= lot.maxZ() + 5) return false;
+            if (lot.near(pos, 5)) return false;
         }
         return true;
     }

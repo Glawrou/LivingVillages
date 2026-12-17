@@ -230,7 +230,11 @@ final class Forestry implements Economy {
     }
 
     private long[] plantOrder() {
-        var center = PlotLayout.of(data).at(4, 0, 4);
+        return plantOrder(PlotLayout.of(data), area, wood);
+    }
+
+    static long[] plantOrder(PlotLayout layout, Territory area, Wood wood) {
+        var center = layout.at(4, 0, 4);
         List<BlockPos> columns = new ArrayList<>();
         for (int x = area.x() + 5; x + wood.width() <= area.x() + 43; x += 5) {
             for (int z = area.z() + 5; z + wood.width() <= area.z() + 43; z += 5) {

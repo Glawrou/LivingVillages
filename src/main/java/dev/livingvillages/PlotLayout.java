@@ -37,6 +37,11 @@ record PlotLayout(BlockPos origin, int turn) {
         return pos.getX() >= minX() && pos.getX() <= maxX() && pos.getZ() >= minZ() && pos.getZ() <= maxZ();
     }
 
+    boolean near(BlockPos p, int margin) {
+        return p.getX() >= minX() - margin && p.getX() <= maxX() + margin
+            && p.getZ() >= minZ() - margin && p.getZ() <= maxZ() + margin;
+    }
+
     boolean overlaps(PlotLayout other) {
         return minX() <= other.maxX() && maxX() >= other.minX() && minZ() <= other.maxZ() && maxZ() >= other.minZ();
     }

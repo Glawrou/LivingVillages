@@ -1,0 +1,42 @@
+package dev.livingvillages;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.block.Blocks;
+
+/** Отбирает двор с подходящей почвой и доступным местом для местной породы дерева. */
+final class ForestrySite {
+    static boolean usable(Villager worker, ServerLevel level, PlotLayout lot, BlockPos source, Wood wood) {
+        var area = Territory.around(lot.origin());
+        var dest = lot.bench();
+        if (!area.contains(source) || !area.contains(worker.blockPosition()) || !soil(level, dest, wood)
+            || !dest.equals(source) && (!Territory.replaceable(level, dest)
+                || DryRoute.to(worker, level, area, dest) == null)) return false;
+        var plots = Plots.of(level);
+        for (long packed : Forestry.plantOrder(lot, area, wood)) {
+            var column = BlockPos.of(packed);
+            if (lot.near(column, 5) || !level.isLoaded(column) || !plots.plantingSpace(column)) continue;
+            var seed = Territory.surface(level, column.getX(), column.getZ());
+            if (level.getBlockState(seed.below()).is(Blocks.SNOW)) seed = seed.below();
+            if (canPlant(level, plots, lot, seed, wood) && DryRoute.to(worker, level, area, seed) != null) return true;
+        }
+        return false;
+    }
+
+    static boolean soil(ServerLevel level, BlockPos pos, Wood wood) {
+        return level.isLoaded(pos) && !level.getBlockState(pos.below()).is(net.minecraft.tags.BlockTags.SAND)
+            && wood.seed().defaultBlockState().canSurvive(level, pos);
+    }
+
+    private static boolean canPlant(ServerLevel level, Plots plots, PlotLayout lot, BlockPos seed, Wood wood) {
+        for (int x = 0; x < wood.width(); x++) {
+            for (int z = 0; z < wood.width(); z++) {
+                var p = seed.offset(x, 0, z);
+                if (lot.near(p, 5) || !plots.plantingSpace(p) || !soil(level, p, wood)
+                    || !Territory.replaceable(level, p) || !level.canSeeSky(p) || FireResponse.nearLava(level, p)) return false;
+            }
+        }
+        return true;
+    }
+}
