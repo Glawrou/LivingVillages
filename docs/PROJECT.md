@@ -5,9 +5,10 @@ Java sources live in [dev.livingvillages](../src/main/java/dev/livingvillages). 
 | Area | Entry points |
 | --- | --- |
 | Server tick and profession | LivingVillages, mixin/VillagerMixin, Worker |
-| Shared worker state and visuals | Activity, WorkAction, WorkDisplay, WorkerRendering, DebugOverlay, ArmPose, mixin/VillagerModelMixin |
-| Daily life | Schedule, Routine, Resting, mixin/SleepCollisionMixin, Needs, Safety, FireWatch, FireResponse |
+| Shared worker state and visuals | Activity, WorkAction, WorkDisplay, WorkerRendering, DebugOverlay, WalkingReport, ArmPose, mixin/VillagerModelMixin |
+| Daily life | Schedule, Routine, Stroll, GroundItems, Resting, mixin/SleepCollisionMixin, Needs, Safety, FireWatch, FireResponse |
 | Land and movement | Access, HomeEntry, Territory, PlotLayout, Plots, Groundwork, SiteClearance |
+| Walking preferences and climbing | WalkingMap, Plots, Territory, mixin/WorkerPathMixin, mixin/ClimbingMixin |
 | Forestry | Forestry, TreeApproach, TreeSurvey, LeafHarvest, Wood, Seedlings |
 | Stock and tools | Stock, Workshop, Recipe, Equipment |
 | Houses | Blueprint, HouseSites, HouseSign, HouseReport, HouseScreen, Construction, Upgrade, Rebuild, TemporaryStorage |

@@ -18,6 +18,10 @@ The prototype targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25
 
 Press **F6** to show nearby workers and their workstations, chests and sleep positions in matching colors. An English activity label replaces the name. Right-click a house sign to see upgrade progress and the resident. Scroll the materials list to see more items.
 
+Hold **F6** and press **1** to toggle the walking map. Press F6 alone to hide both overlays. The map shows the nearest floor at each position in a 25 by 25 square around you. Green means preferred, yellow means neutral and red means less preferred. The server sends updates once per second while the map is open. A changed surface can take up to five seconds to replace its cached score.
+
+Workers collect loose items within three blocks. During leisure walks they search up to nine blocks away, stop to look around for two to six seconds, then explore another sector. Items with a pickup delay or another owner's restriction stay on the ground.
+
 The worker aims for 128 each of logs, planks, slabs and stairs per chest block. Two double chests give a target of eight stacks of each. Building supplies take priority.
 
 ## Testing and settings
