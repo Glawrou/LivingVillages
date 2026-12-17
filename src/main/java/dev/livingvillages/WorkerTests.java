@@ -246,7 +246,7 @@ final class WorkerTests {
         level.setBlockAndUpdate(box, Blocks.AIR.defaultBlockState());
         level.setBlockAndUpdate(sites.bench(), Blocks.AIR.defaultBlockState());
         worker.getInventory().addItem(new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS, 12));
-        var workshop = new Workshop(worker, level, data);
+        var workshop = Worker.workshop(worker, level, data);
         workshop.advance(2000);
         workshop.advance(2000);
         helper.assertTrue(level.getBlockState(box) == original && sites.inventory() != null
@@ -308,7 +308,7 @@ final class WorkerTests {
         level.setBlockAndUpdate(root, Blocks.AIR.defaultBlockState());
         worker.getInventory().addItem(new net.minecraft.world.item.ItemStack(Blocks.OAK_PLANKS, 16));
         level.setBlockAndUpdate(root, Blocks.SNOW.defaultBlockState());
-        var shop = new Workshop(worker, level, data);
+        var shop = Worker.workshop(worker, level, data);
         shop.advance(2000);
         shop.advance(2000);
         helper.assertTrue(level.getBlockState(root).is(Blocks.CHEST) && level.getBlockState(table).is(Blocks.CRAFTING_TABLE), "Workshop");

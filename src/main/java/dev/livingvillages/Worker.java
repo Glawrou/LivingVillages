@@ -77,6 +77,11 @@ public final class Worker {
         data.putLong("resume", level.getGameTime() + Integer.getInteger("livingvillages.greetingTicks", 40));
     }
 
+    static Workshop workshop(Villager worker, ServerLevel level, CompoundTag data) {
+        var plans = Blueprint.series(data);
+        return new Workshop(worker, level, data, plans.wood(), new LumberjackProduction(data, plans));
+    }
+
     static void economy(Villager worker, ServerLevel level, CompoundTag data, long ticks) {
         if (data.contains("grade")) {
             Activity.set(data, "grading");
@@ -84,7 +89,7 @@ public final class Worker {
             return;
         }
         long buildingTicks = data.getBooleanOr("replay", false) ? ticks * 100 / Needs.speed(data) : 100;
-        if (!new Workshop(worker, level, data).advance(ticks, buildingTicks)) new Forestry(worker, level, data).advance(ticks);
+        if (!workshop(worker, level, data).advance(ticks, buildingTicks)) new Forestry(worker, level, data).advance(ticks);
     }
 
     /** Выполняет один такт поведения и обновляет сохранённое состояние.
@@ -114,7 +119,7 @@ public final class Worker {
                 return;
             }
             if (data.contains("stationCargo")) {
-                new Workshop(worker, level, data).advance(100);
+                workshop(worker, level, data).advance(100);
                 return;
             }
             if (CatchUp.run(worker, level, data)) return;

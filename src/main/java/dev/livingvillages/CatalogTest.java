@@ -76,7 +76,7 @@ final class CatalogTest {
         }
         supplies.commit(() -> true);
         for (int i = 0; i < 5000; i++) {
-            if (!new Workshop(worker, level, data).advance(50000)) {
+            if (!Worker.workshop(worker, level, data).advance(50000)) {
                 var logs = new Stock(stock);
                 helper.assertTrue(logs.add(java.util.List.of(new ItemStack(Blocks.OAK_LOG, 6)))
                     && logs.commit(() -> true), "No room for logs");

@@ -7,7 +7,6 @@ import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
@@ -20,10 +19,10 @@ final class Workshop implements Economy {
     private final BlockPos bench;
     private BlockPos store;
     private final Territory area;
-    private final LumberjackProduction production;
+    private final Production production;
     private final Wood wood;
 
-    Workshop(Villager worker, ServerLevel level, CompoundTag data) {
+    Workshop(Villager worker, ServerLevel level, CompoundTag data, Wood wood, Production production) {
         this.worker = worker;
         storage = new PersonalStorage(level, worker);
         this.level = level;
@@ -34,8 +33,8 @@ final class Workshop implements Economy {
         bench = data.contains("building") && data.contains("bench")
             ? BlockPos.of(data.getLongOr("bench", 0)) : sites.bench();
         store = sites.stores().getFirst();
-        wood = Wood.of(data);
-        production = new LumberjackProduction(data);
+        this.wood = wood;
+        this.production = production;
     }
 
     private boolean unavailable(BlockPos pos) {
@@ -57,7 +56,7 @@ final class Workshop implements Economy {
                     var stored = box.getItem(i);
                     if (stored.isEmpty() || stored.getCount() < stored.getMaxStackSize()
                         && worker.getInventory().hasAnyMatching(s -> ItemStack.isSameItemSameComponents(stored, s)
-                            && worker.getInventory().countItem(s.getItem()) > keep(s))) {
+                            && worker.getInventory().countItem(s.getItem()) > production.keep(s))) {
                         rank += 10000;
                         break;
                     }
@@ -143,10 +142,6 @@ final class Workshop implements Economy {
         data.remove("lid");
     }
 
-    private int keep(ItemStack stack) {
-        return stack.is(wood.seed().asItem()) ? wood.width() * wood.width() : stack.is(Items.APPLE) ? 3 : 0;
-    }
-
     private void deposit() {
         var box = storage.at(store);
         if (box == null) return;
@@ -160,14 +155,14 @@ final class Workshop implements Economy {
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.getItem(i);
             if (stack.isEmpty()) continue;
-            int keep = keep(stack);
+            int keep = production.keep(stack);
             int amount = Math.min(stack.getCount(), bag.countItem(stack.getItem()) - keep);
             if (amount <= 0) continue;
             int moved = stock.insert(stack.copyWithCount(amount));
             if (moved > 0) bag.removeItem(i, moved);
         }
         stock.commit();
-        if (bag.canAddItem(new ItemStack(wood.block("log")))) {
+        if (bag.canAddItem(production.product())) {
             data.remove("full");
             data.remove("blocked");
         } else data.putString("blocked", "stock_full");
@@ -214,7 +209,7 @@ final class Workshop implements Economy {
         var house = new Construction(worker, level, data, chest);
         if (house.advance(buildingTicks)) return true;
         if (!full && (data.contains("tree") || data.getBooleanOr("plant", false))) return false;
-        boolean carrying = bag.hasAnyMatching(stack -> !stack.isEmpty() && bag.countItem(stack.getItem()) > keep(stack));
+        boolean carrying = bag.hasAnyMatching(stack -> !stack.isEmpty() && bag.countItem(stack.getItem()) > production.keep(stack));
         if (carrying || full) {
             if (full && "stock_full".equals(data.getStringOr("blocked", ""))
                 && !data.contains("route") && !data.getBooleanOr("replay", false) && worker.tickCount % 20 != 0) {
@@ -228,7 +223,7 @@ final class Workshop implements Economy {
         if (!data.contains("crafting")) {
             if (!visitStore(false)) {
                 if (!"waiting_storage".equals(Activity.action(data)) || data.contains("building")
-                    || !bag.canAddItem(new ItemStack(wood.block("log")))) return true;
+                    || !bag.canAddItem(production.product())) return true;
                 // Нет доступа к складу. Разрешены только задачи, которым не нужны его предметы.
                 data.remove("unreachable");
                 return stocked(chest);

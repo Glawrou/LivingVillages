@@ -1,23 +1,40 @@
 package dev.livingvillages;
 
+import java.util.Map;
+import net.minecraft.world.item.Item;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /** Определяет запасы лесоруба, потребность в листве и очередной рецепт по материалам дома. */
-final class LumberjackProduction {
+final class LumberjackProduction implements Production {
     private final CompoundTag data;
     private final Blueprint.Series plans;
     private final Wood wood;
 
-    LumberjackProduction(CompoundTag data) {
+    LumberjackProduction(CompoundTag data, Blueprint.Series plans) {
         this.data = data;
-        plans = Blueprint.series(data);
+        this.plans = plans;
         wood = plans.wood();
     }
 
-    private int targetStock(net.minecraft.world.item.Item item, int boxes) {
+    /** Возвращает число предметов данного вида, нужных для одной посадки или питания.
+     * @param stack проверяемый стак
+     * @return количество, которое следует оставить в сумке
+     */
+    @Override
+    public int keep(ItemStack stack) {
+        return stack.is(wood.seed().asItem()) ? wood.width() * wood.width() : stack.is(Items.APPLE) ? 3 : 0;
+    }
+
+    /** Возвращает один экземпляр бревна местной породы для проверки вместимости сумки или склада. */
+    @Override
+    public ItemStack product() {
+        return new ItemStack(wood.block("log"));
+    }
+
+    private int targetStock(Item item, int boxes) {
         if (item == wood.block("planks").asItem() || item == wood.block("log").asItem()
             || item == wood.block("slab").asItem() || item == wood.block("stairs").asItem()) {
             return 64 * Math.max(1, 2 * boxes);
@@ -25,7 +42,12 @@ final class LumberjackProduction {
         return Integer.getInteger("livingvillages.stock", 8);
     }
 
-    boolean stocked(Container chest) {
+    /** Обновляет потребность в листве с учётом следующего улучшения дома.
+     * @param chest доступные запасы
+     * @return истина, если добыча не нужна или на складе нет места для бревна
+     */
+    @Override
+    public boolean stocked(Container chest) {
         int reserve = targetStock(wood.block("log").asItem(), chest.getContainerSize() / 27);
         int next = Equipment.nextTier(data);
         int leaves = Integer.getInteger("livingvillages.stock", 8);
@@ -38,10 +60,16 @@ final class LumberjackProduction {
         data.putInt("leafDemand", Math.clamp(missing, 0, 16));
         boolean needLeaves = missing > 0 && Equipment.canShear(data);
         return (!needLeaves && chest.countItem(wood.block("log").asItem()) >= reserve)
-            || !new Stock(chest).add(java.util.List.of(new ItemStack(wood.block("log"))));
+            || !new Stock(chest).add(java.util.List.of(product()));
     }
 
-    Recipe choose(Container chest, java.util.Map<net.minecraft.world.item.Item, Integer> currentBill) {
+    /** Подбирает рецепт инструмента, стройматериала или запасов лесоруба.
+     * @param chest хранилище с доступными материалами
+     * @param currentBill потребности текущей постройки
+     * @return следующий рецепт или null при отсутствии работы
+     */
+    @Override
+    public Recipe choose(Container chest, Map<Item, Integer> currentBill) {
         int tier = data.getIntOr("tier", 0);
         var recipes = Recipe.supplies(wood);
         if (!data.contains("axe")) {

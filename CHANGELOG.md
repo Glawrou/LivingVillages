@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Workshop accepts a profession's production rules for recipes, unloading and capacity checks. Worker assembles the lumberjack implementation. Updated fixtures and the project map.
+
 - Separated lumberjack recipes and stock targets from workshop actions. Shared blueprint selection, wood defaults and shears eligibility. Simplified inventory commits and updated the project map.
 
 - Shared block removal, timing and drop collection across forestry, grading, construction and dismantling. The shared action checks the original block and inventory capacity before harvesting. Updated the project map.
