@@ -24,6 +24,7 @@
   "livingvillages.house.level": "Lv. %s",
   "livingvillages.action.extinguishing": "Extinguishing fire",
   "livingvillages.action.covering_lava": "Covering lava",
+  "livingvillages.action.picking_up": "Picking up items",
   "livingvillages.action.idle": "Idle",
   "livingvillages.action.greeting": "Greeting",
   "livingvillages.action.danger": "Danger",

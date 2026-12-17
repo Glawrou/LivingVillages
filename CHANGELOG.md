@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Pick up accessible loose items within three blocks, or nine during leisure walks. Respect pickup delays, ownership and bag capacity. Explore different sectors, pause to look around and resume the walk after pickup. Added activity translations.
+
 - Track doors even when already open and close them after the passage clears. Leave powered doors alone. Label workstations, sleeping spots and personal or temporary chests in the F6 view.
 
 - Line up before crossing narrow doors. Retry each inaccessible chest after five seconds and allow forestry with free bag space while collection is blocked.

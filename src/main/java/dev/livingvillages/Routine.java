@@ -69,15 +69,13 @@ final class Routine {
         }
         if (activity == Schedule.Activity.LEISURE && Resting.nap(worker, level, data)) return false;
         Resting.wake(worker, data);
-        if (activity == Schedule.Activity.WORK) return true;
-        Activity.set(data, worker.getNavigation().isDone() ? "resting" : "walking");
-        if (worker.tickCount % 120 == 0 && worker.getRandom().nextBoolean()) {
-            var random = worker.getRandom();
-            BlockPos pos = worker.blockPosition().offset(random.nextInt(9) - 4, 0, random.nextInt(9) - 4);
-            var anchor = BlockPos.of(data.getLongOr("plot", data.getLongOr("bench", worker.blockPosition().asLong())));
-            if (level.hasChunkAt(pos)) Territory.around(anchor).approach(worker, pos, .8);
+        var anchor = BlockPos.of(data.getLongOr("plot", data.getLongOr("bench", worker.blockPosition().asLong())));
+        var area = Territory.around(anchor);
+        if (activity == Schedule.Activity.WORK) {
+            data.remove("walkTo");
+            return !GroundItems.collect(worker, level, data, area, 3);
         }
+        Stroll.advance(worker, level, data, area);
         return false;
     }
-
 }

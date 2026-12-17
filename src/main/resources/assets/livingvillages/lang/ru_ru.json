@@ -24,6 +24,7 @@
   "livingvillages.house.level": "ур. %s",
   "livingvillages.action.extinguishing": "Тушит пожар",
   "livingvillages.action.covering_lava": "Засыпает лаву",
+  "livingvillages.action.picking_up": "Подбирает предметы",
   "livingvillages.action.idle": "Ожидает",
   "livingvillages.action.greeting": "Приветствует",
   "livingvillages.action.danger": "Реагирует на опасность",

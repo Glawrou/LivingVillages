@@ -103,7 +103,9 @@ public final class Worker {
                 Activity.set(data, "eating");
                 return;
             }
-            if (!data.contains("grade") && !data.contains("building") && !data.contains("moving") && !Routine.working(worker, level, data)) return;
+            if (data.contains("grade") || data.contains("building") || data.contains("moving")) {
+                if (GroundItems.collect(worker, level, data, Territory.around(PlotLayout.of(data).origin()), 3)) return;
+            } else if (!Routine.working(worker, level, data)) return;
             Activity.set(data, "searching");
             if (!Territory.settle(worker, level, data)) return;
             var plot = net.minecraft.core.BlockPos.of(data.getLongOr("plot", 0));

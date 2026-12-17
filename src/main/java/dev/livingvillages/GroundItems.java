@@ -1,0 +1,83 @@
+package dev.livingvillages;
+
+import java.util.Comparator;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
+
+/** Подбирает доступные предметы с земли с учётом владельца, границ и места в сумке. */
+final class GroundItems {
+    private static boolean eligible(Villager worker, ItemEntity item, Territory area, int radius) {
+        return item.isAlive() && !item.hasPickUpDelay() && !item.getItem().isEmpty()
+            && (item.getTarget() == null || worker.getUUID().equals(item.getTarget()))
+            && area.contains(item.blockPosition()) && worker.distanceToSqr(item) <= radius * radius
+            && worker.getInventory().canAddItem(item.getItem());
+    }
+
+    static boolean collect(Villager worker, ServerLevel level, CompoundTag data, Territory area, int radius) {
+        long now = level.getGameTime();
+        if (!data.contains("pickupId") && (worker.tickCount + worker.getId()) % 10 != 0) return false;
+        ItemEntity item = null;
+        if (data.contains("pickupId")) {
+            var entity = level.getEntity(data.getIntOr("pickupId", -1));
+            if (!(entity instanceof ItemEntity found) || !eligible(worker, found, area, radius)
+                || now >= data.getLongOr("pickupUntil", 0)) {
+                forget(data, now);
+                return false;
+            }
+            item = found;
+        } else {
+            int skip = data.getLongOr("skipUntil", 0) > now ? data.getIntOr("skipItem", -1) : -1;
+            item = level.getEntitiesOfClass(ItemEntity.class, worker.getBoundingBox().inflate(radius),
+                    e -> e.getId() != skip && eligible(worker, e, area, radius)).stream()
+                .min(Comparator.comparingDouble(e -> worker.distanceToSqr(e))).orElse(null);
+            if (item == null) return false;
+            data.putInt("pickupId", item.getId());
+            data.putLong("pickupUntil", now + 140);
+            data.remove("itemPath");
+        }
+        var nav = worker.getNavigation();
+        Activity.set(data, "picking_up");
+        if (worker.distanceToSqr(item) <= 1.44 && level.clip(new ClipContext(worker.getEyePosition(),
+            item.getBoundingBox().getCenter(), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, worker))
+            .getType() == HitResult.Type.MISS) {
+            nav.stop();
+            var stack = item.getItem();
+            var left = worker.getInventory().addItem(stack.copy());
+            int count = stack.getCount() - left.getCount();
+            if (count > 0) {
+                if (left.isEmpty()) {
+                    worker.take(item, count);
+                    item.discard();
+                } else item.setItem(left);
+                if (worker.getInventory().getItems().stream().noneMatch(s -> s.isEmpty()))
+                    data.putBoolean("full", true);
+            }
+            forget(data, now);
+            return true;
+        }
+        if (now < data.getLongOr("itemPath", 0) && !nav.isDone()) return true;
+        var path = nav.createPath(item.blockPosition(), 0);
+        if (path != null && path.canReach()) {
+            boolean inside = true;
+            for (int i = 0; i < path.getNodeCount(); i++) if (!area.contains(path.getNodePos(i))) inside = false;
+            if (inside && nav.moveTo(path, Territory.speed(radius == 9 ? .8 : 1))) {
+                data.putLong("itemPath", now + 15);
+                return true;
+            }
+        }
+        forget(data, now);
+        return false;
+    }
+
+    private static void forget(CompoundTag data, long now) {
+        data.putInt("skipItem", data.getIntOr("pickupId", -1));
+        data.putLong("skipUntil", now + 80);
+        data.remove("pickupId");
+        data.remove("pickupUntil");
+        data.remove("itemPath");
+    }
+}
