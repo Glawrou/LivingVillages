@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Shared route boundary checks, standing support, arrival cleanup and walking map zone traversal. The leaf pathfinder now accepts a clearance rule without depending on the tree task.
+
 - Tree approaches now check jump clearance on slopes and can clear an adjacent obstruction even when no complete route is available. The extra pathfinder is allocated only for a detour.
 
 - When the trunk is enclosed or a worker stops making progress, the worker plans a passage through natural leaves. It walks only to the first obstruction, cuts visible leaves and replans. Updated the project map.

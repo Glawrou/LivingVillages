@@ -18,10 +18,22 @@ final class Access {
         return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(pos);
     }
 
+    static void arrived(CompoundTag data) {
+        data.remove("unreachable");
+        data.remove("route");
+        data.remove("standAt");
+    }
+
+    static boolean supported(ServerLevel level, BlockPos pos) {
+        if (!level.isLoaded(pos)) return false;
+        var floor = pos.below();
+        var state = level.getBlockState(floor);
+        return !WalkingMap.furniture(state) && state.isFaceSturdy(level, floor, net.minecraft.core.Direction.UP);
+    }
+
     static boolean stand(ServerLevel level, BlockPos pos) {
-        return level.isLoaded(pos) && !WalkingMap.furniture(level.getBlockState(pos.below()))
-            && !level.getBlockState(pos).is(net.minecraft.tags.BlockTags.FIRE)
-            && !level.getBlockState(pos.above()).is(net.minecraft.tags.BlockTags.FIRE) && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), net.minecraft.core.Direction.UP)
+        return supported(level, pos) && !level.getBlockState(pos).is(net.minecraft.tags.BlockTags.FIRE)
+            && !level.getBlockState(pos.above()).is(net.minecraft.tags.BlockTags.FIRE)
             && level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()
             && level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()
             && level.getFluidState(pos).isEmpty();
@@ -53,9 +65,7 @@ final class Access {
         if ((!close || beside) && visible(worker, worker.getEyePosition(), target)) {
             nav.stop();
             WorkAction.look(worker, data, target);
-            data.remove("unreachable");
-            data.remove("route");
-            data.remove("standAt");
+            arrived(data);
             return true;
         }
         if (speed == 1 && HomeEntry.enter(worker, data, target, speed)) return false;
@@ -102,16 +112,13 @@ final class Access {
         // Дальний угол рабочей зоны может находиться за пределами обычного поиска пути жителя.
         nav.setRequiredPathLength((float)Math.clamp(Math.sqrt(target.distToCenterSqr(worker.position())) + 16, 48, 80));
         var path = options.isEmpty() ? null : nav.createPath(options, 0);
-        if (path != null && path.canReach()) {
-            boolean inside = true;
-            for (int i = 0; i < path.getNodeCount(); i++) if (!area.contains(path.getNodePos(i))) inside = false;
-            if (inside && (path.getTarget().equals(worker.blockPosition()) || nav.moveTo(path, Territory.speed(speed)))) {
-                data.putLong("standAt", path.getTarget().asLong());
-                data.putLong("progressAt", now);
-                data.remove("bestDistance");
-                data.remove("unreachable");
-                return false;
-            }
+        if (area.canReach(path) && (path.getTarget().equals(worker.blockPosition())
+            || nav.moveTo(path, Territory.speed(speed)))) {
+            data.putLong("standAt", path.getTarget().asLong());
+            data.putLong("progressAt", now);
+            data.remove("bestDistance");
+            data.remove("unreachable");
+            return false;
         }
         data.remove("avoidStand");
         data.putLong("unreachable", target.asLong());

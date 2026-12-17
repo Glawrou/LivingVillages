@@ -32,7 +32,7 @@ final class TreeApproach {
             && !level.getBlockState(feet.below()).is(BlockTags.LEAVES);
     }
 
-    boolean removable(BlockPos p) {
+    private boolean removable(BlockPos p) {
         return area.contains(p) && level.isLoaded(p) && TreeSurvey.naturalLeaf(level.getBlockState(p))
             && level.getFluidState(p).isEmpty() && !Plots.of(level).protectedAt(p);
     }
@@ -43,12 +43,9 @@ final class TreeApproach {
             && (state.getCollisionShape(level, p).isEmpty() || removable(p));
     }
 
-    boolean passage(BlockPos feet) {
+    private boolean passage(BlockPos feet) {
         if (!area.contains(feet) || !level.isLoaded(feet)) return false;
-        var floor = feet.below();
-        var ground = level.getBlockState(floor);
-        return !ground.is(BlockTags.LEAVES) && !WalkingMap.furniture(ground)
-            && ground.isFaceSturdy(level, floor, Direction.UP)
+        return Access.supported(level, feet) && !level.getBlockState(feet.below()).is(BlockTags.LEAVES)
             && (removable(feet) || removable(feet.above())) && clearable(feet) && clearable(feet.above());
     }
 
@@ -94,13 +91,8 @@ final class TreeApproach {
     }
 
     private boolean usable(Path path) {
-        if (path == null || !path.canReach()) return false;
-        for (int i = path.getNextNodeIndex(); i < path.getNodeCount(); i++) {
-            var pos = path.getNodePos(i);
-            if (!area.contains(pos) || !level.isLoaded(pos)
-                || i > 0 && level.getBlockState(pos.below()).is(BlockTags.LEAVES)) return false;
-        }
-        return true;
+        return area.canReach(path, (i, pos) -> level.isLoaded(pos)
+            && (i == 0 || !level.getBlockState(pos.below()).is(BlockTags.LEAVES)));
     }
 
     static void reset(CompoundTag data) {
@@ -148,7 +140,7 @@ final class TreeApproach {
             return null;
         }
         open.addAll(blocked);
-        var path = open.isEmpty() ? null : new LeafPassage(level, area, this).find(worker, open);
+        var path = open.isEmpty() ? null : new LeafPassage(level, area, this::passage).find(worker, open);
         if (!usable(path)) {
             var step = nearby(trunk);
             if (step != null) {

@@ -62,14 +62,10 @@ final class GroundItems {
         if (now < data.getLongOr("itemPath", 0) && !nav.isDone()) return true;
         var path = nav.createPath(item.blockPosition(), 0);
         if (path == null || !path.canReach()) path = nav.createPath(item.blockPosition(), 1);
-        if (path != null && path.canReach()) {
-            boolean inside = true;
-            for (int i = 0; i < path.getNodeCount(); i++) if (!area.contains(path.getNodePos(i))) inside = false;
-            if (inside && !path.getTarget().equals(worker.blockPosition())
-                && nav.moveTo(path, Territory.speed(radius == 9 ? .8 : 1))) {
-                data.putLong("itemPath", now + 15);
-                return true;
-            }
+        if (area.canReach(path) && !path.getTarget().equals(worker.blockPosition())
+            && nav.moveTo(path, Territory.speed(radius == 9 ? .8 : 1))) {
+            data.putLong("itemPath", now + 15);
+            return true;
         }
         forget(data, now);
         return false;

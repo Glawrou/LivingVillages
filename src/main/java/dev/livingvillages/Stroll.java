@@ -57,8 +57,6 @@ final class Stroll {
     private static boolean walk(Villager worker, Territory area, BlockPos goal) {
         var nav = worker.getNavigation();
         var path = nav.createPath(goal, 0);
-        if (path == null || !path.canReach()) return false;
-        for (int i = 0; i < path.getNodeCount(); i++) if (!area.contains(path.getNodePos(i))) return false;
-        return nav.moveTo(path, Territory.speed(.8));
+        return area.canReach(path) && nav.moveTo(path, Territory.speed(.8));
     }
 }

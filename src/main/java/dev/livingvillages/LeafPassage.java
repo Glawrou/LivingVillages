@@ -1,6 +1,7 @@
 package dev.livingvillages;
 
 import java.util.Set;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -18,12 +19,12 @@ import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 final class LeafPassage extends WalkNodeEvaluator {
     private final ServerLevel world;
     private final Territory area;
-    private final TreeApproach approach;
+    private final Predicate<BlockPos> clearable;
 
-    LeafPassage(ServerLevel world, Territory area, TreeApproach approach) {
+    LeafPassage(ServerLevel world, Territory area, Predicate<BlockPos> clearable) {
         this.world = world;
         this.area = area;
-        this.approach = approach;
+        this.clearable = clearable;
         setCanOpenDoors(true);
         setCanPassDoors(true);
     }
@@ -41,7 +42,7 @@ final class LeafPassage extends WalkNodeEvaluator {
         var feet = new BlockPos(x, y, z);
         if (!area.contains(feet) || !world.isLoaded(feet) || world.getBlockState(feet.below()).is(BlockTags.LEAVES))
             return PathType.BLOCKED;
-        if (approach.passage(feet)) return PathType.WALKABLE;
+        if (clearable.test(feet)) return PathType.WALKABLE;
         return super.getPathTypeOfMob(context, x, y, z, mob);
     }
 

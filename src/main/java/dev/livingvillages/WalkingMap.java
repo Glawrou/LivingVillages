@@ -153,35 +153,28 @@ final class WalkingMap {
         }
     }
 
+    private void forEachZone(PlotLayout lot, java.util.function.LongConsumer action) {
+        for (int x = lot.minX() & ~7; x <= lot.maxX(); x += 8) {
+            for (int z = lot.minZ() & ~7; z <= lot.maxZ(); z += 8) action.accept(key(x, 0, z));
+        }
+    }
+
     void add(PlotLayout lot) {
         var zone = new HousePassage(lot);
         homes.put(lot.origin().asLong(), zone);
-        for (int x = lot.minX() & ~7; x <= lot.maxX(); x += 8) {
-            for (int z = lot.minZ() & ~7; z <= lot.maxZ(); z += 8) {
-                long id = key(x, 0, z);
-                var nearby = zones.get(id);
-                if (nearby == null) {
-                    nearby = new ArrayList<>();
-                    zones.put(id, nearby);
-                }
-                nearby.add(zone);
-            }
-        }
+        forEachZone(lot, id -> zones.computeIfAbsent(id, ignored -> new ArrayList<>()).add(zone));
         revision++;
     }
 
     void remove(PlotLayout lot) {
         var zone = homes.remove(lot.origin().asLong());
         if (zone == null) return;
-        for (int x = lot.minX() & ~7; x <= lot.maxX(); x += 8) {
-            for (int z = lot.minZ() & ~7; z <= lot.maxZ(); z += 8) {
-                long id = key(x, 0, z);
-                var nearby = zones.get(id);
-                if (nearby == null) continue;
-                nearby.remove(zone);
-                if (nearby.isEmpty()) zones.remove(id);
-            }
-        }
+        forEachZone(lot, id -> {
+            var nearby = zones.get(id);
+            if (nearby == null) return;
+            nearby.remove(zone);
+            if (nearby.isEmpty()) zones.remove(id);
+        });
         revision++;
     }
 

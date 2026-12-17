@@ -57,12 +57,7 @@ final class DryRoute {
     }
 
     static boolean safe(ServerLevel level, Territory area, Path path) {
-        if (path == null || !path.canReach()) return false;
-        for (int i = path.getNextNodeIndex(); i < path.getNodeCount(); i++) {
-            var p = path.getNodePos(i);
-            if (!area.contains(p) || !level.isLoaded(p) || !level.getFluidState(p).isEmpty()
-                || !level.getFluidState(p.below()).isEmpty() || !level.getFluidState(p.above()).isEmpty()) return false;
-        }
-        return true;
+        return area.canReach(path, (i, p) -> level.isLoaded(p) && level.getFluidState(p).isEmpty()
+            && level.getFluidState(p.below()).isEmpty() && level.getFluidState(p.above()).isEmpty());
     }
 }

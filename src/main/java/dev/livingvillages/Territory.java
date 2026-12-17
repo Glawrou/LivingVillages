@@ -1,6 +1,8 @@
 package dev.livingvillages;
 
+import java.util.function.BiPredicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -31,6 +33,26 @@ record Territory(int x, int z) {
 
     boolean contains(BlockPos p) {
         return p.getX() >= x && p.getX() < x + 48 && p.getZ() >= z && p.getZ() < z + 48;
+    }
+
+    boolean containsPath(Path path) {
+        return path != null && accepts(path, 0, (i, pos) -> true);
+    }
+
+    boolean canReach(Path path) {
+        return path != null && path.canReach() && containsPath(path);
+    }
+
+    boolean canReach(Path path, BiPredicate<Integer, BlockPos> allowed) {
+        return path != null && path.canReach() && accepts(path, path.getNextNodeIndex(), allowed);
+    }
+
+    private boolean accepts(Path path, int start, BiPredicate<Integer, BlockPos> allowed) {
+        for (int i = start; i < path.getNodeCount(); i++) {
+            var pos = path.getNodePos(i);
+            if (!contains(pos) || !allowed.test(i, pos)) return false;
+        }
+        return true;
     }
 
     static void climb(Villager worker) {
@@ -127,10 +149,7 @@ record Territory(int x, int z) {
         var nav = worker.getNavigation();
         if (worker.tickCount % 20 != 0 && !nav.isDone()) return false;
         var path = nav.createPath(target, 1);
-        if (path == null) return false;
-        for (int i = 0; i < path.getNodeCount(); i++) {
-            if (!contains(path.getNodePos(i))) return false;
-        }
+        if (!containsPath(path)) return false;
         nav.moveTo(path, speed(speed));
         return false;
     }

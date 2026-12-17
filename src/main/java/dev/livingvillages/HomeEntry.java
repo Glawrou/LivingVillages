@@ -72,13 +72,10 @@ final class HomeEntry {
                 data.putLong("entryRetry", now + 20);
                 return false;
             }
-            var area = Territory.around(origin);
-            for (int i = 0; i < path.getNodeCount(); i++) if (!area.contains(path.getNodePos(i))) return false;
+            if (!Territory.around(origin).containsPath(path)) return false;
             if (!nav.moveTo(path, Territory.speed(speed))) return false;
         }
-        data.remove("unreachable");
-        data.remove("route");
-        data.remove("standAt");
+        Access.arrived(data);
         return true;
     }
 }
