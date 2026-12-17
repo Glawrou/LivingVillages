@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Route home visits through the rotated entrance, open the door from the landing and cross the threshold before looking for a workstation. Count movement around walls as progress. Updated the source map.
+
 - Fixed left-click tab switching in the house sign screen for Minecraft 26.3.
 
 - Deposit surplus apples and saplings even when the worker has no logs to unload. Keep three apples and enough seedlings for one planting.

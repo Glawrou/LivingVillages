@@ -57,8 +57,10 @@ final class Access {
             data.remove("standAt");
             return true;
         }
+        if (speed == 1 && HomeEntry.enter(worker, data, target, speed)) return false;
         long now = level.getGameTime();
         if (data.getLongOr("route", Long.MIN_VALUE) != target.asLong()) {
+            data.remove("unreachable");
             data.putLong("route", target.asLong());
             data.remove("standAt");
             data.remove("avoidStand");
@@ -69,11 +71,13 @@ final class Access {
         if (data.contains("standAt")) {
             var end = BlockPos.of(data.getLongOr("standAt", 0));
             double distance = worker.position().distanceTo(Vec3.atBottomCenterOf(end));
-            if (distance + .08 < data.getDoubleOr("bestDistance", Double.MAX_VALUE)) {
+            if (!worker.blockPosition().equals(BlockPos.of(data.getLongOr("lastStep", Long.MIN_VALUE)))
+                || distance + .08 < data.getDoubleOr("bestDistance", Double.MAX_VALUE)) {
+                data.putLong("lastStep", worker.blockPosition().asLong());
                 data.putDouble("bestDistance", distance);
                 data.putLong("progressAt", now);
             }
-            if (now - data.getLongOr("progressAt", now) < 40 && stand(level, end)) {
+            if (now - data.getLongOr("progressAt", now) < 60 && stand(level, end)) {
                 if (!nav.isDone() && end.equals(nav.getTargetPos())) return false;
                 // Навигация останавливается у края ячейки. Дойти до проверенного центра внутри неё.
                 if (worker.blockPosition().equals(end) && distance > .03) {
@@ -95,7 +99,7 @@ final class Access {
             }
         }
         // Дальний угол рабочей зоны может находиться за пределами обычного поиска пути жителя.
-        nav.setRequiredPathLength((float)Math.min(80, Math.sqrt(target.distToCenterSqr(worker.position())) + 16));
+        nav.setRequiredPathLength((float)Math.clamp(Math.sqrt(target.distToCenterSqr(worker.position())) + 16, 48, 80));
         var path = options.isEmpty() ? null : nav.createPath(options, 0);
         if (path != null && path.canReach()) {
             boolean inside = true;

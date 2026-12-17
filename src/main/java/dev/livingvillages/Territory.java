@@ -36,7 +36,9 @@ record Territory(int x, int z) {
         if (worker.tickCount % 5 != 0) return;
         if (data.contains("opened")) {
             var pos = BlockPos.of(data.getLongOr("opened", 0));
-            if (pos.closerToCenterThan(worker.position(), 2.5)) return;
+            if (pos.closerToCenterThan(worker.position(), 2.5) && level.isLoaded(pos)
+                && level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.DoorBlock current
+                && current.isOpen(level.getBlockState(pos))) return;
             if (level.isLoaded(pos)) {
                 var state = level.getBlockState(pos);
                 if (state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock door) {
