@@ -8,6 +8,14 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -17,7 +25,12 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Хранит поверхности, обследованные работниками измерения. Поиск пути и отладка только читают кеш. */
-final class WalkingMap {
+@EventBusSubscriber(modid = "livingvillages")
+final class WalkingMap extends SavedData {
+    private static final int FORMAT = 1;
+    private static final SavedDataType<WalkingMap> TYPE = new SavedDataType<>(
+        Identifier.parse("livingvillages:walking_map"), WalkingMap::new,
+        CompoundTag.CODEC.xmap(WalkingMap::read, WalkingMap::snapshot));
     private static final Map<ServerLevel, WalkingMap> ACTIVE = new WeakHashMap<>();
     private static final int LIMIT = 1024;
     private static final int HALF = 4;
@@ -35,6 +48,66 @@ final class WalkingMap {
         final short[] cells = new short[512];
         final byte[] known = new byte[64];
         long changed;
+
+        // 0 — неизвестно, 255 — проверенная пустота. Остальные значения кодируют поверхность.
+        byte[] pack() {
+            var bytes = new byte[cells.length];
+            for (int i = 0; i < cells.length; i++) bytes[i] = (byte)cells[i];
+            return bytes;
+        }
+
+        static Tile unpack(byte[] bytes) {
+            var tile = new Tile();
+            if (bytes.length != tile.cells.length) return null;
+            for (int i = 0; i < bytes.length; i++) {
+                int code = Byte.toUnsignedInt(bytes[i]);
+                if (code == 0) continue;
+                int type = code >> 5, height = code & 31;
+                if (code != 255 && (type < 1 || type > 5 || height < 1 || height > 16)) return null;
+                tile.cells[i] = code == 255 ? EMPTY : (short)code;
+                tile.known[i & 63] |= (byte)(1 << (i >> 6));
+            }
+            return tile;
+        }
+    }
+
+    // При подключении измерения регистрируем карту до первых изменений блоков и тиков жителей.
+    @SubscribeEvent
+    static void loadLevel(LevelEvent.Load event) {
+        if (event.getLevel() instanceof ServerLevel level) Plots.of(level);
+    }
+
+    static WalkingMap attach(ServerLevel level) {
+        var map = level.getDataStorage().computeIfAbsent(TYPE);
+        ACTIVE.put(level, map);
+        return map;
+    }
+
+    private CompoundTag snapshot() {
+        var tag = new CompoundTag();
+        tag.putInt("format", FORMAT);
+        var sections = new ListTag();
+        for (var entry : tiles.long2ObjectEntrySet()) {
+            var section = new CompoundTag();
+            section.putLong("key", entry.getLongKey());
+            section.putByteArray("cells", entry.getValue().pack());
+            sections.add(section);
+        }
+        tag.put("sections", sections);
+        return tag;
+    }
+
+    private static WalkingMap read(CompoundTag tag) {
+        var map = new WalkingMap();
+        if (tag.getIntOr("format", 0) != FORMAT) return map;
+        for (var entry : tag.getListOrEmpty("sections")) {
+            if (map.tiles.size() >= LIMIT) break;
+            var section = entry.asCompound().orElse(null);
+            if (section == null || !section.contains("key")) continue;
+            var tile = section.getByteArray("cells").map(Tile::unpack).orElse(null);
+            if (tile != null) map.tiles.put(section.getLongOr("key", 0), tile);
+        }
+        return map;
     }
 
     private record Window(BlockPos center, long version) {}
@@ -79,6 +152,7 @@ final class WalkingMap {
         tile.cells[slot] = 0;
         tile.known[slot & 63] &= (byte)~(1 << (y & 7));
         tile.changed = ++edits;
+        setDirty();
         if (old != EMPTY) revision++;
     }
 
@@ -93,7 +167,6 @@ final class WalkingMap {
         }
         var center = worker.blockPosition();
         var previous = observers.get(worker);
-        if (previous == null) ACTIVE.put(level, this);
         boolean moved = previous == null || !previous.center().equals(center);
         if (!moved && previous.version() == edits) return;
         int minX = center.getX() - HALF, minZ = center.getZ() - HALF, minY = center.getY() - HEIGHT;
@@ -122,6 +195,7 @@ final class WalkingMap {
                             int column = index(i, 0, k);
                             int missing = mask & ~tile.known[column];
                             if (missing == 0) continue;
+                            setDirty();
                             for (; missing != 0; missing &= missing - 1) {
                                 int bit = Integer.numberOfTrailingZeros(missing);
                                 short cell = measure(level, cursor.set(i, y + bit, k));

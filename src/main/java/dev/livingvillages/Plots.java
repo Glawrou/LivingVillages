@@ -14,7 +14,7 @@ final class Plots extends SavedData {
         CompoundTag.CODEC.xmap(Plots::new, plots -> plots.records.copy()));
     private final CompoundTag records;
     private final Map<UUID, TreeSurvey> surveys = new LinkedHashMap<>();
-    private final WalkingMap walking = new WalkingMap();
+    private WalkingMap walking;
 
     WalkingMap walking() { return walking; }
 
@@ -27,13 +27,19 @@ final class Plots extends SavedData {
 
     private Plots(CompoundTag records) {
         this.records = records;
+    }
+
+    private void connect(ServerLevel level) {
+        walking = WalkingMap.attach(level);
         for (String key : records.keySet()) {
             if (!key.startsWith("vacant:") && !key.equals("turns")) walking.add(layout(key));
         }
     }
 
     static Plots of(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(TYPE);
+        var plots = level.getDataStorage().computeIfAbsent(TYPE);
+        if (plots.walking == null) plots.connect(level);
+        return plots;
     }
 
     void vacate(UUID owner, CompoundTag data) {

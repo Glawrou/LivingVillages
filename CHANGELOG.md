@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Save up to 1,024 walking map sections per dimension with the world. Restore surveyed surfaces and known empty cells before workers start moving. Updated the README, design, roadmap and project map.
+
 - Workshop accepts a profession's production rules for recipes, unloading and capacity checks. Worker assembles the lumberjack implementation. Updated fixtures and the project map.
 
 - Separated lumberjack recipes and stock targets from workshop actions. Shared blueprint selection, wood defaults and shears eligibility. Simplified inventory commits and updated the project map.
