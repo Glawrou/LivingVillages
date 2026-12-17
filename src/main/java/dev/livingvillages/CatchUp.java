@@ -63,6 +63,8 @@ final class CatchUp {
     static boolean run(Villager worker, ServerLevel level, CompoundTag data) {
         long pending = data.getLongOr("pending", 0);
         if ((pending <= 0 && !data.contains("growthQueue")) || !data.contains("plot")) return false;
+        if (data.getIntOr("tier", 0) == 0 && !data.contains("building")
+            && data.getLongOr("bench", 0) != PlotLayout.of(data).bench().asLong()) return false;
         var plot = BlockPos.of(data.getLongOr("plot", 0));
         var area = Territory.around(plot);
         if (!area.loaded(level)) return false;

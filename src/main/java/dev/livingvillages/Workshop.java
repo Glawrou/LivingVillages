@@ -30,7 +30,8 @@ final class Workshop implements Economy {
         var plot = BlockPos.of(data.getLongOr("plot", 0));
         area = Territory.around(plot);
         sites = new HouseSites(level, worker, data);
-        bench = sites.bench();
+        bench = data.contains("building") && data.contains("bench")
+            ? BlockPos.of(data.getLongOr("bench", 0)) : sites.bench();
         store = sites.stores().getFirst();
         wood = new Wood(data.getStringOr("wood", "oak"));
     }

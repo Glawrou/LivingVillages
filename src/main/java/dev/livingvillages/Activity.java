@@ -35,6 +35,7 @@ final class Activity {
         for (String key : new String[]{"activity", "plot", "rotation", "bench", "tier", "wood", "sleep", "facing", "packed", "boxes", "blocked"}) {
             if (data.contains(key)) next.put(key, data.get(key).copy());
         }
+        if (data.contains("carryingBench")) next.remove("bench");
         if (data.contains("plot")) {
             if (data.contains("boxes")) {
                 long[] boxes = new long[TemporaryStorage.count(data)];

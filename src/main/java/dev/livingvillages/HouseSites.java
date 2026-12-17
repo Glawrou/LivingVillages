@@ -78,7 +78,7 @@ final class HouseSites {
         return all;
     }
 
-    private void bind(BlockPos pos) {
+    void bind(BlockPos pos) {
         data.putLong("bench", pos.asLong());
         worker.getBrain().setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), pos));
         level.getServer().execute(() -> level.getPoiManager().take(worker.getVillagerData().profession().value().heldJobSite(),
@@ -86,16 +86,11 @@ final class HouseSites {
     }
 
     private boolean relocateTable(BlockPos source, BlockPos dest) {
-        if (source.equals(dest)) return level.getBlockState(source).is(Blocks.CRAFTING_TABLE);
-        if (!level.isLoaded(source) || !level.isLoaded(dest) || !level.getBlockState(source).is(Blocks.CRAFTING_TABLE)
-            || !Territory.replaceable(level, dest) || !level.getFluidState(dest).isEmpty()) return false;
-        if (!level.setBlockAndUpdate(dest, Blocks.CRAFTING_TABLE.defaultBlockState())) return false;
-        if (!level.setBlockAndUpdate(source, Blocks.AIR.defaultBlockState())) {
-            level.setBlockAndUpdate(dest, Blocks.AIR.defaultBlockState());
-            return false;
-        }
-        bind(dest);
-        return true;
+        if (data.getLongOr("bench", source.asLong()) == dest.asLong())
+            return level.isLoaded(dest) && level.getBlockState(dest).is(Blocks.CRAFTING_TABLE);
+        if (!level.isLoaded(source) || !level.getBlockState(source).is(Blocks.CRAFTING_TABLE)) return false;
+        data.putLong("bench", source.asLong());
+        return BenchMove.request(data, dest);
     }
 
     private boolean retained(Blueprint.Part part, Blueprint next) {
@@ -116,7 +111,6 @@ final class HouseSites {
             var pos = layout.origin().offset(part.offset());
             if (!level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)) {
                 for (var restore : removed) placeChest(layout.origin().offset(restore.offset()), restore);
-                if (move) relocateTable(layout.bench(), bench());
                 return false;
             }
             removed.add(part);
@@ -158,7 +152,6 @@ final class HouseSites {
             if (retained(part, plan)) continue;
             if (!placeChest(pos, part)) {
                 placed.forEach(p -> level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
-                if (move) relocateTable(destination, layout.bench());
                 return false;
             }
             placed.add(pos);
@@ -168,7 +161,6 @@ final class HouseSites {
             if (!Rebuild.transfer(supplies, dest) || !level.setBlockAndUpdate(layout.store(), Blocks.AIR.defaultBlockState())) {
                 Rebuild.transfer(dest, supplies);
                 level.setBlockAndUpdate(placed.getFirst(), Blocks.AIR.defaultBlockState());
-                if (move) relocateTable(destination, layout.bench());
                 return false;
             }
         } else cost.commit(() -> true);

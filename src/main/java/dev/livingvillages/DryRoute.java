@@ -31,6 +31,28 @@ final class DryRoute {
         return safe(level, area, path) ? path : null;
     }
 
+    static boolean approach(Villager worker, ServerLevel level, Territory area, BlockPos target) {
+        var nav = worker.getNavigation();
+        if (beside(worker, target)) {
+            nav.stop();
+            return true;
+        }
+        if (!nav.isDone()) {
+            if (worker.tickCount % 10 != 0) return false;
+            if (safe(level, area, nav.getPath()) && nav.getPath().getTarget().distManhattan(target) == 1) return false;
+            nav.stop();
+        }
+        if (worker.tickCount % 10 != 0) return false;
+        var path = to(worker, level, area, target);
+        if (path != null) {
+            if (path.getTarget().equals(worker.blockPosition())) {
+                worker.getMoveControl().setWantedPosition(worker.getBlockX() + .5, worker.getY(),
+                    worker.getBlockZ() + .5, Territory.speed(1));
+            } else nav.moveTo(path, Territory.speed(1));
+        }
+        return false;
+    }
+
     static boolean safe(ServerLevel level, Territory area, Path path) {
         if (path == null || !path.canReach()) return false;
         for (int i = path.getNextNodeIndex(); i < path.getNodeCount(); i++) {

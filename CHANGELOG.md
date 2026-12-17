@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Workers walk up to the crafting table, take it down, carry it visibly and place it from close range. The same steps apply to house upgrades and survive a world reload.
+
 - Check all four lot rotations near the original table. Limit relocation to 16 horizontal blocks, reject sand and require a dry route to both the yard and a valid planting spot on the actual sapling grid. Show the reason when no nearby site qualifies.
 
 - Moved wake-up times from 07:00–09:00 to 05:00–07:00, including existing workers. Kept individual shift lengths and bedtimes. Updated rainy-night sleep, background work across dawn and schedule documentation.

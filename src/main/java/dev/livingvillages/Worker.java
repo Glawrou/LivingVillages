@@ -109,6 +109,10 @@ public final class Worker {
                 level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.RANDOM_TICK_SPEED));
             if (FireResponse.react(worker, level, data)) return;
             if (SiteClearance.lead(worker, level, data, false)) return;
+            if (data.contains("benchTarget")) {
+                BenchMove.advance(worker, level, data);
+                return;
+            }
             if (CatchUp.run(worker, level, data)) return;
             if (data.getLongOr("resume", 0) > level.getGameTime()
                 && level.getEntity(data.getIntOr("visitor", -1)) instanceof Player player) {
@@ -130,7 +134,7 @@ public final class Worker {
             Activity.set(data, "searching");
             if (!Territory.settle(worker, level, data)) return;
             var plot = net.minecraft.core.BlockPos.of(data.getLongOr("plot", 0));
-            if (!data.contains("grade")) Territory.moveBench(worker, level, data, plot);
+            if (!data.contains("grade") && !Territory.moveBench(worker, level, data, plot)) return;
             economy(worker, level, data, Needs.speed(data));
         } finally {
             Activity.publish(worker, state(worker, level));

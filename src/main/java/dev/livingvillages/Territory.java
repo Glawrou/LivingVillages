@@ -1,10 +1,8 @@
 package dev.livingvillages;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
@@ -214,23 +212,15 @@ record Territory(int x, int z) {
         return true;
     }
 
-    static void moveBench(Villager worker, ServerLevel level, CompoundTag data, BlockPos plot) {
-        if (data.getIntOr("tier", 0) > 0) return;
+    static boolean moveBench(Villager worker, ServerLevel level, CompoundTag data, BlockPos plot) {
+        if (data.getIntOr("tier", 0) > 0 || data.contains("building") || data.contains("moving")) return true;
         var bench = BlockPos.of(data.getLongOr("bench", plot.asLong()));
         var dest = PlotLayout.of(data).bench();
         if (data.getIntOr("tier", 0) == 0 && "minecraft:windswept_hills".equals(data.getStringOr("biome", ""))
             && !data.contains("building") && !data.contains("scan") && !data.contains("tree")
             && !bench.equals(dest) && "oak".equals(data.getStringOr("wood", ""))) data.putString("wood", "spruce");
-        if (bench.equals(dest) || !level.hasChunkAt(bench) || !level.hasChunkAt(dest)
-            || !level.getBlockState(bench).is(Blocks.CRAFTING_TABLE) || !replaceable(level, dest)) return;
-        if (!level.setBlockAndUpdate(bench, Blocks.AIR.defaultBlockState())) return;
-        if (!level.setBlockAndUpdate(dest, Blocks.CRAFTING_TABLE.defaultBlockState())) {
-            level.setBlockAndUpdate(bench, Blocks.CRAFTING_TABLE.defaultBlockState());
-            return;
-        }
-        data.putLong("bench", dest.asLong());
-        worker.getBrain().setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), dest));
-        level.getServer().execute(() -> level.getPoiManager().take(type -> worker.getVillagerData()
-            .profession().value().heldJobSite().test(type), (type, pos) -> pos.equals(dest), dest, 1));
+        if (bench.equals(dest)) return true;
+        if (!level.isLoaded(bench)) return false;
+        return !level.getBlockState(bench).is(Blocks.CRAFTING_TABLE) || BenchMove.request(data, dest);
     }
 }
