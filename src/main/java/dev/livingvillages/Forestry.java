@@ -26,7 +26,7 @@ final class Forestry implements Economy {
         this.level = level;
         this.data = data;
         area = Territory.around(BlockPos.of(data.getLongOr("plot", 0)));
-        wood = new Wood(data.getStringOr("wood", "oak"));
+        wood = Wood.of(data);
         plots = Plots.of(level);
     }
 
@@ -36,6 +36,11 @@ final class Forestry implements Economy {
 
     private boolean claim(BlockPos p) {
         return plots.claim(worker.getUUID(), p, level.getGameTime());
+    }
+
+    private boolean needsLeaves() {
+        return Equipment.canShear(data)
+            && worker.getInventory().countItem(wood.block("leaves").asItem()) < data.getIntOr("leafDemand", 0);
     }
 
     private void scan() {
@@ -53,9 +58,7 @@ final class Forestry implements Economy {
             if (top.getY() - base.getY() < 2 || (!ground.is(BlockTags.DIRT) && !ground.is(Blocks.GRASS_BLOCK) && !ground.is(Blocks.DIRT)
                 && !ground.is(Blocks.MANGROVE_ROOTS) && !ground.is(Blocks.MUDDY_MANGROVE_ROOTS))) continue;
             if (!claim(base)) continue;
-            boolean harvestLeaves = data.getBooleanOr("shears", false) && data.getIntOr("tier", 0) >= 3
-                && data.getIntOr("leafDemand", 0) > worker.getInventory().countItem(wood.block("leaves").asItem());
-            plots.survey(worker.getUUID(), new TreeSurvey(level, base, area, harvestLeaves));
+            plots.survey(worker.getUUID(), new TreeSurvey(level, base, area, needsLeaves()));
             data.putInt("scan", cursor % 2304);
             return;
         }
@@ -65,7 +68,7 @@ final class Forestry implements Economy {
             if (worker.getInventory().countItem(wood.seed().asItem()) < need) {
                 Stock bag = new Stock(worker.getInventory());
                 int missing = need - worker.getInventory().countItem(wood.seed().asItem());
-                if (bag.add(List.of(new ItemStack(wood.seed(), missing)))) bag.commit(() -> true);
+                if (bag.add(List.of(new ItemStack(wood.seed(), missing)))) bag.commit();
             }
             data.putBoolean("plant", true);
         }
@@ -123,8 +126,7 @@ final class Forestry implements Economy {
         boolean leaves = index >= data.getIntOr("logs", tree.length);
         Activity.set(data, "walking");
         if (leaves) {
-            if (!data.getBooleanOr("shears", false) || data.getIntOr("tier", 0) < 3
-                || worker.getInventory().countItem(wood.block("leaves").asItem()) >= data.getIntOr("leafDemand", 0)) {
+            if (!needsLeaves()) {
                 clearTree(true);
                 return false;
             }
@@ -197,9 +199,7 @@ final class Forestry implements Economy {
     private boolean cut(BlockPos pos, net.minecraft.world.level.block.state.BlockState state, long workTicks, boolean passage) {
         boolean log = state.is(BlockTags.LOGS);
         String timer = passage ? "passageTime" : "progress";
-        boolean shear = !log && data.getIntOr("tier", 0) >= 3 && data.getBooleanOr("shears", false)
-            && state.is(wood.block("leaves"))
-            && worker.getInventory().countItem(state.getBlock().asItem()) < data.getIntOr("leafDemand", 0);
+        boolean shear = !log && state.is(wood.block("leaves")) && needsLeaves();
         var tool = shear ? new ItemStack(net.minecraft.world.item.Items.SHEARS) : Equipment.axe(data);
         var removal = new BlockRemoval(worker, data, pos, state);
         if (log || shear || passage) {

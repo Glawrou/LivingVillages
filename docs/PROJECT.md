@@ -10,7 +10,7 @@ Java sources live in [dev.livingvillages](../src/main/java/dev/livingvillages). 
 | Land and movement | Access, DryRoute, SiteSurvey, ForestrySite, BenchMove, HomeEntry, Territory, PlotLayout, Plots, Groundwork, DirtGathering, SiteClearance |
 | Walking preferences and climbing | WalkingMap, HousePassage, Plots, Territory, mixin/WorkerPathMixin, mixin/ClimbingMixin, mixin/TerrainChangeMixin |
 | Forestry | Forestry, TreeApproach, LeafPassage, TreeSurvey, LeafHarvest, Wood, Seedlings |
-| Stock and tools | Stock, PersonalStorage, Workshop, Recipe, Equipment |
+| Stock and tools | Stock, PersonalStorage, Workshop, LumberjackProduction, Recipe, Equipment |
 | Houses | Blueprint, HouseSites, HouseSign, HouseReport, HouseScreen, Construction, Upgrade, Rebuild, TemporaryStorage |
 | Background work | CatchUp, Economy |
 | Development fixtures | WorkerTests, Scenarios, *Test, src/clientCheck, src/pairCheck |

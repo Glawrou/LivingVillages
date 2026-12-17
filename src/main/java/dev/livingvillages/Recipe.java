@@ -28,7 +28,10 @@ record Recipe(ItemLike output, int amount, ItemLike material, int cost, int stic
 
     boolean craft(Container source) {
         Stock stock = new Stock(source);
-        return (cost == 0 || stock.take(material, cost)) && (sticks == 0 || stock.take(Items.STICK, sticks))
-            && stock.add(List.of(new ItemStack(output, amount))) && stock.commit(() -> true);
+        if (cost > 0 && !stock.take(material, cost)) return false;
+        if (sticks > 0 && !stock.take(Items.STICK, sticks)) return false;
+        if (!stock.add(List.of(new ItemStack(output, amount)))) return false;
+        stock.commit();
+        return true;
     }
 }

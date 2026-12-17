@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Separated lumberjack recipes and stock targets from workshop actions. Shared blueprint selection, wood defaults and shears eligibility. Simplified inventory commits and updated the project map.
+
 - Shared block removal, timing and drop collection across forestry, grading, construction and dismantling. The shared action checks the original block and inventory capacity before harvesting. Updated the project map.
 
 - Centralized chest ownership, open-container checks and item lookup for work, food and fire response. Stock now handles stack transfers for any job. Updated callers, fixtures and the project map.

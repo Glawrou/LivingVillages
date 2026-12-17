@@ -97,7 +97,7 @@ final class LeafHarvest extends SavedData {
                 var stack = drop.getItem();
                 if (bag.insert(stack) < stack.getCount()) full = true;
             }
-            bag.commit(() -> true);
+            bag.commit();
             if (full) Worker.state(worker, level).putBoolean("full", true);
         }
         // Если места нет или работник выгружен, не оставляем предметы на земле.

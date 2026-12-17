@@ -60,7 +60,7 @@ final class Seedlings {
         if (remaining >= VOLUME && area.contains(pos) && !Plots.of(level).protectedAt(pos)) {
             var state = level.getBlockState(pos);
             if (!(state.getBlock() instanceof SaplingBlock)
-                || !state.is(new Wood(data.getStringOr("wood", "oak")).seed())) {
+                || !state.is(Wood.of(data).seed())) {
                 seeds.remove(key);
             } else if (Territory.around(pos).loaded(level)) {
                 seeds.putLong(key, remaining - VOLUME);

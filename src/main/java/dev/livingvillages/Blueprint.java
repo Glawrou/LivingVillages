@@ -73,8 +73,18 @@ record Blueprint(int tier, Wood wood, Rotation rotation, List<Part> parts, Map<I
         return CACHE.computeIfAbsent(new Key(tier, wood, Rotation.values()[rotation]), Blueprint::load);
     }
 
+    record Series(Wood wood, int rotation) {
+        Blueprint at(int tier) {
+            return get(tier, wood, rotation);
+        }
+    }
+
+    static Series series(CompoundTag data) {
+        return new Series(Wood.of(data), data.getIntOr("rotation", 0));
+    }
+
     static Blueprint current(CompoundTag data) {
-        return get(data.getIntOr("tier", 1), new Wood(data.getStringOr("wood", "oak")), data.getIntOr("rotation", 0));
+        return series(data).at(data.getIntOr("tier", 1));
     }
 
     private static Blueprint load(Key key) {

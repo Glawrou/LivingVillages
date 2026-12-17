@@ -12,6 +12,10 @@ final class Equipment {
     private static final List<Item> AXES = List.of(Items.WOODEN_AXE, Items.GOLDEN_AXE, Items.STONE_AXE,
         Items.COPPER_AXE, Items.IRON_AXE, Items.DIAMOND_AXE, Items.NETHERITE_AXE);
 
+    static boolean canShear(CompoundTag data) {
+        return data.getIntOr("tier", 0) >= 3 && data.getBooleanOr("shears", false);
+    }
+
     static ItemStack axe(CompoundTag data) {
         int rank = data.getIntOr("axe", -1);
         return rank < 0 || rank >= AXES.size() ? ItemStack.EMPTY : new ItemStack(AXES.get(rank));

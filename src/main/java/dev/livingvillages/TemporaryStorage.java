@@ -67,7 +67,7 @@ final class TemporaryStorage {
             var pos = position(data, i);
             if (!level.isLoaded(pos) || !Territory.replaceable(level, pos)) return false;
         }
-        if (!stock.commit(() -> true)) return false;
+        stock.commit();
         data.putInt("boxes", first);
         data.putInt("temporaryLeft", amount);
         return true;

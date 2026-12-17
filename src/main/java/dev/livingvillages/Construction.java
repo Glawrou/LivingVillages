@@ -24,8 +24,7 @@ final class Construction {
         this.supplies = supplies;
         origin = BlockPos.of(data.getLongOr("plot", 0));
         int tier = Math.max(1, data.getIntOr("tier", 0));
-        plan = Blueprint.get(data.getIntOr("target", tier), new Wood(data.getStringOr("wood", "oak")),
-            data.getIntOr("rotation", 0));
+        plan = Blueprint.series(data).at(data.getIntOr("target", tier));
     }
 
     Map<net.minecraft.world.item.Item, Integer> bill() {

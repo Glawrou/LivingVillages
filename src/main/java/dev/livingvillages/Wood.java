@@ -5,6 +5,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 
 record Wood(String type) {
+    static Wood of(net.minecraft.nbt.CompoundTag data) {
+        return new Wood(data.getStringOr("wood", "oak"));
+    }
+
     static String forBiome(String biome) {
         if (biome.contains("dark_forest")) return "dark_oak";
         if (biome.contains("pale_garden")) return "pale_oak";

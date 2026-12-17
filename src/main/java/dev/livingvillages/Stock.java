@@ -24,7 +24,8 @@ final class Stock {
             if (stack.isEmpty()) continue;
             Stock stock = new Stock(to);
             if (!stock.add(List.of(stack))) return false;
-            if (stock.commit(() -> true)) from.setItem(i, ItemStack.EMPTY);
+            stock.commit();
+            from.setItem(i, ItemStack.EMPTY);
         }
         return true;
     }
@@ -44,10 +45,14 @@ final class Stock {
 
     boolean commit(BooleanSupplier change) {
         if (!change.getAsBoolean()) return false;
+        commit();
+        return true;
+    }
+
+    void commit() {
         for (int i = 0; i < buffer.getContainerSize(); i++) {
             if (!ItemStack.matches(source.getItem(i), buffer.getItem(i))) source.setItem(i, buffer.getItem(i));
         }
         source.setChanged();
-        return true;
     }
 }

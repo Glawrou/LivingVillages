@@ -39,7 +39,7 @@ final class BenchMove {
         }
         if (!Territory.replaceable(level, dest) || !level.getFluidState(dest.below()).isEmpty()
             || (dest.equals(PlotLayout.of(data).bench())
-                && !ForestrySite.soil(level, dest, new Wood(data.getStringOr("wood", "oak"))))) {
+                && !ForestrySite.soil(level, dest, Wood.of(data)))) {
             data.putString("blocked", "bench site blocked");
             if (level.isLoaded(dest)) SiteSurvey.reconsider(worker, level, data);
             data.remove("benchTicks");

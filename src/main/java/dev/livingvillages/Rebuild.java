@@ -9,12 +9,12 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
-
 final class Rebuild {
     private final Villager worker;
     private final ServerLevel level;
     private final CompoundTag data;
     private final BlockPos origin;
+    private final Blueprint.Series plans;
     private final Wood wood;
     private final Container chest;
     private final TemporaryStorage temporary;
@@ -26,29 +26,28 @@ final class Rebuild {
         this.chest = chest;
         temporary = new TemporaryStorage(worker, level, data);
         origin = BlockPos.of(data.getLongOr("plot", 0));
-        wood = new Wood(data.getStringOr("wood", "oak"));
-    }
-
-    private Blueprint plan(int tier) {
-        return Blueprint.get(tier, wood, data.getIntOr("rotation", 0));
+        plans = Blueprint.series(data);
+        wood = plans.wood();
     }
 
     private boolean begin(int next) {
         if (next <= 1 || new HouseSites(level, worker, data).busy()) return false;
-        int count = TemporaryStorage.required(chest, plan(next - 1));
-        int extra = plan(next).chests().size() - plan(next - 1).chests().size();
+        var target = plans.at(next);
+        var previous = target.previous();
+        int count = TemporaryStorage.required(chest, previous);
+        int extra = target.chests().size() - previous.chests().size();
         if (chest.countItem(Blocks.CHEST.asItem()) < extra) return false;
         var stock = new Stock(chest);
         if (!stock.take(wood.block("planks"), 8 * count)) return false;
-        for (var e : Upgrade.to(plan(next)).needed().entrySet()) {
+        for (var e : Upgrade.to(target).needed().entrySet()) {
             int reserve = e.getKey() == wood.block("planks").asItem() ? 8 * count : 0;
             if (chest.countItem(e.getKey()) < e.getValue() + reserve) return false;
         }
-        if (!Construction.available(level, origin, data, plan(next), plan(next - 1))) return false;
+        if (!Construction.available(level, origin, data, target, previous)) return false;
         if (!temporary.create(count, stock)) return false;
         data.putBoolean("differential", true);
         data.putInt("target", next);
-        data.putInt("remove", plan(next - 1).parts().size() - 1);
+        data.putInt("remove", previous.parts().size() - 1);
         data.putBoolean("moving", true);
         return true;
     }
@@ -68,7 +67,7 @@ final class Rebuild {
         if (data.contains("remove")) {
             if (!data.contains("packed") && chest == null) return true;
             if (!data.contains("packed") && !Stock.transfer(chest, storage)) {
-                temporary.expand(new CompoundContainer(chest, storage), wood, plan(data.getIntOr("target", 2)), ticks);
+                temporary.expand(new CompoundContainer(chest, storage), wood, plans.at(data.getIntOr("target", 2)), ticks);
                 return true;
             }
             if (new HouseSites(level, worker, data).pack()) dismantle(storage, ticks);
@@ -87,9 +86,9 @@ final class Rebuild {
             data.putInt("building", 0);
             return;
         }
-        var part = plan(data.getIntOr("tier", 1)).parts().get(index);
+        var part = plans.at(data.getIntOr("tier", 1)).parts().get(index);
         if (data.getBooleanOr("differential", false) && (part.state().isAir()
-                || !Upgrade.to(plan(data.getIntOr("target", 2))).remove().contains(part.offset()))) {
+                || !Upgrade.to(plans.at(data.getIntOr("target", 2))).remove().contains(part.offset()))) {
             data.putInt("remove", index - 1);
             return;
         }
@@ -114,7 +113,7 @@ final class Rebuild {
         var result = removal.collect(storage, part.materials(),
             Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
         if (result == BlockRemoval.Result.FULL) {
-            temporary.expand(storage, wood, plan(data.getIntOr("target", 2)), ticks);
+            temporary.expand(storage, wood, plans.at(data.getIntOr("target", 2)), ticks);
             return;
         }
         if (result == BlockRemoval.Result.REMOVED) {
