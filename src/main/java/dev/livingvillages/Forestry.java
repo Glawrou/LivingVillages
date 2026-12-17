@@ -111,7 +111,7 @@ final class Forestry implements Economy {
     @Override
     public boolean advance(long workTicks) {
         Activity.set(data, "planting");
-        if (data.getBooleanOr("plant", false) && plant()) return true;
+        if (data.getBooleanOr("plant", false) && plant(workTicks)) return true;
         Activity.set(data, "searching_trees");
         if (!data.contains("tree")) findTree();
         if (!data.contains("tree")) return false;
@@ -245,7 +245,7 @@ final class Forestry implements Economy {
         return columns.stream().mapToLong(BlockPos::asLong).toArray();
     }
 
-    private boolean plant() {
+    private boolean plant(long ticks) {
         int width = wood.width();
         if (worker.getInventory().countItem(wood.seed().asItem()) < width * width) {
             data.remove("plant");
@@ -292,17 +292,8 @@ final class Forestry implements Economy {
         data.putLong("plantPos", pos.asLong());
         if (!area.approach(worker, pos, 1)) return true;
         Stock bag = new Stock(worker.getInventory());
-        if (bag.take(wood.seed(), cells.size()) && bag.commit(() -> {
-            List<BlockPos> changed = new ArrayList<>();
-            for (var p : cells) {
-                if (!level.setBlockAndUpdate(p, seed)) {
-                    changed.forEach(q -> level.setBlockAndUpdate(q, Blocks.AIR.defaultBlockState()));
-                    return false;
-                }
-                changed.add(p);
-            }
-            return true;
-        })) {
+        if (bag.take(wood.seed(), cells.size()) && bag.commit(() ->
+            BlockPlacement.place(worker, data, cells, seed, Block.UPDATE_ALL, ticks))) {
             Seedlings.plant(data, pos);
             data.putInt("plantIndex", 0);
             data.remove("plant");

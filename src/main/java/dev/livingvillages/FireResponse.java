@@ -105,12 +105,13 @@ final class FireResponse {
                 var lava = hazard(level, area, target);
                 if (lava != null) data.putLong("lava", lava.asLong());
             }
-        } else if (level.setBlockAndUpdate(target, Blocks.DIRT.defaultBlockState())) {
-            WorkDisplay.show(worker, new ItemStack(Items.DIRT));
+            worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+        } else {
+            if (!BlockPlacement.place(worker, data, target, Blocks.DIRT.defaultBlockState(),
+                net.minecraft.world.level.block.Block.UPDATE_ALL, 100)) return true;
             if (worker.getInventory().countItem(Items.DIRT) > 0) worker.getInventory().removeItemType(Items.DIRT, 1);
             else data.putBoolean("usedFireDirt", true);
         }
-        worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
         data.remove(key);
         data.remove("responseTarget");
         data.remove("fireScan");

@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Ground filling, covering lava and planting now use the same ten-tick placement action. Updated the design and the timing in planting and grading fixtures.
+
 - House construction, repairs and temporary storage use the common placement action. Workers place chests one at a time and save their progress across reloads.
 
 - Workers carry a crafted chest to its destination, turn toward it and place it over ten ticks. Repairs and workbenches share the placement action, including the held item, swing and sound. Added chest activity labels and updated the project map.

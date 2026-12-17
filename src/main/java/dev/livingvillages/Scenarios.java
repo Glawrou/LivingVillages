@@ -103,7 +103,7 @@ final class Scenarios {
         Worker.economy(worker, level, data, 3000);
         helper.assertTrue(worker.getInventory().countItem(Blocks.DIRT.asItem()) == 1, "Missing soil");
         var restored = data.copy();
-        Worker.economy(worker, level, restored, 2000);
+        for (int i = 0; i < 10; i++) Worker.economy(worker, level, restored, 100);
         helper.assertTrue(!restored.contains("grade") && level.getBlockState(fill).is(Blocks.DIRT)
             && level.getBlockState(cut).isAir() && worker.getInventory().isEmpty(), "Unbalanced fill");
         helper.succeed();

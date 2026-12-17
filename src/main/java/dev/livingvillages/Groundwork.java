@@ -3,9 +3,7 @@ package dev.livingvillages;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -164,12 +162,13 @@ final class Groundwork {
             }
             return;
         }
-        WorkAction.look(worker, data, pos);
-        if (!cutting) WorkDisplay.show(worker, new net.minecraft.world.item.ItemStack(Blocks.DIRT));
-        long duration = cutting ? Math.round(Math.ceil(30 * state.getDestroySpeed(level, pos))) * 100 : 2000;
-        long progress = ticks + data.getLongOr("earthTime", 0);
-        data.putLong("earthTime", Math.min(progress, duration));
-        if (progress < duration) return;
+        if (cutting) {
+            WorkAction.look(worker, data, pos);
+            long duration = Math.round(Math.ceil(30 * state.getDestroySpeed(level, pos))) * 100;
+            long progress = ticks + data.getLongOr("earthTime", 0);
+            data.putLong("earthTime", Math.min(progress, duration));
+            if (progress < duration) return;
+        }
         var stock = new Stock(worker.getInventory());
         if (cutting ? !stock.add(Block.getDrops(state, level, pos, null)) : !stock.take(Blocks.DIRT, 1)) {
             data.putString("blocked", cutting ? "full" : "dirt");
@@ -179,11 +178,11 @@ final class Groundwork {
             data.putString("blocked", "full");
             return;
         }
-        var replacement = cutting ? Blocks.AIR : Blocks.DIRT;
-        if (stock.commit(() -> level.getBlockState(pos) == state
-            && level.setBlock(pos, replacement.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS))) {
-            if (cutting || sand(state)) WorkAction.broken(worker, data, pos, state);
-            else if (!data.getBooleanOr("replay", false)) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+        int flags = Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS;
+        if (stock.commit(() -> level.getBlockState(pos) == state && (cutting
+            ? level.setBlock(pos, Blocks.AIR.defaultBlockState(), flags)
+            : BlockPlacement.place(worker, data, pos, Blocks.DIRT.defaultBlockState(), flags, ticks)))) {
+            if (cutting) WorkAction.broken(worker, data, pos, state);
             next(data, index, jobs.length);
         }
     }

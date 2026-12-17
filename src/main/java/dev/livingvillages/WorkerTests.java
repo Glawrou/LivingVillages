@@ -298,7 +298,7 @@ final class WorkerTests {
         forest.advance(100);
         worker.getInventory().addItem(new net.minecraft.world.item.ItemStack(Blocks.OAK_SAPLING));
         data.putLong("plantPos", root.asLong());
-        forest.advance(100);
+        for (int i = 0; i < 10; i++) forest.advance(100);
         helper.assertTrue(level.getBlockState(root).is(Blocks.OAK_SAPLING), "Replant");
         var planks = Recipe.supplies(new Wood("oak")).getFirst();
         helper.assertTrue(planks.craft(worker.getInventory()) && !planks.craft(worker.getInventory())

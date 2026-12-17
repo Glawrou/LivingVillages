@@ -31,9 +31,8 @@ final class BlockPlacement {
             var lot = PlotLayout.of(data);
             boolean close = pos.equals(lot.store()) || pos.equals(lot.bench())
                 || worker.getBoundingBox().intersects(new AABB(pos));
-            if (!DryRoute.beside(worker, pos) && (close
-                ? !Access.beside(worker, data, pos, Territory.around(lot.origin()))
-                : !Access.reach(worker, data, pos))) return false;
+            if (close ? !DryRoute.approach(worker, level, Territory.around(lot.origin()), pos)
+                      : !Access.reach(worker, data, pos)) return false;
             worker.getNavigation().stop();
             if (!level.getEntitiesOfClass(LivingEntity.class, new AABB(pos), LivingEntity::isAlive).isEmpty()) return false;
         }
@@ -68,6 +67,7 @@ final class BlockPlacement {
         long elapsed = continuing ? data.getLongOr("place", 0) : 0;
         var focus = cells.get((int)Math.min(cells.size() - 1, elapsed / 1000));
         WorkAction.look(worker, data, focus);
+        if (!replay) worker.setYRot(worker.yBodyRot);
         WorkDisplay.show(worker, new ItemStack(state.getBlock()));
         elapsed += replay ? ticks : 100;
         data.putLong("placeAt", first.asLong());
