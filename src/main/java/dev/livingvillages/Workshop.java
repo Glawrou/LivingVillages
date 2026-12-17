@@ -1,12 +1,10 @@
 package dev.livingvillages;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -118,22 +116,26 @@ final class Workshop implements Economy {
         }
         if (table && !Access.reach(worker, data, pos)) return true;
         if (!timed(table ? "table" : "chest", ticks)) return true;
-        Stock stock = new Stock(inventory);
-        if (!stock.take(plank, cost)) return true;
-        if (!table) {
-            var part = data.getIntOr("tier", 0) == 0 ? null : Blueprint.current(data).chests().stream()
-                .filter(chest -> PlotLayout.of(data).origin().offset(chest.offset()).equals(pos))
-                .findFirst().orElseThrow();
-            stock.commit(() -> Territory.replaceable(level, pos) && sites.placeChest(pos, part));
-            return true;
-        }
-        if (!stock.commit(() -> Territory.replaceable(level, pos)
-            && level.setBlockAndUpdate(pos, Blocks.CRAFTING_TABLE.defaultBlockState()))) return true;
-        data.putLong("bench", pos.asLong());
-        worker.getBrain().setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), pos));
-        level.getPoiManager().take(worker.getVillagerData().profession().value().heldJobSite(),
-            (type, p) -> p.equals(pos), pos, 1);
+        var stock = new Stock(inventory);
+        if (stock.take(plank, cost)) carryStation(stock, pos, table, ticks);
         return true;
+    }
+
+    private void carryStation(Stock stock, BlockPos pos, boolean table, long ticks) {
+        if (!stock.commit(() -> true)) return;
+        data.putLong("stationCargo", pos.asLong());
+        data.putBoolean("cargoTable", table);
+        placeCargo(ticks);
+    }
+
+    private void placeCargo(long ticks) {
+        var pos = BlockPos.of(data.getLongOr("stationCargo", 0));
+        var state = data.getBooleanOr("cargoTable", false) ? Blocks.CRAFTING_TABLE.defaultBlockState()
+            : sites.chestState(pos);
+        if (BlockPlacement.station(worker, data, pos, state, ticks)) {
+            data.remove("stationCargo");
+            data.remove("cargoTable");
+        }
     }
 
     static void close(Villager worker, ServerLevel level, CompoundTag data) {
@@ -183,6 +185,10 @@ final class Workshop implements Economy {
     }
 
     boolean advance(long workTicks, long buildingTicks) {
+        if (data.contains("stationCargo")) {
+            placeCargo(buildingTicks);
+            return true;
+        }
         if (data.contains("moving") || data.contains("building")) {
             if (sites.busy()) {
                 Activity.set(data, "waiting_storage");
@@ -265,7 +271,7 @@ final class Workshop implements Economy {
             if (!level.isLoaded(pos) || !Territory.replaceable(level, pos)) continue;
             var stock = new Stock(chest);
             if (!stock.take(Blocks.CHEST, 1) && !stock.take(wood.block("planks"), 8)) return false;
-            if (timed("chest", ticks)) stock.commit(() -> sites.placeChest(pos, part));
+            if (timed("chest", ticks)) carryStation(stock, pos, false, ticks);
             return true;
         }
         return false;

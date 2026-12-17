@@ -31,6 +31,8 @@
   "livingvillages.action.sheltering": "Sheltering",
   "livingvillages.action.eating": "Eating",
   "livingvillages.action.breaking_bench": "Breaking crafting table",
+  "livingvillages.action.carrying_chest": "Carrying chest",
+  "livingvillages.action.placing_chest": "Placing chest",
   "livingvillages.action.carrying_bench": "Carrying crafting table",
   "livingvillages.action.placing_bench": "Placing crafting table",
   "livingvillages.action.scouting": "Scouting",

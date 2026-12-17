@@ -119,12 +119,19 @@ final class HouseSites {
         return true;
     }
 
+    net.minecraft.world.level.block.state.BlockState chestState(BlockPos pos) {
+        if (home != null) {
+            for (var part : home.chests())
+                if (layout.origin().offset(part.offset()).equals(pos)) return part.state();
+        }
+        return Blocks.CHEST.defaultBlockState();
+    }
+
+    // Прямое восстановление снимка при откате и подготовке тестового мира.
     boolean placeChest(BlockPos pos, Blueprint.Part part) {
         var state = part == null ? Blocks.CHEST.defaultBlockState() : part.state();
         if (!level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)) return false;
-        var chest = (ChestBlockEntity)level.getBlockEntity(pos);
-        chest.getPersistentData().putString("livingvillages", worker.getStringUUID());
-        chest.setChanged();
+        BlockPlacement.markChest(level, worker, pos);
         return true;
     }
 

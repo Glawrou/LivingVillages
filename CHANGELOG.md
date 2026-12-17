@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Workers carry a crafted chest to its destination, turn toward it and place it over ten ticks. Repairs and workbenches share the placement action, including the held item, swing and sound. Added chest activity labels and updated the project map.
+
 - Shore fills now start from accessible edges. Workers gather up to eight dirt blocks per trip, protect the selected planting spot and can prepare a planting patch at the water's edge.
 
 - Workers prepare uneven plots before carrying the table. They use dirt from leveling, fill shoreline water and holes, and replace sand under the table and a planting spot. They look for more dirt on foot and wait if none is reachable. Added debug states and updated the design and project map.

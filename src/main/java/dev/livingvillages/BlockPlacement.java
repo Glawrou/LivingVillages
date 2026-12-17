@@ -1,0 +1,95 @@
+package dev.livingvillages;
+
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+
+/** Общее действие установки. Вызывающая задача проверяет материалы и разрешение на замену блока. */
+final class BlockPlacement {
+    static boolean station(Villager worker, CompoundTag data, BlockPos pos, BlockState state, long ticks) {
+        var level = (ServerLevel)worker.level();
+        boolean chest = state.is(Blocks.CHEST);
+        Activity.set(data, chest ? "carrying_chest" : "carrying_bench");
+        WorkDisplay.show(worker, new ItemStack(state.getBlock()));
+        if (!Territory.replaceable(level, pos)) {
+            data.putString("blocked", "occupied");
+            return false;
+        }
+        if (!data.getBooleanOr("replay", false)) {
+            var lot = PlotLayout.of(data);
+            boolean close = pos.equals(lot.store()) || pos.equals(lot.bench())
+                || worker.getBoundingBox().intersects(new AABB(pos));
+            if (close ? !Access.beside(worker, data, pos, Territory.around(lot.origin()))
+                      : !Access.reach(worker, data, pos)) return false;
+            if (!level.getEntitiesOfClass(LivingEntity.class, new AABB(pos), LivingEntity::isAlive).isEmpty()) return false;
+        }
+        Activity.set(data, chest ? "placing_chest" : "placing_bench");
+        int flags = chest ? Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE : Block.UPDATE_ALL;
+        if (!place(worker, data, pos, state, flags, ticks)) return false;
+        if (chest) markChest(level, worker, pos);
+        else new HouseSites(level, worker, data).bind(pos);
+        data.remove("blocked");
+        return true;
+    }
+
+    static void markChest(ServerLevel level, Villager worker, BlockPos pos) {
+        var chest = (ChestBlockEntity)level.getBlockEntity(pos);
+        chest.getPersistentData().putString("livingvillages", worker.getStringUUID());
+        chest.setChanged();
+    }
+
+    static boolean place(Villager worker, CompoundTag data, BlockPos pos, BlockState state, int flags, long ticks) {
+        return place(worker, data, List.of(pos), state, flags, ticks);
+    }
+
+    // Четыре саженца большого дерева обрабатываются одной неделимой группой.
+    static boolean place(Villager worker, CompoundTag data, List<BlockPos> cells, BlockState state, int flags, long ticks) {
+        var level = (ServerLevel)worker.level();
+        boolean replay = data.getBooleanOr("replay", false);
+        var first = cells.getFirst();
+        long now = level.getGameTime();
+        int id = Block.getId(state);
+        boolean continuing = data.getLongOr("placeAt", Long.MIN_VALUE) == first.asLong()
+            && data.getIntOr("placeState", -1) == id && (replay || data.getLongOr("placeTick", -2) == now - 1);
+        long elapsed = continuing ? data.getLongOr("place", 0) : 0;
+        var focus = cells.get((int)Math.min(cells.size() - 1, elapsed / 1000));
+        WorkAction.look(worker, data, focus);
+        WorkDisplay.show(worker, new ItemStack(state.getBlock()));
+        elapsed += replay ? ticks : 100;
+        data.putLong("placeAt", first.asLong());
+        data.putInt("placeState", id);
+        data.putLong("placeTick", now);
+        data.putLong("place", elapsed);
+        if (elapsed < 1000L * cells.size()) return false;
+        data.remove("place");
+        data.remove("placeAt");
+        data.remove("placeState");
+        data.remove("placeTick");
+        var previous = cells.stream().map(level::getBlockState).toList();
+        for (int i = 0; i < cells.size(); i++) {
+            if (!level.setBlock(cells.get(i), state, flags)) {
+                for (int k = i - 1; k >= 0; k--) level.setBlock(cells.get(k), previous.get(k), flags);
+                return false;
+            }
+        }
+        if (!replay) {
+            var sound = state.getSoundType(level, focus, worker);
+            level.playSound(null, focus, sound.getPlaceSound(), SoundSource.BLOCKS, 1, .8f);
+            worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+            WorkDisplay.show(worker, ItemStack.EMPTY);
+        }
+        return true;
+    }
+}

@@ -113,6 +113,10 @@ public final class Worker {
                 BenchMove.advance(worker, level, data);
                 return;
             }
+            if (data.contains("stationCargo")) {
+                new Workshop(worker, level, data).advance(100);
+                return;
+            }
             if (CatchUp.run(worker, level, data)) return;
             if (data.getLongOr("resume", 0) > level.getGameTime()
                 && level.getEntity(data.getIntOr("visitor", -1)) instanceof Player player) {
