@@ -23,10 +23,12 @@ final class WalkingMap {
     private final Long2ObjectLinkedOpenHashMap<Tile> tiles = new Long2ObjectLinkedOpenHashMap<>();
     private final Map<Villager, Window> observers = new WeakHashMap<>();
     private long revision;
+    private long edits;
 
     // Куб 8 × 8 × 8 нужен только для хранения. Обход ограничен окном вокруг ног жителя.
     private static final class Tile {
         final short[] cells = new short[512];
+        final byte[] known = new byte[64];
         long changed;
     }
 
@@ -54,7 +56,9 @@ final class WalkingMap {
             int slot = index(x, y, z);
             if (tile == null || tile.cells[slot] == 0) continue;
             tile.cells[slot] = 0;
-            tile.changed = ++map.revision;
+            tile.known[slot & 63] &= (byte)~(1 << (y & 7));
+            tile.changed = ++map.edits;
+            map.revision++;
         }
     }
 
@@ -63,10 +67,11 @@ final class WalkingMap {
         var previous = observers.get(worker);
         if (previous == null) ACTIVE.put(level, this);
         boolean moved = previous == null || !previous.center().equals(center);
-        if (!moved && previous.version() == revision) return;
+        if (!moved && previous.version() == edits) return;
         int minX = center.getX() - HALF, minZ = center.getZ() - HALF, minY = center.getY() - HEIGHT;
         int maxX = minX + 7, maxZ = minZ + 7, maxY = center.getY() + HEIGHT;
         var cursor = new BlockPos.MutableBlockPos();
+        boolean nearbyEdit = false;
         for (int x = minX & ~7; x <= maxX; x += 8) {
             for (int z = minZ & ~7; z <= maxZ; z += 8) {
                 if (!level.hasChunkAt(x, z)) continue;
@@ -74,25 +79,49 @@ final class WalkingMap {
                     long id = key(x, y, z);
                     var tile = tiles.getAndMoveToLast(id);
                     if (tile == null) {
-                        if (tiles.size() >= LIMIT) tiles.removeFirst();
+                        if (tiles.size() >= LIMIT) {
+                            tiles.removeFirst();
+                            revision++;
+                        }
                         tile = new Tile();
                         tiles.put(id, tile);
                     } else if (!moved && tile.changed <= previous.version()) continue;
+                    if (!moved) nearbyEdit = true;
+                    int low = Math.max(minY, y) - y, high = Math.min(maxY, y + 7) - y;
+                    int mask = ((2 << high) - 1) & (-1 << low);
                     for (int i = Math.max(minX, x); i <= Math.min(maxX, x + 7); i++) {
                         for (int k = Math.max(minZ, z); k <= Math.min(maxZ, z + 7); k++) {
-                            for (int h = Math.max(minY, y); h <= Math.min(maxY, y + 7); h++) {
-                                int slot = index(i, h, k);
-                                if (tile.cells[slot] != 0) continue;
-                                short cell = measure(level, cursor.set(i, h, k));
-                                tile.cells[slot] = cell;
+                            int column = index(i, 0, k);
+                            int missing = mask & ~tile.known[column];
+                            if (missing == 0) continue;
+                            for (; missing != 0; missing &= missing - 1) {
+                                int bit = Integer.numberOfTrailingZeros(missing);
+                                short cell = measure(level, cursor.set(i, y + bit, k));
+                                tile.cells[column | (bit << 6)] = cell;
                                 if (cell != EMPTY) revision++;
                             }
+                            tile.known[column] |= (byte)mask;
                         }
                     }
                 }
             }
         }
-        observers.put(worker, new Window(center.immutable(), revision));
+        observers.put(worker, new Window(center.immutable(), edits));
+        if (moved || nearbyEdit) avoidFurniture(worker);
+    }
+
+    private void avoidFurniture(Villager worker) {
+        var navigation = worker.getNavigation();
+        var path = navigation.getPath();
+        if (path == null || path.isDone()) return;
+        int first = path.getNextNodeIndex();
+        for (int i = first; i < Math.min(first + HALF, path.getNodeCount()); i++) {
+            var node = path.getNode(i);
+            if (node.costMalus < 8 && cell(node.x, node.y, node.z) >> 5 == 1) {
+                navigation.recomputePath();
+                return;
+            }
+        }
     }
 
     void add(PlotLayout lot) {

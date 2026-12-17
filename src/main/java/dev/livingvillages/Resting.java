@@ -120,14 +120,15 @@ final class Resting {
         return space(level, pos, false) && level.getBlockState(pos.below()).is(Blocks.GRASS_BLOCK);
     }
 
-    private static boolean travel(Villager worker, CompoundTag data, BlockPos dest) {
+    private static boolean travel(Villager worker, CompoundTag data, java.util.Set<BlockPos> goals) {
         Activity.set(data, "going_home");
         var nav = worker.getNavigation();
         if (data.getIntOr("sleepPath", 0) >= 900) return false;
         data.putInt("sleepPath", data.getIntOr("sleepPath", 0) + 1);
-        if (!nav.isDone() && dest.equals(nav.getTargetPos()) && worker.tickCount % 40 != 0) return true;
+        if (goals.isEmpty()) return false;
+        if (!nav.isDone() && goals.contains(nav.getTargetPos()) && worker.tickCount % 40 != 0) return true;
         nav.setRequiredPathLength(80);
-        var path = nav.createPath(java.util.Set.of(dest), 0);
+        var path = nav.createPath(goals, 0);
         if (path == null || !path.canReach()) return false;
         nav.moveTo(path, Territory.speed(.8));
         return true;
@@ -155,7 +156,15 @@ final class Resting {
             if (bed.closerToCenterThan(worker.position(), 1.8) && Access.visible(worker, worker.getEyePosition(), bed)) {
                 worker.getNavigation().stop();
                 if (worker.startSleeping(bed)) return;
-            } else if (travel(worker, data, bed)) return;
+            } else {
+                var options = new java.util.HashSet<BlockPos>();
+                for (var side : Direction.Plane.HORIZONTAL) {
+                    var feet = bed.relative(side);
+                    if (Access.stand(level, feet) && Access.visible(worker,
+                        Vec3.atBottomCenterOf(feet).add(0, worker.getEyeHeight(), 0), bed)) options.add(feet);
+                }
+                if (travel(worker, data, options)) return;
+            }
         }
         if (housed) {
             var bench = new HouseSites(level, worker, data).bench();
@@ -174,7 +183,7 @@ final class Resting {
                 }
                 data.putLong("sleepFeet", spot.feet().asLong());
                 data.putInt("sleepAxis", spot.facing().get2DDataValue());
-                if (travel(worker, data, spot.feet())) return;
+                if (travel(worker, data, java.util.Set.of(spot.feet()))) return;
             }
         }
         if (!worker.onGround()) return;
