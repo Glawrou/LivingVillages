@@ -41,7 +41,7 @@ final class Plots extends SavedData {
         if (!records.contains(owner.toString()) || !data.contains("bench")) return;
         var estate = new CompoundTag();
         for (String key : List.of("plot", "bench", "tier", "wood", "rotation", "building", "target", "moving", "remove",
-            "grade", "cutCount", "earthIndex", "earthTime", "boxes", "expand", "packed", "differential", "dig")) {
+            "grade", "gradeSeed", "cutCount", "earthIndex", "earthTime", "boxes", "expand", "packed", "differential", "dig")) {
             if (data.contains(key)) estate.put(key, data.get(key).copy());
         }
         estate.putString("owner", owner.toString());

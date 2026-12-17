@@ -15,7 +15,7 @@ final class ForestrySite {
                 || DryRoute.to(worker, level, area, dest) == null)) return 0;
         var plots = Plots.of(level);
         int spots = 0, attempts = 0;
-        var sandy = new java.util.ArrayList<BlockPos>();
+        var improvable = new java.util.ArrayList<BlockPos>();
         for (long packed : Forestry.plantOrder(lot, area, wood)) {
             var column = BlockPos.of(packed);
             if (lot.near(column, 5) || !level.isLoaded(column) || !plots.plantingSpace(column)) continue;
@@ -26,14 +26,17 @@ final class ForestrySite {
                 boolean needsDirt = false;
                 for (int x = 0; x < wood.width(); x++)
                     for (int z = 0; z < wood.width(); z++)
-                        needsDirt |= Groundwork.sand(level.getBlockState(seed.offset(x, -1, z)));
-                if (needsDirt) sandy.add(seed);
-                else if (++spots == 3) break;
+                        needsDirt |= !soil(level, seed.offset(x, 0, z), wood);
+                if (needsDirt) improvable.add(seed);
+                else {
+                    plan.protectSeed(seed);
+                    if (++spots == 3) break;
+                }
             }
             if (++attempts >= 6) break;
         }
-        if (spots == 0 && !sandy.isEmpty()) {
-            plan.prepareSand(level, sandy.getFirst(), wood.width());
+        if (spots == 0 && !improvable.isEmpty()) {
+            plan.prepareSeed(level, improvable.getFirst(), wood.width());
             return 1;
         }
         return spots;
@@ -53,7 +56,7 @@ final class ForestrySite {
         for (int x = 0; x < wood.width(); x++) {
             for (int z = 0; z < wood.width(); z++) {
                 var p = seed.offset(x, 0, z);
-                if (lot.near(p, 5) || !plots.plantingSpace(p) || !preparable(level, p, wood) || level.getBlockState(p.below()).is(Blocks.WATER)
+                if (lot.near(p, 5) || !plots.plantingSpace(p) || !preparable(level, p, wood)
                     || !Territory.replaceable(level, p) || !level.canSeeSky(p) || FireResponse.nearLava(level, p)) return false;
             }
         }

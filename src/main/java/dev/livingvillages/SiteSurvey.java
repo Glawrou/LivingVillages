@@ -94,6 +94,8 @@ final class SiteSurvey {
     static void reconsider(Villager worker, ServerLevel level, CompoundTag data) {
         if (!data.contains("surveyResume") || data.contains("carryingBench")
             || !Plots.of(level).cancelSurvey(worker.getUUID(), PlotLayout.of(data))) return;
+        DirtGathering.finish(data);
+        data.remove("gradeSeed");
         data.putInt("search", data.getIntOr("surveyResume", 0));
         for (String key : new String[]{"surveyResume", "plot", "rotation", "wood", "benchTarget", "benchTicks",
             "grade", "cutCount", "earthIndex", "earthTime", "blocked"}) data.remove(key);

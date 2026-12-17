@@ -16,6 +16,7 @@ import java.util.List;
 final class Groundwork {
     private static final int MAX_EDITS = 96;
     private final List<BlockPos> cuts = new ArrayList<>();
+    private BlockPos plantingSpot;
     private final List<BlockPos> fills = new ArrayList<>();
 
     static boolean soil(BlockState state) {
@@ -59,19 +60,51 @@ final class Groundwork {
             }
         }
         if (FireResponse.nearLava(level, layout.bench())) return null;
-        plan.fills.sort(java.util.Comparator.comparingInt(p -> p.distManhattan(bench)));
+        plan.orderFromShore(level, bench);
         return plan;
+    }
+
+    private void orderFromShore(ServerLevel level, BlockPos bench) {
+        if (fills.size() < 2) return;
+        fills.sort(java.util.Comparator.comparingInt(p -> p.distManhattan(bench)));
+        var pending = new java.util.LinkedHashSet<>(fills);
+        fills.clear();
+        while (!pending.isEmpty()) {
+            var edge = new ArrayList<BlockPos>();
+            for (var p : pending) {
+                for (var side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                    var neighbor = p.relative(side);
+                    if (pending.contains(neighbor) || !level.isLoaded(neighbor)) continue;
+                    if (fills.contains(neighbor) || Access.stand(level, neighbor.above())) {
+                        edge.add(p);
+                        break;
+                    }
+                }
+            }
+            if (edge.isEmpty()) {
+                fills.addAll(pending);
+                break;
+            }
+            pending.removeAll(edge);
+            fills.addAll(edge);
+        }
     }
 
     int shortage(int available) {
         return Math.max(0, fills.size() - cuts.size() - available);
     }
 
-    void prepareSand(ServerLevel level, BlockPos seed, int width) {
+    void protectSeed(BlockPos seed) {
+        if (plantingSpot == null) plantingSpot = seed;
+    }
+
+    void prepareSeed(ServerLevel level, BlockPos seed, int width) {
+        protectSeed(seed);
         for (int x = 0; x < width; x++) {
             for (int z = 0; z < width; z++) {
                 var ground = seed.offset(x, -1, z);
-                if (sand(level.getBlockState(ground))) fills.add(ground);
+                var state = level.getBlockState(ground);
+                if (sand(state) || state.is(Blocks.WATER)) fills.add(ground);
             }
         }
     }
@@ -82,6 +115,7 @@ final class Groundwork {
 
     void save(CompoundTag data) {
         if (cost() == 0) return;
+        if (plantingSpot != null) data.putLong("gradeSeed", plantingSpot.asLong());
         var jobs = new long[cost()];
         int index = 0;
         for (var pos : cuts) jobs[index++] = pos.asLong();
@@ -109,12 +143,12 @@ final class Groundwork {
             return;
         }
         var area = Territory.around(plot);
-        if (!cutting && worker.getInventory().countItem(Blocks.DIRT.asItem()) == 0) {
-            DirtGathering.advance(worker, level, data, area, ticks);
-            return;
-        }
         if (!cutting && !PlotLayout.of(data).contains(pos) && !Plots.of(level).plantingSpace(pos)) {
             next(data, index, jobs.length);
+            return;
+        }
+        if (!cutting && DirtGathering.needed(worker, level, data, jobs.length - index)) {
+            DirtGathering.advance(worker, level, data, area, ticks);
             return;
         }
         var standBy = cutting ? pos : pos.above();
@@ -160,6 +194,8 @@ final class Groundwork {
         if (index + 1 < length) data.putInt("earthIndex", index + 1);
         else {
             data.remove("grade");
+            data.remove("gradeSeed");
+            DirtGathering.finish(data);
             data.remove("cutCount");
             data.remove("earthIndex");
             data.putString("task", "idle");

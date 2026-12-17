@@ -8,10 +8,28 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
-/** Ищет открытый грунт от ближних уступов к дальним, не загружая чанки и не затрагивая участки. */
+/** Ищет открытый грунт по спирали от центра участка, не загружая чанки и не затрагивая участки. */
 final class DirtGathering {
     private static final int RANGE = 32;
     private static final int SIDE = RANGE * 2 + 1;
+
+    static boolean needed(Villager worker, ServerLevel level, CompoundTag data, int remaining) {
+        int held = worker.getInventory().countItem(Blocks.DIRT.asItem());
+        if (held == 0) data.putInt("dirtBatch", Math.min(remaining, 8));
+        if (held >= data.getIntOr("dirtBatch", 0) || held > 0 && level.getGameTime() < data.getLongOr("dirtRetry", 0)) {
+            data.remove("dirtBatch");
+            reset(data);
+            return false;
+        }
+        return true;
+    }
+
+    static void finish(CompoundTag data) {
+        reset(data);
+        data.remove("dirtBatch");
+        data.remove("dirtScan");
+        data.remove("dirtRetry");
+    }
 
     static void advance(Villager worker, ServerLevel level, CompoundTag data, Territory area, long ticks) {
         long now = level.getGameTime();
@@ -19,13 +37,14 @@ final class DirtGathering {
             Activity.set(data, "waiting_dirt");
             return;
         }
+        data.remove("blocked");
         Activity.set(data, "finding_dirt");
         if (!data.contains("dirtSource")) {
             find(worker, level, data, area);
             return;
         }
         var pos = BlockPos.of(data.getLongOr("dirtSource", 0));
-        if (!usable(level, pos) || now > data.getLongOr("dirtUntil", 0)
+        if (!usable(level, data, pos) || now > data.getLongOr("dirtUntil", 0)
             || !Plots.of(level).claim(worker.getUUID(), pos, now)) {
             reset(data);
             return;
@@ -54,7 +73,11 @@ final class DirtGathering {
         data.remove("dirtUntil");
     }
 
-    private static boolean usable(ServerLevel level, BlockPos pos) {
+    private static boolean usable(ServerLevel level, CompoundTag data, BlockPos pos) {
+        if (data.contains("gradeSeed")) {
+            var seed = BlockPos.of(data.getLongOr("gradeSeed", 0));
+            if (seed.atY(pos.getY()).distSqr(pos) <= 2) return false;
+        }
         if (!level.isLoaded(pos) || !Groundwork.soil(level.getBlockState(pos))
             || !level.getBlockState(pos.below()).isSolidRender()
             || !SiteClearance.vegetation(level.getBlockState(pos.above()))
@@ -73,7 +96,7 @@ final class DirtGathering {
             var column = Territory.spiral(center, cursor++);
             if (!area.contains(column) || !level.isLoaded(column)) continue;
             var pos = Territory.surface(level, column.getX(), column.getZ()).below();
-            if (Math.abs(pos.getY() - center.getY()) > 6 || !usable(level, pos)) continue;
+            if (Math.abs(pos.getY() - center.getY()) > 6 || !usable(level, data, pos)) continue;
             var path = DryRoute.to(worker, level, area, pos);
             if (path != null && Plots.of(level).claim(worker.getUUID(), pos, level.getGameTime())) {
                 data.putLong("dirtSource", pos.asLong());
