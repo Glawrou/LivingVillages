@@ -145,7 +145,13 @@ record Territory(int x, int z) {
 
     static boolean settle(Villager worker, ServerLevel level, CompoundTag data) {
         if (data.contains("plot")) return true;
-        var bench = BlockPos.of(data.getLongOr("bench", worker.blockPosition().asLong()));
+        if (!data.contains("bench")) {
+            worker.getBrain().getMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE)
+                .filter(site -> site.dimension().equals(level.dimension()))
+                .ifPresent(site -> data.putLong("bench", site.pos().asLong()));
+            if (!data.contains("bench")) return false;
+        }
+        var bench = BlockPos.of(data.getLongOr("bench", 0));
         if (!level.isLoaded(bench) || !level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) return false;
         return SiteSurvey.advance(worker, level, data, bench);
     }
@@ -194,6 +200,10 @@ record Territory(int x, int z) {
             && !bench.equals(dest) && "oak".equals(data.getStringOr("wood", ""))) data.putString("wood", "spruce");
         if (bench.equals(dest)) return true;
         if (!level.isLoaded(bench)) return false;
-        return !level.getBlockState(bench).is(Blocks.CRAFTING_TABLE) || BenchMove.request(data, dest);
+        if (!level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) {
+            data.remove("surveyResume");
+            return true;
+        }
+        return BenchMove.request(data, dest);
     }
 }

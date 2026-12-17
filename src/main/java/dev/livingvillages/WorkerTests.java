@@ -147,6 +147,23 @@ final class WorkerTests {
         });
     }
 
+    private static void carry(GameTestHelper helper, net.minecraft.world.entity.npc.villager.Villager worker,
+                              net.minecraft.nbt.CompoundTag data) {
+        var level = helper.getLevel();
+        var source = net.minecraft.core.BlockPos.of(data.getLongOr("bench", 0));
+        var target = net.minecraft.core.BlockPos.of(data.getLongOr("benchTarget", 0));
+        helper.assertTrue(data.contains("benchTarget") && level.getBlockState(source).is(Blocks.CRAFTING_TABLE)
+            && !level.getBlockState(target).is(Blocks.CRAFTING_TABLE), "Moved a remote table");
+        for (var pos : java.util.List.of(source, target)) {
+            var path = DryRoute.to(worker, level, Territory.around(PlotLayout.of(data).origin()), pos);
+            helper.assertTrue(path != null, "No dry approach to " + pos);
+            var feet = path.getTarget();
+            worker.setPos(feet.getX() + .5, feet.getY(), feet.getZ() + .5);
+            for (int i = 0; i < (pos.equals(source) ? 20 : 10); i++) BenchMove.advance(worker, level, data);
+            helper.assertTrue(data.contains("carryingBench") == pos.equals(source), "Wrong table cargo");
+        }
+    }
+
     private static void build(GameTestHelper helper) {
         var level = helper.getLevel();
         var worker = helper.spawn(EntityTypes.VILLAGER, 3, 1, 3);
@@ -156,11 +173,17 @@ final class WorkerTests {
         data.putLong("plot", origin.asLong());
         var lot = PlotLayout.of(data);
         var oldBench = origin.offset(4, 0, 4);
+        for (int x = -1; x <= 9; x++) {
+            for (int z = -1; z <= 11; z++)
+                level.setBlockAndUpdate(origin.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState());
+        }
+        worker.setPos(oldBench.getX() + 1.5, oldBench.getY(), oldBench.getZ() + .5);
         level.setBlockAndUpdate(oldBench, Blocks.CRAFTING_TABLE.defaultBlockState());
         level.setBlockAndUpdate(lot.bench().below(), Blocks.GRASS_BLOCK.defaultBlockState());
         level.setBlockAndUpdate(lot.bench(), Blocks.SNOW.defaultBlockState());
         data.putLong("bench", oldBench.asLong());
         Territory.moveBench(worker, level, data, origin);
+        carry(helper, worker, data);
         helper.assertTrue(level.getBlockState(lot.bench()).is(Blocks.CRAFTING_TABLE)
             && level.getBlockState(oldBench).isAir(), "Snow blocked bench");
         new HouseSites(level, worker, data).placeChest(lot.store(), null);
@@ -193,6 +216,11 @@ final class WorkerTests {
             }
             helper.assertTrue(house.advance(2000), "Blocked at " + pos);
         }
+        house.advance(2000);
+        data.remove("replay");
+        worker.setPos(lot.bench().getX() + .5, lot.bench().getY(), lot.bench().getZ() + 1.5);
+        carry(helper, worker, data);
+        data.putBoolean("replay", true);
         house.advance(2000);
         helper.assertTrue(data.getIntOr("tier", 0) == 1 && stock.isEmpty(), "House material balance");
         var sites = new HouseSites(level, worker, data);

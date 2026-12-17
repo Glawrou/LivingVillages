@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Workers now return with the table before leveling the yard. If the site or path becomes blocked before pickup, they release the new plot and resume scouting. Updated the construction game test for physical transfers.
+
 - Workers scout up to three nearby locations, pause to inspect them and return to the original table. They favor short walks, less leveling and more usable planting spots. Updated the design and project map.
 
 - Workers walk up to the crafting table, take it down, carry it visibly and place it from close range. The same steps apply to house upgrades and survive a world reload.

@@ -30,6 +30,8 @@ final class SiteSurvey {
             if (!DryRoute.approach(worker, level, Territory.around(source), source)) return false;
             data.remove("survey");
             if (survey.contains("best") && settle(worker, level, data, source, survey.getCompoundOrEmpty("best"))) {
+                if (data.getLongOr("bench", 0) != PlotLayout.of(data).bench().asLong())
+                    data.putInt("surveyResume", cursor);
                 data.remove("search");
                 data.remove("searchAfter");
                 return true;
@@ -56,6 +58,15 @@ final class SiteSurvey {
         survey.put("visit", visit);
         survey.putInt("remaining", 400);
         return false;
+    }
+
+    static void reconsider(Villager worker, ServerLevel level, CompoundTag data) {
+        if (!data.contains("surveyResume") || data.contains("carryingBench")
+            || !Plots.of(level).cancelSurvey(worker.getUUID(), PlotLayout.of(data))) return;
+        data.putInt("search", data.getIntOr("surveyResume", 0));
+        for (String key : new String[]{"surveyResume", "plot", "rotation", "wood", "benchTarget", "benchTicks",
+            "grade", "cutCount", "earthIndex", "earthTime", "blocked"}) data.remove(key);
+        data.putString("task", "idle");
     }
 
     private static Wood localWood(ServerLevel level, PlotLayout lot) {

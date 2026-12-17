@@ -35,6 +35,7 @@ final class BenchMove {
         }
         WorkAction.look(worker, data, target);
         if (!carrying && !level.getBlockState(source).is(Blocks.CRAFTING_TABLE)) {
+            data.remove("surveyResume");
             data.remove("benchTarget");
             data.remove("benchTicks");
             return;
@@ -43,6 +44,7 @@ final class BenchMove {
             || (dest.equals(PlotLayout.of(data).bench())
                 && !ForestrySite.soil(level, dest, new Wood(data.getStringOr("wood", "oak"))))) {
             data.putString("blocked", "bench site blocked");
+            if (level.isLoaded(dest)) SiteSurvey.reconsider(worker, level, data);
             data.remove("benchTicks");
             return;
         }
@@ -56,6 +58,7 @@ final class BenchMove {
             var route = DryRoute.to(worker, level, area, dest);
             if (route == null) {
                 data.putString("blocked", "no dry path");
+                SiteSurvey.reconsider(worker, level, data);
                 return;
             }
             var state = level.getBlockState(source);
@@ -73,6 +76,7 @@ final class BenchMove {
         if (!level.setBlockAndUpdate(dest, table)) return;
         data.remove("benchTarget");
         data.remove("carryingBench");
+        data.remove("surveyResume");
         data.remove("blocked");
         new HouseSites(level, worker, data).bind(dest);
         WorkDisplay.show(worker, ItemStack.EMPTY);

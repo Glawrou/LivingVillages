@@ -170,6 +170,21 @@ final class WalkingMap {
         revision++;
     }
 
+    void remove(PlotLayout lot) {
+        var zone = homes.remove(lot.origin().asLong());
+        if (zone == null) return;
+        for (int x = lot.minX() & ~7; x <= lot.maxX(); x += 8) {
+            for (int z = lot.minZ() & ~7; z <= lot.maxZ(); z += 8) {
+                long id = key(x, 0, z);
+                var nearby = zones.get(id);
+                if (nearby == null) continue;
+                nearby.remove(zone);
+                if (nearby.isEmpty()) zones.remove(id);
+            }
+        }
+        revision++;
+    }
+
     private int zoneScore(int x, int y, int z) {
         var nearby = zones.get(key(x, 0, z));
         if (nearby == null) return 0;

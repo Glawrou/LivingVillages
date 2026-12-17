@@ -112,6 +112,15 @@ final class Plots extends SavedData {
         return true;
     }
 
+    boolean cancelSurvey(UUID owner, PlotLayout lot) {
+        if (!owns(owner, lot.origin())) return false;
+        records.remove(owner.toString());
+        turns().remove(owner.toString());
+        walking.remove(lot);
+        setDirty();
+        return true;
+    }
+
     boolean protectedAt(BlockPos pos) {
         for (String key : records.keySet()) {
             if (key.startsWith("vacant:") || key.equals("turns")) continue;
