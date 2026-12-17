@@ -35,11 +35,15 @@ final class Workshop implements Economy {
         wood = new Wood(data.getStringOr("wood", "oak"));
     }
 
+    private boolean unavailable(BlockPos pos) {
+        return data.getCompoundOrEmpty("storeRetries").getLongOr(Long.toString(pos.asLong()), 0) > level.getGameTime();
+    }
+
     private BlockPos chooseStore(boolean depositing) {
         BlockPos best = null;
         double score = Double.NEGATIVE_INFINITY;
         for (var pos : sites.stores()) {
-            if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof ChestBlockEntity box)
+            if (unavailable(pos) || !level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof ChestBlockEntity box)
                 || !worker.getStringUUID().equals(box.getPersistentData().getStringOr("livingvillages", ""))) continue;
             double rank = -pos.distToCenterSqr(worker.position());
             if (data.getLongOr("route", Long.MIN_VALUE) == pos.asLong()) rank += 100;
@@ -60,13 +64,24 @@ final class Workshop implements Economy {
                 score = rank;
             }
         }
-        return best == null ? store : best;
+        return best;
     }
 
     private boolean visitStore(boolean depositing) {
         Activity.set(data, depositing ? "depositing" : "collecting");
-        store = chooseStore(depositing);
-        return Access.reach(worker, data, store);
+        var selected = chooseStore(depositing);
+        if (selected == null) {
+            Activity.set(data, "waiting_storage");
+            return false;
+        }
+        store = selected;
+        if (Access.reach(worker, data, store)) return true;
+        if (data.getLongOr("unreachable", Long.MIN_VALUE) == store.asLong()) {
+            var retries = data.getCompoundOrEmpty("storeRetries");
+            retries.putLong(Long.toString(store.asLong()), level.getGameTime() + 100);
+            data.put("storeRetries", retries);
+        }
+        return false;
     }
 
     private int targetStock(net.minecraft.world.item.Item item, int boxes) {
@@ -203,7 +218,13 @@ final class Workshop implements Economy {
             if (data.getBooleanOr("full", false)) return true;
         }
         if (!data.contains("crafting")) {
-            if (!visitStore(false)) return true;
+            if (!visitStore(false)) {
+                if (!"waiting_storage".equals(Activity.action(data)) || data.contains("building")
+                    || !bag.canAddItem(new ItemStack(wood.block("log")))) return true;
+                // Нет доступа к складу. Разрешены только задачи, которым не нужны его предметы.
+                data.remove("unreachable");
+                return stocked(chest);
+            }
             Equipment.visit(chest, data);
             if (rebuild.advance(buildingTicks)) return true;
         }
@@ -217,6 +238,10 @@ final class Workshop implements Economy {
             return true;
         }
         data.remove("crafting");
+        return stocked(chest);
+    }
+
+    private boolean stocked(Container chest) {
         int reserve = targetStock(wood.block("log").asItem(), chest.getContainerSize() / 27);
         int next = Equipment.nextTier(data);
         int leaves = Integer.getInteger("livingvillages.stock", 8);

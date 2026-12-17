@@ -51,6 +51,8 @@ final class HomeEntry {
         }
         var nav = worker.getNavigation();
         boolean near = feet.equals(doorPos) || outside.closerToCenterThan(worker.position(), 1.05);
+        double lateral = inward.getAxis() == Direction.Axis.X
+            ? worker.getZ() - doorPos.getZ() - .5 : worker.getX() - doorPos.getX() - .5;
         if (near && !door.isOpen(state)) {
             door.setOpen(worker, level, state, doorPos, true);
             data.putLong("opened", doorPos.asLong());
@@ -59,7 +61,8 @@ final class HomeEntry {
         if (near && Access.stand(level, inside)) {
             // На пороге не ждём полного пути до сундука. Движение сохраняет обычную коллизию.
             nav.stop();
-            var center = Vec3.atBottomCenterOf(inside);
+            // Сначала выравниваемся перед узким проёмом, чтобы не упираться в косяк.
+            var center = Vec3.atBottomCenterOf(!feet.equals(doorPos) && Math.abs(lateral) > .16 ? outside : inside);
             worker.getMoveControl().setWantedPosition(center.x, center.y, center.z, Territory.speed(speed));
         } else if (nav.isDone() || !destination.equals(nav.getTargetPos())) {
             nav.setRequiredPathLength(80);

@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Line up before crossing narrow doors. Retry each inaccessible chest after five seconds and allow forestry with free bag space while collection is blocked.
+
 - Use the same doorway for sleep and shelter. Go indoors in the evening or during rainy leisure. Start sleep at nightfall in rain, prevent thunder or apple collection from blocking sleep, and retry temporary route failures before sleeping outdoors. Updated design and roadmap.
 
 - Route home visits through the rotated entrance, open the door from the landing and cross the threshold before looking for a workstation. Count movement around walls as progress. Updated the source map.
