@@ -19,6 +19,15 @@ public final class Worker {
         return LivingVillages.isWorker(worker);
     }
 
+    /** Возвращает дополнительную стоимость шага от нуля до 1,54 для поиска пути.
+     * @param level серверное измерение
+     * @param feet клетка на уровне ног
+     * @return штраф за менее предпочтительную поверхность
+     */
+    public static float walkingCost(ServerLevel level, net.minecraft.core.BlockPos feet) {
+        return (100 - Plots.of(level).walking().score(level, feet)) / 65f;
+    }
+
     static CompoundTag state(Villager worker, ServerLevel level) {
         CompoundTag root = worker.getPersistentData();
         if (!root.contains("livingvillages")) {
@@ -84,6 +93,7 @@ public final class Worker {
             WorkDisplay.expire(worker, level.getGameTime());
             Workshop.close(worker, level, data);
             Territory.doors(worker, level, data);
+            Territory.climb(worker);
             CatchUp.snapshot(data, level.getGameTime(), level.getOverworldClockTime(), Routine.profile(worker, data),
                 level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.RANDOM_TICK_SPEED));
             if (FireResponse.react(worker, level, data)) return;

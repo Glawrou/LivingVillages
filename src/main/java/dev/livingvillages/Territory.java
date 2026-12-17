@@ -35,6 +35,18 @@ record Territory(int x, int z) {
         return p.getX() >= x && p.getX() < x + 48 && p.getZ() >= z && p.getZ() < z + 48;
     }
 
+    static void climb(Villager worker) {
+        var path = worker.getNavigation().getPath();
+        if (path == null || path.isDone() || !worker.onClimbable()) return;
+        var step = path.getNextNodePos();
+        double dy = step.getY() - worker.getY();
+        if (dy > .08) worker.getJumpControl().jump();
+        if (dy < -.08 && step.getX() == worker.getBlockX() && step.getZ() == worker.getBlockZ()) {
+            var motion = worker.getDeltaMovement();
+            worker.setDeltaMovement(motion.x, -.12, motion.z);
+        }
+    }
+
     static void doors(Villager worker, ServerLevel level, CompoundTag data) {
         var feet = worker.blockPosition();
         var path = worker.getNavigation().getPath();

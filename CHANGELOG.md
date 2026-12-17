@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Share a bounded five-second terrain cache per dimension. Prefer reserved roads, dirt paths, stairs and ladders in worker pathfinding. Penalize walking along house walls. Added vertical path steps and movement on clear ladders.
+
 - Pick up accessible loose items within three blocks, or nine during leisure walks. Respect pickup delays, ownership and bag capacity. Explore different sectors, pause to look around and resume the walk after pickup. Added activity translations.
 
 - Track doors even when already open and close them after the passage clears. Leave powered doors alone. Label workstations, sleeping spots and personal or temporary chests in the F6 view.

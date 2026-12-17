@@ -1,0 +1,58 @@
+package dev.livingvillages.mixin;
+
+import dev.livingvillages.Worker;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.pathfinder.*;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/** Изменяет только доступные шаги работников, сохраняя запреты и опасности Minecraft. */
+@Mixin(WalkNodeEvaluator.class)
+abstract class WorkerPathMixin extends NodeEvaluator {
+    @Unique
+    private boolean livingvillages$ladderSpace(ServerLevel level, BlockPos pos) {
+        if (!level.isLoaded(pos)) return false;
+        var state = level.getBlockState(pos);
+        var head = level.getBlockState(pos.above());
+        return (state.is(Blocks.LADDER) || state.isAir() && level.getBlockState(pos.below()).is(Blocks.LADDER))
+            && (head.isAir() || head.is(Blocks.LADDER)) && state.getFluidState().isEmpty() && head.getFluidState().isEmpty();
+    }
+
+    @Inject(method = "getPathTypeOfMob", at = @At("RETURN"), cancellable = true)
+    private void livingvillages$access(PathfindingContext context, int x, int y, int z, Mob entity,
+                                        CallbackInfoReturnable<PathType> result) {
+        if (entity instanceof Villager v && Worker.matches(v) && v.level() instanceof ServerLevel level
+            && result.getReturnValue() == PathType.OPEN && livingvillages$ladderSpace(level, new BlockPos(x, y, z)))
+            result.setReturnValue(PathType.WALKABLE);
+    }
+
+    @Inject(method = "getNeighbors", at = @At("RETURN"), cancellable = true)
+    private void livingvillages$steps(Node[] neighbors, Node current, CallbackInfoReturnable<Integer> result) {
+        if (!(mob instanceof Villager v) || !Worker.matches(v) || !(v.level() instanceof ServerLevel level)) return;
+        int count = result.getReturnValue();
+        var pos = current.asBlockPos();
+        if (livingvillages$ladderSpace(level, pos)) {
+            for (int dy = -1; dy <= 1; dy += 2) {
+                var next = pos.above(dy);
+                if (count >= neighbors.length || !livingvillages$ladderSpace(level, next)) continue;
+                var node = getNode(next);
+                if (node.closed || node.costMalus < 0) continue;
+                node.type = PathType.WALKABLE;
+                neighbors[count++] = node;
+            }
+        }
+        for (int i = 0; i < count; i++) {
+            var node = neighbors[i];
+            if (node.type == PathType.WALKABLE && node.costMalus >= 0)
+                node.costMalus = Math.max(node.costMalus, Worker.walkingCost(level, node.asBlockPos()));
+        }
+        result.setReturnValue(count);
+    }
+}
