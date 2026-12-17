@@ -135,10 +135,48 @@ final class HouseSites {
         return true;
     }
 
+    private void loadChest(ChestBlockEntity box, CompoundTag saved) {
+        box.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
+            net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), saved));
+        BlockPlacement.markChest(level, worker, box.getBlockPos());
+    }
+
+    private boolean collectYardChest(BlockPos target) {
+        if (data.contains("yardCargo")) return true;
+        var source = layout.store();
+        if (inUse(source) || !(inventory() instanceof ChestBlockEntity box)) return false;
+        if (!data.getBooleanOr("replay", false)) {
+            Activity.set(data, "breaking_chest");
+            var area = Territory.around(layout.origin());
+            if (!DryRoute.approach(worker, level, area, source)) {
+                data.remove("chestBreak");
+                return false;
+            }
+            WorkAction.look(worker, data, source);
+            int elapsed = data.getIntOr("chestBreak", 0) + 1;
+            data.putInt("chestBreak", elapsed);
+            if (elapsed < 20) return false;
+            data.remove("chestBreak");
+            if (!Access.visible(worker, worker.getEyePosition(), target)
+                && DryRoute.to(worker, level, area, target) == null) return false;
+        }
+        var saved = box.saveWithoutMetadata(level.registryAccess());
+        var previous = level.getBlockState(source);
+        box.clearContent();
+        if (!level.setBlockAndUpdate(source, Blocks.AIR.defaultBlockState())) {
+            loadChest(box, saved);
+            return false;
+        }
+        data.put("yardCargo", saved);
+        WorkAction.broken(worker, data, source, previous);
+        return true;
+    }
+
     boolean install(Blueprint plan, Container supplies, long ticks) {
         var destination = layout.origin().offset(plan.table().offset());
         if (!level.isLoaded(destination)) return false;
-        if (home == null && (inventory() == null || supplies.getContainerSize() != 27)) return false;
+        if (home == null && !data.contains("yardCargo") && (inventory() == null || supplies.getContainerSize() != 27))
+            return false;
         int packed = data.getIntOr("packed", 1);
         int extra = plan.chests().size() - packed;
         int fitted = data.getIntOr("fitted", 0);
@@ -153,6 +191,7 @@ final class HouseSites {
             } else if (!Territory.replaceable(level, pos)) return false;
         }
         if (!retained(plan.table(), plan) && !relocateTable(layout.bench(), destination)) return false;
+        if (home == null && !collectYardChest(layout.origin().offset(plan.chests().getFirst().offset()))) return false;
         int reusable = packed;
         for (var part : plan.chests()) if (retained(part, plan)) reusable--;
         for (int i = 0; i < plan.chests().size(); i++) {
@@ -169,9 +208,8 @@ final class HouseSites {
         }
         if (home == null) {
             var pos = layout.origin().offset(plan.chests().getFirst().offset());
-            var dest = (ChestBlockEntity)level.getBlockEntity(pos);
-            if (!Rebuild.transfer(supplies, dest) || !level.setBlockAndUpdate(layout.store(), Blocks.AIR.defaultBlockState()))
-                return false;
+            loadChest((ChestBlockEntity)level.getBlockEntity(pos), data.getCompoundOrEmpty("yardCargo"));
+            data.remove("yardCargo");
         }
         data.remove("fitted");
         data.remove("packed");

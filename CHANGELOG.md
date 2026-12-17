@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Workers pick up the yard chest before carrying it into their first house. The contents travel with the worker, survive reloads and return to the placed chest.
+
 - Ground filling, covering lava and planting now use the same ten-tick placement action. Updated the design and the timing in planting and grading fixtures.
 
 - House construction, repairs and temporary storage use the common placement action. Workers place chests one at a time and save their progress across reloads.

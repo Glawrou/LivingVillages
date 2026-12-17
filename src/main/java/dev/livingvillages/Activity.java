@@ -37,7 +37,8 @@ final class Activity {
         }
         if (data.contains("carryingBench")) next.remove("bench");
         if (data.contains("plot")) {
-            if (data.contains("boxes")) {
+            if (data.contains("yardCargo")) next.putLongArray("stores", new long[0]);
+            else if (data.contains("boxes")) {
                 long[] boxes = new long[TemporaryStorage.count(data)];
                 for (int i = 0; i < boxes.length; i++) boxes[i] = TemporaryStorage.position(data, i).asLong();
                 next.putLongArray("stores", boxes);

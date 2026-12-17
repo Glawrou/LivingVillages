@@ -204,6 +204,9 @@ final class Workshop implements Economy {
             if (chest != null && !visitStore(false)) return true;
             return restore(all, bench, true, workTicks);
         }
+        if (data.contains("yardCargo")) {
+            return new Construction(worker, level, data, new net.minecraft.world.SimpleContainer(27)).advance(buildingTicks);
+        }
         if (chest == null) return restore(bag, store, false, workTicks);
         boolean full = data.getBooleanOr("full", false);
         var rebuild = new Rebuild(worker, level, data, chest);
