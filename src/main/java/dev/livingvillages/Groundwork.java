@@ -14,11 +14,11 @@ import java.util.List;
 
 /** Подготавливает ровное основание из грунта, добытого на том же участке. */
 final class Groundwork {
-    private static final int MAX_EDITS = 48;
+    private static final int MAX_EDITS = 96;
     private final List<BlockPos> cuts = new ArrayList<>();
     private final List<BlockPos> fills = new ArrayList<>();
 
-    private static boolean soil(BlockState state) {
+    static boolean soil(BlockState state) {
         return state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK);
     }
 
@@ -27,31 +27,53 @@ final class Groundwork {
     }
 
     static Groundwork inspect(ServerLevel level, PlotLayout layout, BlockPos bench, int available) {
+        var plan = survey(level, layout, bench);
+        return plan != null && plan.shortage(available) == 0 ? plan : null;
+    }
+
+    static boolean sand(BlockState state) {
+        return state.is(Blocks.SAND) || state.is(Blocks.RED_SAND);
+    }
+
+    static Groundwork survey(ServerLevel level, PlotLayout layout, BlockPos bench) {
         var plan = new Groundwork();
         for (int x = 0; x < PlotLayout.SIZE; x++) {
             for (int z = -1; z < PlotLayout.SIZE + PlotLayout.CELL; z++) {
                 var p = layout.at(x, 0, z);
                 var top = level.getBlockState(p);
                 var below = level.getBlockState(p.below());
-                if (!level.getFluidState(p).isEmpty() || !level.getFluidState(p.below()).isEmpty()
-                    || !SiteClearance.vegetation(level.getBlockState(p.above()))) return null;
-                if (p.equals(bench) && below.isSolidRender()) continue;
-                if (z == -1) {
-                    if (!SiteClearance.vegetation(top) || !below.isSolidRender()) return null;
+                if (!SiteClearance.vegetation(level.getBlockState(p.above()))) return null;
+                if (p.equals(bench) && below.isSolidRender()) {
+                    if (p.equals(layout.bench()) && sand(below)) return null;
                     continue;
                 }
                 if (!SiteClearance.vegetation(top)) {
-                    if (!soil(top) || !below.isSolidRender()) return null;
+                    if (!soil(top) || !below.isSolidRender() || p.equals(layout.bench())) return null;
                     plan.cuts.add(p);
-                } else if (!below.isSolidRender()) {
-                    if (!below.isAir() || !level.getBlockState(p.below(2)).isSolidRender()) return null;
-                    plan.fills.add(p.below());
                 }
+                if (below.is(Blocks.WATER) || below.isAir() && level.getBlockState(p.below(2)).isSolidRender()) {
+                    plan.fills.add(p.below());
+                } else if (!below.isSolidRender() || !below.getFluidState().isEmpty()) return null;
+                else if (p.equals(layout.bench()) && sand(below)) plan.fills.add(p.below());
                 if (plan.cost() > MAX_EDITS) return null;
             }
         }
         if (FireResponse.nearLava(level, layout.bench())) return null;
-        return plan.fills.size() <= plan.cuts.size() + available ? plan : null;
+        plan.fills.sort(java.util.Comparator.comparingInt(p -> p.distManhattan(bench)));
+        return plan;
+    }
+
+    int shortage(int available) {
+        return Math.max(0, fills.size() - cuts.size() - available);
+    }
+
+    void prepareSand(ServerLevel level, BlockPos seed, int width) {
+        for (int x = 0; x < width; x++) {
+            for (int z = 0; z < width; z++) {
+                var ground = seed.offset(x, -1, z);
+                if (sand(level.getBlockState(ground))) fills.add(ground);
+            }
+        }
     }
 
     int cost() {
@@ -82,11 +104,34 @@ final class Groundwork {
             next(data, index, jobs.length);
             return;
         }
-        if (cutting ? !soil(state) : !state.isAir()) {
+        if (cutting ? !soil(state) : !(state.isAir() || state.is(Blocks.WATER) || sand(state))) {
             data.putString("blocked", "terrain");
             return;
         }
-        if (!Territory.around(plot).approach(worker, pos, 1)) return;
+        var area = Territory.around(plot);
+        if (!cutting && worker.getInventory().countItem(Blocks.DIRT.asItem()) == 0) {
+            DirtGathering.advance(worker, level, data, area, ticks);
+            return;
+        }
+        if (!cutting && !PlotLayout.of(data).contains(pos) && !Plots.of(level).plantingSpace(pos)) {
+            next(data, index, jobs.length);
+            return;
+        }
+        var standBy = cutting ? pos : pos.above();
+        if (!data.getBooleanOr("replay", false) && !DryRoute.approach(worker, level, area, standBy)) {
+            if (!cutting && worker.tickCount % 40 == 0 && worker.getNavigation().isDone()
+                && DryRoute.to(worker, level, area, standBy) == null) {
+                // Подсыпаем от доступного берега, затем возвращаемся к дальним клеткам.
+                System.arraycopy(jobs, index + 1, jobs, index, jobs.length - index - 1);
+                jobs[jobs.length - 1] = pos.asLong();
+                data.putLongArray("grade", jobs);
+                data.remove("earthTime");
+                data.putString("blocked", "no dry approach");
+            }
+            return;
+        }
+        WorkAction.look(worker, data, pos);
+        if (!cutting) WorkDisplay.show(worker, new net.minecraft.world.item.ItemStack(Blocks.DIRT));
         long duration = cutting ? Math.round(Math.ceil(30 * state.getDestroySpeed(level, pos))) * 100 : 2000;
         long progress = ticks + data.getLongOr("earthTime", 0);
         data.putLong("earthTime", Math.min(progress, duration));
@@ -96,10 +141,15 @@ final class Groundwork {
             data.putString("blocked", cutting ? "full" : "dirt");
             return;
         }
+        if (sand(state) && !stock.add(Block.getDrops(state, level, pos, null))) {
+            data.putString("blocked", "full");
+            return;
+        }
         var replacement = cutting ? Blocks.AIR : Blocks.DIRT;
         if (stock.commit(() -> level.getBlockState(pos) == state
             && level.setBlock(pos, replacement.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS))) {
-            if (!data.getBooleanOr("replay", false)) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+            if (cutting || sand(state)) WorkAction.broken(worker, data, pos, state);
+            else if (!data.getBooleanOr("replay", false)) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
             next(data, index, jobs.length);
         }
     }

@@ -134,7 +134,7 @@ public final class Worker {
             Activity.set(data, "searching");
             if (!Territory.settle(worker, level, data)) return;
             var plot = net.minecraft.core.BlockPos.of(data.getLongOr("plot", 0));
-            if ((data.contains("surveyResume") || !data.contains("grade")) && !Territory.moveBench(worker, level, data, plot)) return;
+            if (!data.contains("grade") && !Territory.moveBench(worker, level, data, plot)) return;
             economy(worker, level, data, Needs.speed(data));
         } finally {
             Activity.publish(worker, state(worker, level));

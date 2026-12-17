@@ -61,6 +61,7 @@ final class CatchUp {
     }
 
     static boolean run(Villager worker, ServerLevel level, CompoundTag data) {
+        if (data.contains("grade")) return false;
         long pending = data.getLongOr("pending", 0);
         if ((pending <= 0 && !data.contains("growthQueue")) || !data.contains("plot")) return false;
         if (data.getIntOr("tier", 0) == 0 && !data.contains("building")

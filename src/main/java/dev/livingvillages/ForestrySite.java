@@ -7,24 +7,41 @@ import net.minecraft.world.level.block.Blocks;
 
 /** Отбирает двор с подходящей почвой и доступным местом для местной породы дерева. */
 final class ForestrySite {
-    static int plantingSpots(Villager worker, ServerLevel level, PlotLayout lot, BlockPos source, Wood wood) {
+    static int plantingSpots(Villager worker, ServerLevel level, PlotLayout lot, BlockPos source, Wood wood, Groundwork plan) {
         var area = Territory.around(lot.origin());
         var dest = lot.bench();
-        if (!area.contains(source) || !area.contains(worker.blockPosition()) || !soil(level, dest, wood)
+        if (!area.contains(source) || !area.contains(worker.blockPosition()) || !preparable(level, dest, wood)
             || !dest.equals(source) && (!Territory.replaceable(level, dest)
                 || DryRoute.to(worker, level, area, dest) == null)) return 0;
         var plots = Plots.of(level);
         int spots = 0, attempts = 0;
+        var sandy = new java.util.ArrayList<BlockPos>();
         for (long packed : Forestry.plantOrder(lot, area, wood)) {
             var column = BlockPos.of(packed);
             if (lot.near(column, 5) || !level.isLoaded(column) || !plots.plantingSpace(column)) continue;
             var seed = Territory.surface(level, column.getX(), column.getZ());
             if (level.getBlockState(seed.below()).is(Blocks.SNOW)) seed = seed.below();
             if (!canPlant(level, plots, lot, seed, wood)) continue;
-            if (DryRoute.to(worker, level, area, seed) != null && ++spots == 3) break;
+            if (DryRoute.to(worker, level, area, seed) != null) {
+                boolean needsDirt = false;
+                for (int x = 0; x < wood.width(); x++)
+                    for (int z = 0; z < wood.width(); z++)
+                        needsDirt |= Groundwork.sand(level.getBlockState(seed.offset(x, -1, z)));
+                if (needsDirt) sandy.add(seed);
+                else if (++spots == 3) break;
+            }
             if (++attempts >= 6) break;
         }
+        if (spots == 0 && !sandy.isEmpty()) {
+            plan.prepareSand(level, sandy.getFirst(), wood.width());
+            return 1;
+        }
         return spots;
+    }
+
+    static boolean preparable(ServerLevel level, BlockPos pos, Wood wood) {
+        return level.isLoaded(pos) && (soil(level, pos, wood) || Groundwork.sand(level.getBlockState(pos.below()))
+            || level.getBlockState(pos.below()).is(Blocks.WATER));
     }
 
     static boolean soil(ServerLevel level, BlockPos pos, Wood wood) {
@@ -36,7 +53,7 @@ final class ForestrySite {
         for (int x = 0; x < wood.width(); x++) {
             for (int z = 0; z < wood.width(); z++) {
                 var p = seed.offset(x, 0, z);
-                if (lot.near(p, 5) || !plots.plantingSpace(p) || !soil(level, p, wood)
+                if (lot.near(p, 5) || !plots.plantingSpace(p) || !preparable(level, p, wood) || level.getBlockState(p.below()).is(Blocks.WATER)
                     || !Territory.replaceable(level, p) || !level.canSeeSky(p) || FireResponse.nearLava(level, p)) return false;
             }
         }

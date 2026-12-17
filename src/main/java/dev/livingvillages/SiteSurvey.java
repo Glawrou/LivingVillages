@@ -80,7 +80,7 @@ final class SiteSurvey {
         for (int i = 0; i < count; i++) {
             if (lot.bench().distSqr(BlockPos.of(survey.getLongOr("stop" + i, 0))) < 9) return;
         }
-        if (!ForestrySite.soil(level, lot.bench(), localWood(level, lot))) return;
+        if (!ForestrySite.preparable(level, lot.bench(), localWood(level, lot))) return;
         var area = Territory.around(source);
         if (DryRoute.to(worker, level, area, lot.bench()) == null) return;
         var visit = new CompoundTag();
@@ -128,9 +128,9 @@ final class SiteSurvey {
         survey.putInt("count", count + 1);
         var plan = inspect(worker, level, source, lot);
         if (plan == null || DryRoute.to(worker, level, area, source) == null) return;
-        int spots = ForestrySite.plantingSpots(worker, level, lot, source, localWood(level, lot));
+        int spots = ForestrySite.plantingSpots(worker, level, lot, source, localWood(level, lot), plan);
         if (spots == 0) return;
-        int score = 4 * spots - plan.cost() - lot.bench().distManhattan(source);
+        int score = 4 * spots - plan.cost() - 5 * plan.shortage(worker.getInventory().countItem(Blocks.DIRT.asItem())) - lot.bench().distManhattan(source);
         if (score > survey.getIntOr("score", Integer.MIN_VALUE)) {
             survey.putInt("score", score);
             survey.put("best", visit);
@@ -142,7 +142,7 @@ final class SiteSurvey {
     private static Groundwork inspect(Villager worker, ServerLevel level, BlockPos source, PlotLayout lot) {
         if (!level.hasChunkAt(lot.minX(), lot.minZ()) || !level.hasChunkAt(lot.maxX(), lot.maxZ())
             || !level.hasChunkAt(lot.maxX(), lot.minZ()) || !level.hasChunkAt(lot.minX(), lot.maxZ())) return null;
-        return Groundwork.inspect(level, lot, source, worker.getInventory().countItem(Blocks.DIRT.asItem()));
+        return Groundwork.survey(level, lot, source);
     }
 
     private static boolean settle(Villager worker, ServerLevel level, CompoundTag data, BlockPos source, CompoundTag best) {
@@ -150,7 +150,7 @@ final class SiteSurvey {
         var plan = inspect(worker, level, source, lot);
         if (plan == null) return false;
         var wood = localWood(level, lot);
-        if (ForestrySite.plantingSpots(worker, level, lot, source, wood) == 0
+        if (ForestrySite.plantingSpots(worker, level, lot, source, wood, plan) == 0
             || !Plots.of(level).reserve(worker.getUUID(), lot)) return false;
         plan.save(data);
         data.putLong("plot", lot.origin().asLong());

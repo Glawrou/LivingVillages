@@ -35,6 +35,8 @@
   "livingvillages.action.placing_bench": "Placing crafting table",
   "livingvillages.action.scouting": "Scouting",
   "livingvillages.action.searching": "Searching",
+  "livingvillages.action.finding_dirt": "Finding dirt",
+  "livingvillages.action.waiting_dirt": "Waiting for dirt",
   "livingvillages.action.grading": "Grading",
   "livingvillages.action.sleeping": "Sleeping",
   "livingvillages.action.walking": "Walking",

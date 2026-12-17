@@ -35,6 +35,8 @@
   "livingvillages.action.placing_bench": "Ставит верстак",
   "livingvillages.action.scouting": "Осматривает участок",
   "livingvillages.action.searching": "Ищет участок",
+  "livingvillages.action.finding_dirt": "Ищет землю",
+  "livingvillages.action.waiting_dirt": "Ждёт землю",
   "livingvillages.action.grading": "Выравнивает участок",
   "livingvillages.action.sleeping": "Спит",
   "livingvillages.action.walking": "Гуляет",

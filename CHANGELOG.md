@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Workers prepare uneven plots before carrying the table. They use dirt from leveling, fill shoreline water and holes, and replace sand under the table and a planting spot. They look for more dirt on foot and wait if none is reachable. Added debug states and updated the design and project map.
+
 - Workers now scout on foot while checking nearby plots in small batches. They can reach a workbench from a neighboring step on uneven ground.
 
 - Workers now return with the table before leveling the yard. If the site or path becomes blocked before pickup, they release the new plot and resume scouting. Updated the construction game test for physical transfers.

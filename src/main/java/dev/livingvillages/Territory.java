@@ -156,8 +156,7 @@ record Territory(int x, int z) {
         return SiteSurvey.advance(worker, level, data, bench);
     }
 
-    static PlotLayout candidate(Villager worker, ServerLevel level, BlockPos bench, int candidate) {
-        int cursor = candidate / 4;
+    static BlockPos spiral(BlockPos center, int cursor) {
         int ring = (int)Math.ceil((Math.sqrt(cursor + 1) - 1) / 2);
         int side = Math.max(1, ring * 2);
         int offset = cursor - (side - 1) * (side - 1);
@@ -173,6 +172,13 @@ record Territory(int x, int z) {
             case 2 -> ring;
             default -> ring - offset % side;
         };
+        return center.offset(dx, 0, dz);
+    }
+
+    static PlotLayout candidate(Villager worker, ServerLevel level, BlockPos bench, int candidate) {
+        int cursor = candidate / 4;
+        var offset = spiral(BlockPos.ZERO, cursor);
+        int dx = offset.getX(), dz = offset.getZ();
         int px = PlotLayout.align(bench.getX()) + (dx - 1) * PlotLayout.CELL;
         int pz = PlotLayout.align(bench.getZ()) + (dz - 2) * PlotLayout.CELL;
         int rotation = worker.getPersistentData().getIntOr("testTurn", (candidate + worker.getId()) & 3);
@@ -182,11 +188,10 @@ record Territory(int x, int z) {
             || !level.hasChunkAt(site.maxX(), site.minZ()) || !level.hasChunkAt(site.minX(), site.maxZ())) return null;
         var plot = surface(level, px, pz);
         if (Math.abs(plot.getY() - bench.getY()) > 4) return null;
-        int dirt = worker.getInventory().countItem(Blocks.DIRT.asItem());
-        Groundwork plan = Groundwork.inspect(level, new PlotLayout(plot, rotation), bench, dirt);
+        Groundwork plan = Groundwork.survey(level, new PlotLayout(plot, rotation), bench);
         if (plan == null && bench.getY() != plot.getY()) {
             plot = plot.atY(bench.getY());
-            plan = Groundwork.inspect(level, new PlotLayout(plot, rotation), bench, dirt);
+            plan = Groundwork.survey(level, new PlotLayout(plot, rotation), bench);
         }
         return plan == null ? null : new PlotLayout(plot, rotation);
     }
