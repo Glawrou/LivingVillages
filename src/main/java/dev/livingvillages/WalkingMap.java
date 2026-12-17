@@ -12,6 +12,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Хранит поверхности, обследованные работниками измерения. Поиск пути и отладка только читают кеш. */
@@ -51,17 +53,27 @@ final class WalkingMap {
     static void invalidate(ServerLevel level, BlockPos pos) {
         var map = existing(level);
         if (map == null) return;
-        // Блок может быть опорой, занимать место ног или находиться на уровне головы.
-        int x = pos.getX(), z = pos.getZ();
-        for (int y = pos.getY() - 1; y <= pos.getY() + 1; y++) {
-            var tile = map.tiles.get(key(x, y, z));
-            int slot = index(x, y, z);
-            if (tile == null || tile.cells[slot] == 0) continue;
-            tile.cells[slot] = 0;
-            tile.known[slot & 63] &= (byte)~(1 << (y & 7));
-            tile.changed = ++map.edits;
-            map.revision++;
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        map.clear(x, y + 1, z, false);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                boolean neighbor = dx != 0 || dz != 0;
+                map.clear(x + dx, y, z + dz, neighbor);
+                map.clear(x + dx, y - 1, z + dz, neighbor);
+            }
         }
+    }
+
+    private void clear(int x, int y, int z, boolean neighbor) {
+        var tile = tiles.get(key(x, y, z));
+        if (tile == null) return;
+        int slot = index(x, y, z);
+        short old = tile.cells[slot];
+        if (old == 0 || neighbor && old == EMPTY) return;
+        tile.cells[slot] = 0;
+        tile.known[slot & 63] &= (byte)~(1 << (y & 7));
+        tile.changed = ++edits;
+        if (old != EMPTY) revision++;
     }
 
     void observe(ServerLevel level, Villager worker) {
@@ -109,17 +121,18 @@ final class WalkingMap {
             }
         }
         observers.put(worker, new Window(center.immutable(), edits));
-        if (moved || nearbyEdit) avoidFurniture(worker);
+        if (moved || nearbyEdit) avoidObstacles(worker);
     }
 
-    private void avoidFurniture(Villager worker) {
+    private void avoidObstacles(Villager worker) {
         var navigation = worker.getNavigation();
         var path = navigation.getPath();
         if (path == null || path.isDone()) return;
         int first = path.getNextNodeIndex();
         for (int i = first; i < Math.min(first + HALF, path.getNodeCount()); i++) {
             var node = path.getNode(i);
-            if (node.costMalus < 8 && cell(node.x, node.y, node.z) >> 5 == 1) {
+            if (node.type == net.minecraft.world.level.pathfinder.PathType.WALKABLE
+                && cost(node.asBlockPos()) > node.costMalus + .5f) {
                 navigation.recomputePath();
                 return;
             }
@@ -130,8 +143,7 @@ final class WalkingMap {
     private record Zone(int x, int z, int roadX, int roadZ, int endX, int endZ) {
         int preference(int px, int pz) {
             if (px >= roadX && px <= endX && pz >= roadZ && pz <= endZ) return 100;
-            int distance = Math.max(Math.abs(px - x), Math.abs(pz - z)) - PlotLayout.CENTER;
-            return distance > 0 && distance <= 3 ? 15 * (distance - 1) : 50;
+            return 50;
         }
     }
 
@@ -175,19 +187,46 @@ final class WalkingMap {
             || floor.is(Blocks.LOOM) || floor.is(Blocks.STONECUTTER) || floor.is(Blocks.GRINDSTONE);
     }
 
+    private static boolean obstruction(ServerLevel level, BlockPos pos) {
+        var state = level.getBlockState(pos);
+        if (state.isAir() || state.is(BlockTags.STAIRS) || state.getBlock() instanceof DoorBlock
+            || state.is(Blocks.LADDER)) return false;
+        var shape = state.getCollisionShape(level, pos);
+        return !shape.isEmpty() && shape.max(Direction.Axis.Y) >= .9;
+    }
+
+    private static int surroundings(ServerLevel level, BlockPos feet) {
+        boolean obstacle = false;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dz == 0) continue;
+                var p = feet.offset(dx, 0, dz);
+                if (!level.isLoaded(p)) continue;
+                var state = level.getBlockState(p);
+                if (state.getBlock() instanceof DoorBlock door && door.type().canOpenByHand()
+                    && state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER
+                    && (state.getValue(DoorBlock.FACING).getAxis() == Direction.Axis.X ? dz == 0 : dx == 0)) return 4;
+                if (!obstacle && obstruction(level, p) && obstruction(level, p.above())) obstacle = true;
+            }
+        }
+        return obstacle ? 5 : 2;
+    }
+
     // В младших пяти битах высота опоры в шестнадцатых блока, выше — тип поверхности.
     private static short measure(ServerLevel level, BlockPos feet) {
         var below = feet.below();
         var floor = level.getBlockState(below);
         var state = level.getBlockState(feet);
         boolean ladder = state.is(Blocks.LADDER);
+        boolean doorway = state.getBlock() instanceof DoorBlock door && door.type().canOpenByHand()
+            && state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER;
         if (!ladder && floor.isAir()) return EMPTY;
         if (!state.getFluidState().isEmpty() || state.is(BlockTags.FIRE)
-            || !ladder && !state.getCollisionShape(level, feet).isEmpty()) return EMPTY;
+            || !doorway && !ladder && !state.getCollisionShape(level, feet).isEmpty()) return EMPTY;
         var above = feet.above();
         var head = level.getBlockState(above);
         if (head.is(BlockTags.FIRE) || !head.getFluidState().isEmpty()
-            || !head.is(Blocks.LADDER) && !head.getCollisionShape(level, above).isEmpty()) return EMPTY;
+            || !(doorway && head.is(state.getBlock())) && !head.is(Blocks.LADDER) && !head.getCollisionShape(level, above).isEmpty()) return EMPTY;
         if (ladder) return (3 << 5) | 16;
         boolean furniture = furniture(floor);
         boolean stairs = floor.is(BlockTags.STAIRS);
@@ -198,7 +237,7 @@ final class WalkingMap {
         if (shape.isEmpty()) return EMPTY;
         int height = (int)Math.round(16 * shape.max(Direction.Axis.Y));
         if (height <= 0 || height > 16) return EMPTY;
-        int type = furniture ? 1 : road ? 4 : stairs ? 3 : 2;
+        int type = furniture ? 1 : road || doorway || stairs ? 4 : surroundings(level, feet);
         return (short)((type << 5) | height);
     }
 
@@ -214,6 +253,7 @@ final class WalkingMap {
             case 1 -> -1;
             case 3 -> Math.max(85, zone);
             case 4 -> 100;
+            case 5 -> zone == 100 ? 100 : 0;
             default -> zone;
         };
     }
