@@ -31,8 +31,10 @@ final class BlockPlacement {
             var lot = PlotLayout.of(data);
             boolean close = pos.equals(lot.store()) || pos.equals(lot.bench())
                 || worker.getBoundingBox().intersects(new AABB(pos));
-            if (close ? !Access.beside(worker, data, pos, Territory.around(lot.origin()))
-                      : !Access.reach(worker, data, pos)) return false;
+            if (!DryRoute.beside(worker, pos) && (close
+                ? !Access.beside(worker, data, pos, Territory.around(lot.origin()))
+                : !Access.reach(worker, data, pos))) return false;
+            worker.getNavigation().stop();
             if (!level.getEntitiesOfClass(LivingEntity.class, new AABB(pos), LivingEntity::isAlive).isEmpty()) return false;
         }
         Activity.set(data, chest ? "placing_chest" : "placing_bench");
@@ -62,7 +64,7 @@ final class BlockPlacement {
         long now = level.getGameTime();
         int id = Block.getId(state);
         boolean continuing = data.getLongOr("placeAt", Long.MIN_VALUE) == first.asLong()
-            && data.getIntOr("placeState", -1) == id && (replay || data.getLongOr("placeTick", -2) == now - 1);
+            && data.getIntOr("placeState", -1) == id && (replay || data.getLongOr("placeTick", -2) >= now - 1);
         long elapsed = continuing ? data.getLongOr("place", 0) : 0;
         var focus = cells.get((int)Math.min(cells.size() - 1, elapsed / 1000));
         WorkAction.look(worker, data, focus);

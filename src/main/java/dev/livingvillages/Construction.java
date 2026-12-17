@@ -4,9 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DoorBlock;
 import java.util.Map;
@@ -92,14 +90,15 @@ final class Construction {
                 }
                 if (!SiteClearance.clear(worker, data, origin.offset(plan.table().offset()))) return true;
             }
-            if (installed && !new HouseSites(level, worker, data).install(plan, supplies)) {
-                data.putString("blocked", "workstations");
+            if (installed && !new HouseSites(level, worker, data).install(plan, supplies, ticks)) {
+                if (!Activity.action(data).endsWith("_chest")) data.putString("blocked", "workstations");
                 return true;
             }
             data.putInt("tier", plan.tier());
             data.remove("target");
             data.remove("building");
             data.remove("inspect");
+            data.remove("blocked");
             data.putString("task", "idle");
             return installed;
         }
@@ -153,18 +152,11 @@ final class Construction {
             return false;
         }
         if (!Territory.around(origin).buildFromOutside(worker, origin, pos)) return true;
-        WorkAction.look(worker, data, pos);
         Activity.set(data, building ? "building" : "repairing");
         data.putString("task", building ? "build" : "repair");
-        WorkDisplay.show(worker, new net.minecraft.world.item.ItemStack(part.state().getBlock()));
-        long time = data.getLongOr("place", 0) + ticks;
-        data.putLong("place", time);
-        if (time < 1000) return true;
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-        if (stock.commit(() -> level.getBlockState(pos) == current && level.setBlock(pos, part.state(), flags))) {
+        if (stock.commit(() -> level.getBlockState(pos) == current && BlockPlacement.place(worker, data, pos, part.state(), flags, ticks))) {
             if (part.state().getBlock() instanceof net.minecraft.world.level.block.SignBlock) HouseSign.write(level, pos, plan.tier());
-            if (!data.getBooleanOr("replay", false)) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
-            data.remove("place");
             data.remove("blocked");
             data.putInt(building ? "building" : "inspect", index + 1);
         }

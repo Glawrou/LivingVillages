@@ -68,6 +68,10 @@ final class Rebuild {
 
     boolean advance(long ticks) {
         if (!data.contains("moving")) return begin(Equipment.nextTier(data));
+        if (data.contains("temporaryLeft")) {
+            temporary.placeNext(ticks);
+            return true;
+        }
         Activity.set(data, data.contains("remove") ? "dismantling" : "moving");
         Container storage = temporary.contents();
         if (storage == null) {

@@ -68,22 +68,21 @@ final class TemporaryStorage {
             var pos = position(data, i);
             if (!level.isLoaded(pos) || !Territory.replaceable(level, pos)) return false;
         }
-        return stock.commit(() -> {
-            for (int i = first; i < first + amount; i++) {
-                var pos = position(data, i);
-                if (!level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState())) {
-                    for (int k = first; k < i; k++) {
-                        if (box(k) != null && box(k).isEmpty()) level.setBlockAndUpdate(position(data, k), Blocks.AIR.defaultBlockState());
-                    }
-                    return false;
-                }
-                var box = (ChestBlockEntity)level.getBlockEntity(pos);
-                box.getPersistentData().putString("livingvillages", worker.getStringUUID());
-                box.setChanged();
-            }
-            data.putInt("boxes", first + amount);
-            return true;
-        });
+        if (!stock.commit(() -> true)) return false;
+        data.putInt("boxes", first);
+        data.putInt("temporaryLeft", amount);
+        return true;
+    }
+
+    void placeNext(long ticks) {
+        int index = count(data);
+        if (!Plots.of(level).owns(worker.getUUID(), plot) || index >= LIMIT) return;
+        var pos = position(data, index);
+        if (!BlockPlacement.station(worker, data, pos, Blocks.CHEST.defaultBlockState(), ticks)) return;
+        data.putInt("boxes", index + 1);
+        int remaining = data.getIntOr("temporaryLeft", 1) - 1;
+        if (remaining == 0) data.remove("temporaryLeft");
+        else data.putInt("temporaryLeft", remaining);
     }
 
     void expand(Container all, Wood wood, Blueprint next, long ticks) {

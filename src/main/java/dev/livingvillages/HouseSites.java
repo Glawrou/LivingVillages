@@ -135,42 +135,45 @@ final class HouseSites {
         return true;
     }
 
-    boolean install(Blueprint plan, Container supplies) {
+    boolean install(Blueprint plan, Container supplies, long ticks) {
         var destination = layout.origin().offset(plan.table().offset());
-        int extra = plan.chests().size() - data.getIntOr("packed", 1);
-        if (extra < 0 || !level.isLoaded(destination)) return false;
-        var cost = new Stock(supplies);
-        if (extra > 0 && !cost.take(Blocks.CHEST, extra)) return false;
+        if (!level.isLoaded(destination)) return false;
         if (home == null && (inventory() == null || supplies.getContainerSize() != 27)) return false;
-        for (var part : plan.chests()) {
+        int packed = data.getIntOr("packed", 1);
+        int extra = plan.chests().size() - packed;
+        int fitted = data.getIntOr("fitted", 0);
+        if (extra < 0 || fitted == 0 && supplies.countItem(Blocks.CHEST.asItem()) < extra)
+            return false;
+        for (int i = 0; i < plan.chests().size(); i++) {
+            var part = plan.chests().get(i);
             var pos = layout.origin().offset(part.offset());
-            if (retained(part, plan)) {
-                if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof ChestBlockEntity existing)
+            if (retained(part, plan) || i < fitted) {
+                if (inUse(pos) || !(level.getBlockEntity(pos) instanceof ChestBlockEntity existing)
                     || !worker.getStringUUID().equals(existing.getPersistentData().getStringOr("livingvillages", ""))) return false;
-                continue;
-            }
-            if (!Territory.replaceable(level, pos)) return false;
+            } else if (!Territory.replaceable(level, pos)) return false;
         }
-        boolean move = !retained(plan.table(), plan);
-        if (move && !relocateTable(layout.bench(), destination)) return false;
-        List<BlockPos> placed = new ArrayList<>();
-        for (var part : plan.chests()) {
-            var pos = layout.origin().offset(part.offset());
+        if (!retained(plan.table(), plan) && !relocateTable(layout.bench(), destination)) return false;
+        int reusable = packed;
+        for (var part : plan.chests()) if (retained(part, plan)) reusable--;
+        for (int i = 0; i < plan.chests().size(); i++) {
+            var part = plan.chests().get(i);
             if (retained(part, plan)) continue;
-            if (!placeChest(pos, part)) {
-                placed.forEach(p -> level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
-                return false;
-            }
-            placed.add(pos);
+            boolean paid = reusable-- <= 0;
+            if (i < fitted) continue;
+            var pos = layout.origin().offset(part.offset());
+            var cost = new Stock(supplies);
+            if (paid && !cost.take(Blocks.CHEST, 1)) return false;
+            if (!cost.commit(() -> BlockPlacement.station(worker, data, pos, part.state(), ticks))) return false;
+            data.putInt("fitted", i + 1);
+            if (i + 1 < plan.chests().size()) return false;
         }
         if (home == null) {
-            var dest = (ChestBlockEntity)level.getBlockEntity(placed.getFirst());
-            if (!Rebuild.transfer(supplies, dest) || !level.setBlockAndUpdate(layout.store(), Blocks.AIR.defaultBlockState())) {
-                Rebuild.transfer(dest, supplies);
-                level.setBlockAndUpdate(placed.getFirst(), Blocks.AIR.defaultBlockState());
+            var pos = layout.origin().offset(plan.chests().getFirst().offset());
+            var dest = (ChestBlockEntity)level.getBlockEntity(pos);
+            if (!Rebuild.transfer(supplies, dest) || !level.setBlockAndUpdate(layout.store(), Blocks.AIR.defaultBlockState()))
                 return false;
-            }
-        } else cost.commit(() -> true);
+        }
+        data.remove("fitted");
         data.remove("packed");
         data.remove("differential");
         for (var part : plan.parts()) {

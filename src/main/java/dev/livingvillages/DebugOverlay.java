@@ -116,7 +116,7 @@ final class DebugOverlay {
             String task = Activity.action(data).replace('_' , ' ');
             String why = data.getStringOr("blocked", "").replace('_', ' ');
             if (!why.isEmpty() && (task.equals("resting") || task.equals("building") || task.equals("moving")
-                || task.equals("collecting") || task.equals("dismantling") || task.equals("waiting storage") || task.equals("searching") || task.equals("grading")
+                || task.equals("collecting") || task.equals("dismantling") || task.equals("waiting storage") || task.equals("searching") || task.equals("grading") || task.equals("carrying chest")
                 || task.equals("waiting dirt") || task.equals("finding dirt")
                 || why.equals("no path"))) task += " / " + why;
             Gizmos.billboardText(Character.toUpperCase(task.charAt(0)) + task.substring(1),
