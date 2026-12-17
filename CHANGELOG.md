@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Reuse the nearby block lookup for walls, including walls built from stacked stairs. Updated the map legend, design, roadmap and source map.
+
 - Use the rotated house plan to keep rooms neutral and mark a green straight route from one block inside the entrance to the road. Update the route on door removal, replacement and house upgrades. Keep furniture red.
 
 - Removed the plot edge penalty. Check the eight neighboring columns for two-block obstacles, refresh affected neighbors after edits and favor stairs, doorways and their approaches. Reconsider paths when a new obstacle is discovered.

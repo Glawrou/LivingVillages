@@ -189,9 +189,8 @@ final class WalkingMap {
             || floor.is(Blocks.LOOM) || floor.is(Blocks.STONECUTTER) || floor.is(Blocks.GRINDSTONE);
     }
 
-    private static boolean obstruction(ServerLevel level, BlockPos pos) {
-        var state = level.getBlockState(pos);
-        if (state.isAir() || state.is(BlockTags.STAIRS) || state.getBlock() instanceof DoorBlock
+    private static boolean obstruction(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.isAir() || state.getBlock() instanceof DoorBlock
             || state.is(Blocks.LADDER)) return false;
         var shape = state.getCollisionShape(level, pos);
         return !shape.isEmpty() && shape.max(Direction.Axis.Y) >= .9;
@@ -199,16 +198,20 @@ final class WalkingMap {
 
     private static int surroundings(ServerLevel level, BlockPos feet) {
         boolean obstacle = false;
+        var p = new BlockPos.MutableBlockPos();
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 if (dx == 0 && dz == 0) continue;
-                var p = feet.offset(dx, 0, dz);
+                p.setWithOffset(feet, dx, 0, dz);
                 if (!level.isLoaded(p)) continue;
                 var state = level.getBlockState(p);
                 if (state.getBlock() instanceof DoorBlock door && door.type().canOpenByHand()
                     && state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER
                     && (state.getValue(DoorBlock.FACING).getAxis() == Direction.Axis.X ? dz == 0 : dx == 0)) return 4;
-                if (!obstacle && obstruction(level, p) && obstruction(level, p.above())) obstacle = true;
+                if (!obstacle && obstruction(level, p, state)) {
+                    var upper = p.above();
+                    obstacle = obstruction(level, upper, level.getBlockState(upper));
+                }
             }
         }
         return obstacle ? 5 : 2;
