@@ -366,6 +366,8 @@ final class WalkingMap extends SavedData {
 
     float cost(BlockPos feet) {
         int score = score(feet.getX(), feet.getY(), feet.getZ(), cell(feet.getX(), feet.getY(), feet.getZ()));
-        return score < 0 ? 8f : (100 - score) / 65f;
+        if (score < 0) return 10f;
+        if (score == 0) return 2.5f;
+        return (100 - score) / 65f;
     }
 }

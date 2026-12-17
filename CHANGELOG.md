@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Raise path costs on red cells near tall obstacles and on furniture so workers take fewer shortcuts. Both remain passable. Update the movement rules in the design document.
+
 - Use wood already carried from a nearby tree for the first table or chest if local wood runs short. Keep house and repair recipes tied to the biome.
 
 - Check claimed sites before the first build, including existing saves. Clear nearby trees first and trace overhanging logs back to a natural tree. Keep other plots protected and pause offline work during clearing.
