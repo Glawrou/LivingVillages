@@ -12,7 +12,8 @@ import net.minecraft.world.phys.Vec3;
 /** Проверяет достижимость соседней клетки без плавания и выхода за границы территории. */
 final class DryRoute {
     static boolean beside(Villager worker, BlockPos target) {
-        return worker.blockPosition().distManhattan(target) == 1 && worker.getBlockY() == target.getY()
+        return worker.blockPosition().atY(target.getY()).distManhattan(target) == 1
+            && Math.abs(worker.getBlockY() - target.getY()) <= 1 && !worker.isInWater()
             && !worker.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(target))
             && Access.visible(worker, worker.getEyePosition(), target);
     }
@@ -20,9 +21,11 @@ final class DryRoute {
     static Path to(Villager worker, ServerLevel level, Territory area, BlockPos target) {
         Set<BlockPos> goals = new HashSet<>();
         for (var side : Direction.Plane.HORIZONTAL) {
-            var pos = target.relative(side);
-            if (area.contains(pos) && Access.stand(level, pos)
-                && Access.visible(worker, Vec3.atBottomCenterOf(pos).add(0, worker.getEyeHeight(), 0), target)) goals.add(pos);
+            for (int dy = -1; dy <= 1; dy++) {
+                var pos = target.relative(side).above(dy);
+                if (area.contains(pos) && Access.stand(level, pos)
+                    && Access.visible(worker, Vec3.atBottomCenterOf(pos).add(0, worker.getEyeHeight(), 0), target)) goals.add(pos);
+            }
         }
         if (goals.isEmpty()) return null;
         var nav = worker.getNavigation();
@@ -39,7 +42,7 @@ final class DryRoute {
         }
         if (!nav.isDone()) {
             if (worker.tickCount % 10 != 0) return false;
-            if (safe(level, area, nav.getPath()) && nav.getPath().getTarget().distManhattan(target) == 1) return false;
+            if (safe(level, area, nav.getPath()) && nav.getPath().getTarget().atY(target.getY()).distManhattan(target) == 1) return false;
             nav.stop();
         }
         if (worker.tickCount % 10 != 0) return false;
