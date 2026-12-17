@@ -38,17 +38,15 @@ final class Groundwork {
 
     static Groundwork survey(ServerLevel level, PlotLayout layout, BlockPos bench) {
         var plan = new Groundwork();
+        var station = layout.bench();
         for (int x = 0; x < PlotLayout.SIZE; x++) {
             for (int z = -1; z < PlotLayout.SIZE + PlotLayout.CELL; z++) {
                 var p = layout.at(x, 0, z);
-                if (!plan.column(level, p, bench, p.equals(layout.bench())) || plan.cost() > MAX_EDITS)
+                if (!plan.column(level, p, bench, p.equals(station)) || plan.cost() > MAX_EDITS)
                     return null;
             }
         }
         if (FireResponse.nearLava(level, layout.bench())) return null;
-        plan.cuts.sort(java.util.Comparator.comparingInt((BlockPos pos) -> pos.getY()).reversed());
-        plan.orderFromShore(level, bench);
-        plan.fills.sort(java.util.Comparator.comparingInt((BlockPos pos) -> pos.getY()));
         return plan;
     }
 
@@ -165,8 +163,11 @@ final class Groundwork {
         return cuts.size() + fills.size();
     }
 
-    void save(CompoundTag data) {
+    void save(ServerLevel level, BlockPos bench, CompoundTag data) {
         if (cost() == 0) return;
+        cuts.sort(java.util.Comparator.comparingInt((BlockPos pos) -> pos.getY()).reversed());
+        orderFromShore(level, bench);
+        fills.sort(java.util.Comparator.comparingInt((BlockPos pos) -> pos.getY()));
         if (plantingSpot != null) data.putLong("gradeSeed", plantingSpot.asLong());
         var jobs = new long[cost()];
         int index = 0;

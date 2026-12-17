@@ -7,12 +7,17 @@ import net.minecraft.world.level.block.Blocks;
 
 /** Отбирает двор с подходящей почвой и доступным местом для местной породы дерева. */
 final class ForestrySite {
-    static int plantingSpots(Villager worker, ServerLevel level, PlotLayout lot, BlockPos source, Wood wood, Groundwork plan) {
+    static boolean reachable(Villager worker, ServerLevel level, PlotLayout lot, BlockPos source, Wood wood) {
         var area = Territory.around(lot.origin());
         var dest = lot.bench();
-        if (!area.contains(source) || !area.contains(worker.blockPosition()) || !preparable(level, dest, wood)
-            || !dest.equals(source) && (!Territory.replaceable(level, dest) && !TreeSurvey.standingTree(level, dest)
-                || DryRoute.to(worker, level, area, dest) == null)) return 0;
+        if (!area.contains(source) || !area.contains(worker.blockPosition()) || !preparable(level, dest, wood)) return false;
+        if (dest.equals(source)) return true;
+        return (Territory.replaceable(level, dest) || TreeSurvey.standingTree(level, dest))
+            && DryRoute.to(worker, level, area, dest) != null;
+    }
+
+    static int plantingSpots(Villager worker, ServerLevel level, PlotLayout lot, Wood wood, Groundwork plan) {
+        var area = Territory.around(lot.origin());
         var plots = Plots.of(level);
         int spots = 0, attempts = 0;
         var improvable = new java.util.ArrayList<BlockPos>();

@@ -94,7 +94,7 @@ final class Scenarios {
         var worker = helper.spawn(EntityTypes.VILLAGER, 21, 2, 20);
         var data = Worker.state(worker, level);
         data.putLong("plot", plot.asLong());
-        plan.save(data);
+        plan.save(level, bench, data);
         helper.assertTrue(Plots.of(level).reserve(worker.getUUID(), plot), "Plot already occupied");
         level.setBlockAndUpdate(cut, Blocks.CHEST.defaultBlockState());
         Worker.economy(worker, level, data, 3000);
