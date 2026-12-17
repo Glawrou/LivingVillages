@@ -69,6 +69,13 @@ final class TreeApproach {
         return passage(step) ? step : null;
     }
 
+    private BlockPos overhead(BlockPos next) {
+        var feet = worker.blockPosition();
+        if (next.getY() != feet.getY() + 1 || feet.distManhattan(next.below()) != 1) return null;
+        var leaf = feet.above(2);
+        return removable(leaf) && Access.visible(worker, worker.getEyePosition(), leaf) ? leaf : null;
+    }
+
     private BlockPos nearby(BlockPos trunk) {
         var feet = worker.blockPosition();
         var goal = trunk.atY(feet.getY());
@@ -77,6 +84,8 @@ final class TreeApproach {
         for (var side : Direction.Plane.HORIZONTAL) {
             var next = feet.relative(side);
             if (next.distSqr(goal) >= distance) continue;
+            if (overhead(next.above()) != null && (open(next.above()) || passage(next.above())))
+                return feet.above();
             for (int dy = -1; dy <= 1; dy++) {
                 var step = next.above(dy);
                 if (!passage(step)) continue;
@@ -110,17 +119,26 @@ final class TreeApproach {
             data.putInt("treeHeight", base ? log.getY() : worker.getBlockY());
             data.put("treeRoute", new CompoundTag());
         }
-        var trunk = log.atY(data.getIntOr("treeHeight", log.getY()));
-        var progress = new RouteProgress(data.getCompoundOrEmpty("treeRoute"), now);
         if (data.contains("treeStep")) {
             var step = BlockPos.of(data.getLongOr("treeStep", 0));
             var leaf = visibleLeaf(step);
             if (leaf != null) return leaf;
         }
+        var path = nav.getPath();
+        if (path != null && !path.isDone() && path.getNextNodePos().getY() == worker.getBlockY() + 1) {
+            var next = path.getNextNodePos();
+            var leaf = overhead(next);
+            if (leaf != null) return leaf;
+            Access.stepUp(worker, level, next);
+        }
         if (now < data.getLongOr("treeRouteUntil", 0)) return null;
-        boolean stuck = progress.stalled(worker, nav.getPath());
-        if (!stuck && !nav.isDone() && nav.getPath().canReach()
-            && nav.getPath().getTarget().equals(progress.target())) return null;
+        var progress = new RouteProgress(data.getCompoundOrEmpty("treeRoute"), now);
+        boolean stuck = progress.stalled(worker, path);
+        if (!stuck && !nav.isDone() && path.canReach() && path.getTarget().equals(progress.target())) {
+            data.putLong("treeRouteUntil", now + 5);
+            return null;
+        }
+        var trunk = log.atY(data.getIntOr("treeHeight", log.getY()));
         nav.stop();
         data.remove("treeStep");
         data.putLong("treeRouteUntil", now + 10);
@@ -140,25 +158,33 @@ final class TreeApproach {
             }
         }
         var preferred = progress.target();
-        boolean alternative = open.stream().anyMatch(p -> !progress.coolingDown(p))
-            || blocked.stream().anyMatch(p -> !progress.coolingDown(p));
-        if (alternative) {
-            open.removeIf(progress::coolingDown);
-            blocked.removeIf(progress::coolingDown);
+        var skipped = new java.util.HashSet<BlockPos>();
+        if (progress.hasFailures()) {
+            for (var pos : open) if (progress.coolingDown(pos)) skipped.add(pos);
+            for (var pos : blocked) if (progress.coolingDown(pos)) skipped.add(pos);
+            open.removeAll(skipped);
+            blocked.removeAll(skipped);
         }
         nav.setRequiredPathLength(80);
         // Сохраняем выбранную сторону при пересчёте, пока она остаётся доступной.
-        Path ordinary = null;
-        if (preferred != null && open.contains(preferred)) {
-            ordinary = nav.createPath(java.util.Set.of(preferred), 0);
-            if (!usable(ordinary)) open.remove(preferred);
+        if (preferred != null && open.remove(preferred)) {
+            var direct = nav.createPath(java.util.Set.of(preferred), 0);
+            if (usable(direct)) {
+                follow(direct, progress);
+                return null;
+            }
+            blocked.add(preferred);
         }
-        if (!usable(ordinary) && !open.isEmpty()) ordinary = nav.createPath(open, 0);
-        if (usable(ordinary) && (!stuck || alternative)) {
-            follow(ordinary, progress);
-            return null;
+        if (!open.isEmpty()) {
+            var ordinary = nav.createPath(open, 0);
+            if (usable(ordinary)) {
+                follow(ordinary, progress);
+                return null;
+            }
         }
         open.addAll(blocked);
+        // Единственный выход повторяем с прямыми шагами вместо диагонального захода.
+        if (open.isEmpty() && stuck) open.addAll(skipped);
         var path = open.isEmpty() ? null : new LeafPassage(level, area, this::passage).find(worker, open);
         if (!usable(path)) {
             var step = nearby(trunk);
@@ -166,7 +192,6 @@ final class TreeApproach {
                 data.putLong("treeStep", step.asLong());
                 return visibleLeaf(step);
             }
-            if (usable(ordinary)) follow(ordinary, progress);
             data.putLong("treeRouteUntil", now + 40);
             return null;
         }

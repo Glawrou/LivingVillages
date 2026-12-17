@@ -39,6 +39,18 @@ final class Access {
             && level.getFluidState(pos).isEmpty();
     }
 
+    // Помогаем только при столкновении с уступом на текущем пути. Прыжок выполняет сам житель.
+    static void stepUp(Villager worker, ServerLevel level, BlockPos next) {
+        if (!worker.horizontalCollision || !worker.onGround() || worker.onClimbable()
+            || next.getY() != worker.getBlockY() + 1 || !stand(level, next)) return;
+        var feet = worker.blockPosition();
+        if (feet.distManhattan(next.below()) != 1) return;
+        var ceiling = feet.above(2);
+        if (!level.getBlockState(ceiling).getCollisionShape(level, ceiling).isEmpty()) return;
+        worker.getMoveControl().setWantedPosition(next.getX() + .5, next.getY(), next.getZ() + .5, Territory.speed(1));
+        worker.getJumpControl().jump();
+    }
+
     static boolean reach(Villager worker, CompoundTag data, BlockPos target) {
         return reach(worker, data, target, Territory.around(PlotLayout.of(data).origin()), 1);
     }

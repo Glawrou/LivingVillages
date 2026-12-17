@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Help lumberjacks jump onto clear one-block ledges and cut natural leaves above the takeoff point. Check ongoing route progress every five ticks and avoid repeated checks of the same path. Updated the design.
+
 - Keep a stable approach to logs across elevation changes. Track the best distance and remaining steps so pacing does not reset the stall timer. Temporarily avoid a failed side of the trunk when another approach exists. Updated the project map.
 
 - F6 reports the furthest failed site check after a search, including terrain, ownership, soil, dry routes and planting space. Order grading jobs only for the chosen lot. Updated the terrain fixture.

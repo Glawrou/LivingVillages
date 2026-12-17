@@ -21,6 +21,10 @@ final class RouteProgress {
         return state.contains("stand") ? BlockPos.of(state.getLongOr("stand", 0)) : null;
     }
 
+    boolean hasFailures() {
+        return now < state.getLongOr("retry", 0);
+    }
+
     boolean coolingDown(BlockPos pos) {
         return now < state.getLongOr(Long.toString(pos.asLong()), 0);
     }
@@ -47,6 +51,7 @@ final class RouteProgress {
         if (advanced) state.putInt("remaining", remaining);
         if (closer || advanced) state.putLong("since", now);
         if (now - state.getLongOr("since", now) < STALL_TICKS) return false;
+        state.putLong("retry", now + RETRY_TICKS);
         state.putLong(Long.toString(goal.asLong()), now + RETRY_TICKS);
         state.remove("stand");
         return true;
