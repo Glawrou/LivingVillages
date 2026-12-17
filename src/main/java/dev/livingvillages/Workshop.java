@@ -192,6 +192,9 @@ final class Workshop implements Economy {
         Container chest = sites.inventory();
         if (data.contains("moving")) return new Rebuild(worker, level, data, chest).advance(buildingTicks);
         var bag = worker.getInventory();
+        // Не прерываем рубку ради первого же бревна для верстака или сундука.
+        if ((chest == null || !level.getBlockState(bench).is(Blocks.CRAFTING_TABLE))
+            && Forestry.unfinishedTrunk(data) && !data.getBooleanOr("full", false)) return false;
         Container all = chest == null ? bag : new CompoundContainer(chest, bag);
         if (!level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) {
             if (chest != null && !visitStore(false)) return true;

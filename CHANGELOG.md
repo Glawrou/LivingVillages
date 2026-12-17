@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Search for trees by horizontal distance from the worker instead of scanning from a territory corner. Finish harvesting the trunk before crafting the first chest or workbench while inventory space allows. Updated the design and project map.
+
 - Help lumberjacks jump onto clear one-block ledges and cut natural leaves above the takeoff point. Check ongoing route progress every five ticks and avoid repeated checks of the same path. Updated the design.
 
 - Keep a stable approach to logs across elevation changes. Track the best distance and remaining steps so pacing does not reset the stall timer. Temporarily avoid a failed side of the trunk when another approach exists. Updated the project map.

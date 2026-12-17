@@ -48,10 +48,15 @@ final class Forestry implements Economy {
     }
 
     private void scan() {
-        int cursor = data.getIntOr("scan", 0);
+        var search = new TreeSearch(area, worker.blockPosition(), data);
         for (int i = 0; i < 12; i++) {
-            int index = cursor++ % 2304;
-            int x = area.x() + index % 48, z = area.z() + index / 48;
+            var column = search.next();
+            if (column == null) {
+                TreeSearch.reset(data);
+                startPlanting();
+                return;
+            }
+            int x = column.getX(), z = column.getZ();
             if (!level.hasChunkAt(x, z)) continue;
             var top = Territory.surface(level, x, z).below();
             if (level.getBlockState(top).is(Blocks.SNOW)) top = top.below();
@@ -63,19 +68,22 @@ final class Forestry implements Economy {
                 && !ground.is(Blocks.MANGROVE_ROOTS) && !ground.is(Blocks.MUDDY_MANGROVE_ROOTS))) continue;
             if (!claim(base)) continue;
             plots.survey(worker.getUUID(), new TreeSurvey(level, base, area, needsLeaves()));
-            data.putInt("scan", cursor % 2304);
-            return;
+            break;
         }
-        data.putInt("scan", cursor % 2304);
-        if (cursor >= 2304 && !data.contains("tree")) {
-            int need = wood.width() * wood.width();
-            if (worker.getInventory().countItem(wood.seed().asItem()) < need) {
-                Stock bag = new Stock(worker.getInventory());
-                int missing = need - worker.getInventory().countItem(wood.seed().asItem());
-                if (bag.add(List.of(new ItemStack(wood.seed(), missing)))) bag.commit();
-            }
-            data.putBoolean("plant", true);
+        search.save(data);
+    }
+
+    private void startPlanting() {
+        int missing = wood.width() * wood.width() - worker.getInventory().countItem(wood.seed().asItem());
+        if (missing > 0) {
+            var bag = new Stock(worker.getInventory());
+            if (bag.add(List.of(new ItemStack(wood.seed(), missing)))) bag.commit();
         }
+        data.putBoolean("plant", true);
+    }
+
+    static boolean unfinishedTrunk(CompoundTag data) {
+        return data.contains("tree") && data.getIntOr("cut", 0) < data.getIntOr("logs", 0);
     }
 
     private boolean claimRoots(long[] tree) {
@@ -98,6 +106,7 @@ final class Forestry implements Economy {
 
     void clearTree(boolean plant) {
         plots.release(worker.getUUID());
+        if (plant) TreeSearch.reset(data);
         data.remove("tree");
         data.remove("selectedLeaf");
         TreeApproach.reset(data);

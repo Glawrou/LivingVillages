@@ -13,6 +13,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 record Territory(int x, int z) {
+    static final int SIZE = 3 * 16;
+
     static double speed(double factor) {
         return factor * 1.3 / 3;
     }
@@ -32,7 +34,7 @@ record Territory(int x, int z) {
     }
 
     boolean contains(BlockPos p) {
-        return p.getX() >= x && p.getX() < x + 48 && p.getZ() >= z && p.getZ() < z + 48;
+        return p.getX() >= x && p.getX() < x + SIZE && p.getZ() >= z && p.getZ() < z + SIZE;
     }
 
     boolean containsPath(Path path) {
