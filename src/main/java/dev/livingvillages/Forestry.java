@@ -93,8 +93,7 @@ final class Forestry implements Economy {
         plots.release(worker.getUUID());
         data.remove("tree");
         data.remove("selectedLeaf");
-        data.remove("treeGoal");
-        data.remove("treeRouteUntil");
+        TreeApproach.reset(data);
         data.remove("passage");
         data.remove("passageTime");
         data.remove("approachTicks");
@@ -174,7 +173,7 @@ final class Forestry implements Economy {
                 worker.getNavigation().stop();
             } else if (base || !area.inReach(worker, pos, 3)) {
                 data.putInt("approachTicks", data.getIntOr("approachTicks", 0) + 1);
-                var leaf = approach.obstacle(pos);
+                var leaf = approach.advance(base ? pos : pos.atY(worker.getBlockY()), data);
                 if (leaf != null && claim(leaf)) {
                     worker.getNavigation().stop();
                     if (data.getLongOr("passage", Long.MIN_VALUE) != leaf.asLong()) {
@@ -184,7 +183,6 @@ final class Forestry implements Economy {
                     data.remove("treeRouteUntil");
                     return cut(leaf, level.getBlockState(leaf), workTicks, true);
                 }
-                approach.walk(base ? pos : pos.atY(worker.blockPosition().getY()), data);
                 return false;
             }
         }
@@ -222,6 +220,7 @@ final class Forestry implements Economy {
         if (log) LeafHarvest.of(level).felled(level, pos, worker.getUUID());
         WorkAction.broken(worker, data, pos, state);
         if (passage) {
+            TreeApproach.reset(data);
             data.remove("passage");
             data.remove("approachTicks");
         } else data.putInt("cut", data.getIntOr("cut", 0) + 1);

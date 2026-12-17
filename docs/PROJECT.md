@@ -9,7 +9,7 @@ Java sources live in [dev.livingvillages](../src/main/java/dev/livingvillages). 
 | Daily life | Schedule, Routine, Stroll, GroundItems, Resting, mixin/SleepCollisionMixin, Needs, Safety, FireWatch, FireResponse |
 | Land and movement | Access, DryRoute, SiteSurvey, ForestrySite, BenchMove, HomeEntry, Territory, PlotLayout, Plots, Groundwork, DirtGathering, SiteClearance |
 | Walking preferences and climbing | WalkingMap, HousePassage, Plots, Territory, mixin/WorkerPathMixin, mixin/ClimbingMixin, mixin/TerrainChangeMixin |
-| Forestry | Forestry, TreeApproach, TreeSurvey, LeafHarvest, Wood, Seedlings |
+| Forestry | Forestry, TreeApproach, LeafPassage, TreeSurvey, LeafHarvest, Wood, Seedlings |
 | Stock and tools | Stock, Workshop, Recipe, Equipment |
 | Houses | Blueprint, HouseSites, HouseSign, HouseReport, HouseScreen, Construction, Upgrade, Rebuild, TemporaryStorage |
 | Background work | CatchUp, Economy |

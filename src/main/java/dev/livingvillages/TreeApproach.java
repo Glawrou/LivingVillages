@@ -25,56 +25,92 @@ final class TreeApproach {
         return dx + dz <= 1 && Math.abs(feet.getY() - trunk.getY()) <= 1;
     }
 
-    BlockPos obstacle(BlockPos target) {
-        var feet = worker.blockPosition();
-        var goal = target.atY(feet.getY());
-        BlockPos best = null;
-        double distance = feet.distSqr(goal);
-        for (var direction : Direction.Plane.HORIZONTAL) {
-            var next = feet.relative(direction);
-            double d = next.distSqr(goal);
-            if (d >= distance || !area.contains(next) || !level.isLoaded(next)
-                || !level.getBlockState(next.below()).isFaceSturdy(level, next.below(), Direction.UP)
-                || !level.getFluidState(next).isEmpty() || !level.getFluidState(next.above()).isEmpty()) continue;
-            var low = level.getBlockState(next);
-            var high = level.getBlockState(next.above());
-            boolean bottom = TreeSurvey.naturalLeaf(low);
-            boolean top = TreeSurvey.naturalLeaf(high);
-            if (!bottom && !top) continue;
-            if (!bottom && !low.getCollisionShape(level, next).isEmpty()) continue;
-            if (!top && !high.getCollisionShape(level, next.above()).isEmpty()) continue;
-            var leaf = top ? next.above() : next;
-            if (!Access.visible(worker, worker.getEyePosition(), leaf) || Plots.of(level).protectedAt(leaf)) continue;
-            best = leaf;
-            distance = d;
-        }
-        return best;
+    private boolean open(BlockPos feet) {
+        return area.contains(feet) && Access.stand(level, feet)
+            && !level.getBlockState(feet.below()).is(net.minecraft.tags.BlockTags.LEAVES);
     }
 
-    void walk(BlockPos trunk, CompoundTag data) {
+    private BlockPos visibleLeaf(LeafPassage passage, BlockPos step) {
+        for (var pos : new BlockPos[]{step.above(), step}) {
+            if (passage.removable(pos) && Access.visible(worker, worker.getEyePosition(), pos)) return pos;
+        }
+        return null;
+    }
+
+    private boolean usable(net.minecraft.world.level.pathfinder.Path path) {
+        if (path == null || !path.canReach()) return false;
+        for (int i = path.getNextNodeIndex(); i < path.getNodeCount(); i++) {
+            var pos = path.getNodePos(i);
+            if (!area.contains(pos) || !level.isLoaded(pos)
+                || level.getBlockState(pos.below()).is(net.minecraft.tags.BlockTags.LEAVES)) return false;
+        }
+        return true;
+    }
+
+    static void reset(CompoundTag data) {
+        for (String key : new String[]{"treeGoal", "treeRouteUntil", "treeStep", "treeFeet", "treeMoved"})
+            data.remove(key);
+    }
+
+    BlockPos advance(BlockPos trunk, CompoundTag data) {
         var nav = worker.getNavigation();
         long now = level.getGameTime();
-        if (data.getLongOr("treeGoal", Long.MIN_VALUE) == trunk.asLong()
-            && now < data.getLongOr("treeRouteUntil", 0)) return;
-        data.putLong("treeGoal", trunk.asLong());
+        var feet = worker.blockPosition();
+        if (data.getLongOr("treeGoal", Long.MIN_VALUE) != trunk.asLong()) {
+            reset(data);
+            nav.stop();
+            data.putLong("treeGoal", trunk.asLong());
+        }
+        var passage = new LeafPassage(level, area);
+        if (data.contains("treeStep")) {
+            var step = BlockPos.of(data.getLongOr("treeStep", 0));
+            var leaf = visibleLeaf(passage, step);
+            if (leaf != null) return leaf;
+        }
+        if (data.getLongOr("treeFeet", Long.MIN_VALUE) != feet.asLong()) {
+            data.putLong("treeFeet", feet.asLong());
+            data.putLong("treeMoved", now);
+        }
+        if (now < data.getLongOr("treeRouteUntil", 0)) return null;
+        boolean stuck = now - data.getLongOr("treeMoved", now) >= 40;
+        if (!nav.isDone() && !stuck && nav.getPath().canReach()) return null;
+        nav.stop();
+        data.remove("treeStep");
         data.putLong("treeRouteUntil", now + 10);
-        nav.setRequiredPathLength((float)Math.min(80, Math.sqrt(trunk.distToCenterSqr(worker.position())) + 16));
-        // Поиск к одиночному твёрдому блоку может перенести цель на вершину кроны.
-        var goals = new java.util.HashSet<BlockPos>();
-        for (var direction : Direction.Plane.HORIZONTAL) {
-            var side = trunk.relative(direction);
-            if (!area.contains(side) || !level.isLoaded(side)) continue;
+        var open = new java.util.HashSet<BlockPos>();
+        var blocked = new java.util.HashSet<BlockPos>();
+        for (var side : Direction.Plane.HORIZONTAL) {
             for (int dy = -1; dy <= 1; dy++) {
-                var spot = side.above(dy);
-                if (Access.stand(level, spot) && !level.getBlockState(spot.below()).is(net.minecraft.tags.BlockTags.LEAVES))
-                    goals.add(spot);
+                var spot = trunk.relative(side).above(dy);
+                if (open(spot)) open.add(spot);
+                else if (passage.passage(spot)) blocked.add(spot);
             }
         }
-        if (goals.isEmpty()) goals.add(trunk);
-        var path = nav.createPath(goals, goals.contains(trunk) ? 1 : 0);
-        if (path == null) return;
-        // Неполный маршрут приводит к краю кроны, где можно расчистить следующий шаг.
-        for (int i = 0; i < path.getNodeCount(); i++) if (!area.contains(path.getNodePos(i))) return;
-        nav.moveTo(path, Territory.speed(1));
+        nav.setRequiredPathLength(80);
+        var ordinary = open.isEmpty() ? null : nav.createPath(open, 0);
+        if (!stuck && usable(ordinary)) {
+            nav.moveTo(ordinary, Territory.speed(1));
+            return null;
+        }
+        open.addAll(blocked);
+        if (open.isEmpty()) return null;
+        var path = passage.find(worker, open);
+        if (!usable(path)) {
+            if (usable(ordinary)) nav.moveTo(ordinary, Territory.speed(1));
+            data.putLong("treeRouteUntil", now + 40);
+            return null;
+        }
+        // В навигацию передаём только свободную часть пути до первой преграды.
+        for (int i = 0; i < path.getNodeCount(); i++) {
+            var step = path.getNodePos(i);
+            if (!passage.passage(step)) continue;
+            data.putLong("treeStep", step.asLong());
+            var leaf = visibleLeaf(passage, step);
+            if (leaf != null) return leaf;
+            path.truncateNodes(i);
+            break;
+        }
+        if (path.getNodeCount() > 0) nav.moveTo(path, Territory.speed(1));
+        return null;
     }
 }
