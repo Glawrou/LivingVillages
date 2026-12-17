@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Give furniture and workstations a high walking cost. Keep them out of standing positions for work and walks, and show them in red in the walking overlay.
+
 - Documented the controls, walking scores, cache, door behavior, item collection and exploration defaults. Added the new navigation and debug files to the source map.
 
 - Keep the door open during the final approach, center workers during vertical movement and start replanned ladder routes at the current rung. Try reaching loose items from an adjacent cell when the exact destination is blocked.

@@ -19,13 +19,14 @@ public final class Worker {
         return LivingVillages.isWorker(worker);
     }
 
-    /** Возвращает дополнительную стоимость шага от нуля до 1,54 для поиска пути.
+    /** Возвращает дополнительную стоимость шага от нуля до 8 для поиска пути.
      * @param level серверное измерение
      * @param feet клетка на уровне ног
      * @return штраф за менее предпочтительную поверхность
      */
     public static float walkingCost(ServerLevel level, net.minecraft.core.BlockPos feet) {
-        return (100 - Plots.of(level).walking().score(level, feet)) / 65f;
+        int score = Plots.of(level).walking().score(level, feet);
+        return score < 0 ? 8f : (100 - score) / 65f;
     }
 
     static CompoundTag state(Villager worker, ServerLevel level) {

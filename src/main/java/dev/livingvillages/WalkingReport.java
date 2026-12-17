@@ -69,7 +69,7 @@ final class WalkingReport {
                     var feet = column.above(offset);
                     int height = surface(level, feet);
                     if (height < 0) continue;
-                    cells[index] = (byte)(map.score(level, feet) + 1);
+                    cells[index] = (byte)(Math.max(0, map.score(level, feet)) + 1);
                     cells[index + 1] = (byte)offset;
                     cells[index + 2] = (byte)height;
                     break;
@@ -85,12 +85,13 @@ final class WalkingReport {
     private static int surface(ServerLevel level, BlockPos feet) {
         var floor = level.getBlockState(feet.below());
         boolean ladder = level.getBlockState(feet).is(Blocks.LADDER);
-        if (!ladder && !floor.isFaceSturdy(level, feet.below(), Direction.UP)
+        if (!ladder && !WalkingMap.furniture(floor) && !floor.isFaceSturdy(level, feet.below(), Direction.UP)
             && !floor.is(BlockTags.STAIRS) && !floor.is(Blocks.DIRT_PATH) && !floor.is(BlockTags.SLABS)) return -1;
         if (!ladder && (!level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
             || !level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty()
             || !level.getFluidState(feet).isEmpty())) return -1;
         if (ladder) return 16;
-        return (int)Math.round(16 * floor.getCollisionShape(level, feet.below()).max(Direction.Axis.Y));
+        var shape = floor.getCollisionShape(level, feet.below());
+        return shape.isEmpty() ? -1 : (int)Math.round(16 * shape.max(Direction.Axis.Y));
     }
 }

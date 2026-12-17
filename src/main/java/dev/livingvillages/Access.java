@@ -19,7 +19,8 @@ final class Access {
     }
 
     static boolean stand(ServerLevel level, BlockPos pos) {
-        return level.isLoaded(pos) && !level.getBlockState(pos).is(net.minecraft.tags.BlockTags.FIRE)
+        return level.isLoaded(pos) && !WalkingMap.furniture(level.getBlockState(pos.below()))
+            && !level.getBlockState(pos).is(net.minecraft.tags.BlockTags.FIRE)
             && !level.getBlockState(pos.above()).is(net.minecraft.tags.BlockTags.FIRE) && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), net.minecraft.core.Direction.UP)
             && level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()
             && level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()
