@@ -1,0 +1,119 @@
+package dev.livingvillages;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.block.Blocks;
+
+/** Сохраняет разведку между тактами. Резервирует участок только после возвращения к верстаку. */
+final class SiteSurvey {
+    private static final int LIMIT = 3;
+    private static final int CANDIDATES = 17 * 17 * 4;
+
+    static boolean advance(Villager worker, ServerLevel level, CompoundTag data, BlockPos source) {
+        if (level.getGameTime() < data.getLongOr("searchAfter", 0)) return false;
+        if (!data.contains("survey")) {
+            if (!DryRoute.approach(worker, level, Territory.around(source), source)) return false;
+            data.put("survey", new CompoundTag());
+            data.remove("blocked");
+        }
+        var survey = data.getCompoundOrEmpty("survey");
+        Activity.set(data, "scouting");
+        if (survey.contains("visit")) {
+            visit(worker, level, source, survey);
+            return false;
+        }
+        int cursor = data.getIntOr("search", 0);
+        int count = survey.getIntOr("count", 0);
+        if (count >= LIMIT || cursor >= Math.min(CANDIDATES, survey.getIntOr("end", CANDIDATES))) {
+            if (!DryRoute.approach(worker, level, Territory.around(source), source)) return false;
+            data.remove("survey");
+            if (survey.contains("best") && settle(worker, level, data, source, survey.getCompoundOrEmpty("best"))) {
+                data.remove("search");
+                data.remove("searchAfter");
+                return true;
+            }
+            if (cursor >= CANDIDATES) {
+                data.remove("search");
+                data.putLong("searchAfter", level.getGameTime() + 100);
+                data.putString("blocked", "no nearby dry site");
+            }
+            return false;
+        }
+        data.putInt("search", cursor + 1);
+        var lot = Territory.candidate(worker, level, source, cursor);
+        if (lot == null || !Plots.of(level).available(worker.getUUID(), lot)) return false;
+        for (int i = 0; i < count; i++) {
+            if (lot.bench().distSqr(BlockPos.of(survey.getLongOr("stop" + i, 0))) < 9) return false;
+        }
+        if (!ForestrySite.soil(level, lot.bench(), localWood(level, lot))) return false;
+        var area = Territory.around(source);
+        if (DryRoute.to(worker, level, area, lot.bench()) == null) return false;
+        var visit = new CompoundTag();
+        visit.putLong("plot", lot.origin().asLong());
+        visit.putInt("rotation", lot.turn());
+        survey.put("visit", visit);
+        survey.putInt("remaining", 400);
+        return false;
+    }
+
+    private static Wood localWood(ServerLevel level, PlotLayout lot) {
+        return new Wood(Wood.forBiome(level.getBiome(lot.origin()).getRegisteredName()));
+    }
+
+    private static void visit(Villager worker, ServerLevel level, BlockPos source, CompoundTag survey) {
+        var visit = survey.getCompoundOrEmpty("visit");
+        var lot = PlotLayout.of(visit);
+        int remaining = survey.getIntOr("remaining", 0);
+        if (remaining <= 0 || !level.isLoaded(lot.bench())) {
+            worker.getNavigation().stop();
+            survey.remove("visit");
+            return;
+        }
+        survey.putInt("remaining", remaining - 1);
+        var area = Territory.around(source);
+        if (!DryRoute.approach(worker, level, area, lot.bench())) return;
+        WorkAction.look(worker, survey, lot.at(4, 0, 4));
+        int pause = visit.getIntOr("pause", 0);
+        if (pause < 15) {
+            visit.putInt("pause", pause + 1);
+            return;
+        }
+        survey.remove("visit");
+        int count = survey.getIntOr("count", 0);
+        survey.putLong("stop" + count, lot.bench().asLong());
+        survey.putInt("count", count + 1);
+        var plan = inspect(worker, level, source, lot);
+        if (plan == null || DryRoute.to(worker, level, area, source) == null) return;
+        int spots = ForestrySite.plantingSpots(worker, level, lot, source, localWood(level, lot));
+        if (spots == 0) return;
+        int score = 4 * spots - plan.cost() - lot.bench().distManhattan(source);
+        if (score > survey.getIntOr("score", Integer.MIN_VALUE)) {
+            survey.putInt("score", score);
+            survey.put("best", visit);
+            if (!survey.contains("end")) survey.putInt("end", worker.getPersistentData()
+                .getCompoundOrEmpty("livingvillages").getIntOr("search", 0) + 48);
+        }
+    }
+
+    private static Groundwork inspect(Villager worker, ServerLevel level, BlockPos source, PlotLayout lot) {
+        if (!level.hasChunkAt(lot.minX(), lot.minZ()) || !level.hasChunkAt(lot.maxX(), lot.maxZ())
+            || !level.hasChunkAt(lot.maxX(), lot.minZ()) || !level.hasChunkAt(lot.minX(), lot.maxZ())) return null;
+        return Groundwork.inspect(level, lot, source, worker.getInventory().countItem(Blocks.DIRT.asItem()));
+    }
+
+    private static boolean settle(Villager worker, ServerLevel level, CompoundTag data, BlockPos source, CompoundTag best) {
+        var lot = PlotLayout.of(best);
+        var plan = inspect(worker, level, source, lot);
+        if (plan == null) return false;
+        var wood = localWood(level, lot);
+        if (ForestrySite.plantingSpots(worker, level, lot, source, wood) == 0
+            || !Plots.of(level).reserve(worker.getUUID(), lot)) return false;
+        plan.save(data);
+        data.putLong("plot", lot.origin().asLong());
+        data.putInt("rotation", lot.turn());
+        data.putString("wood", wood.type());
+        return true;
+    }
+}

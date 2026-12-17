@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Workers scout up to three nearby locations, pause to inspect them and return to the original table. They favor short walks, less leveling and more usable planting spots. Updated the design and project map.
+
 - Workers walk up to the crafting table, take it down, carry it visibly and place it from close range. The same steps apply to house upgrades and survive a world reload.
 
 - Check all four lot rotations near the original table. Limit relocation to 16 horizontal blocks, reject sand and require a dry route to both the yard and a valid planting spot on the actual sapling grid. Show the reason when no nearby site qualifies.

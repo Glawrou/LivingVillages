@@ -95,15 +95,20 @@ final class Plots extends SavedData {
     }
 
     boolean reserve(UUID owner, PlotLayout lot) {
+        if (!available(owner, lot)) return false;
+        records.putLong(owner.toString(), lot.origin().asLong());
+        turns().putInt(owner.toString(), lot.turn());
+        walking.add(lot);
+        setDirty();
+        return true;
+    }
+
+    boolean available(UUID owner, PlotLayout lot) {
         if (records.contains(owner.toString())) return false;
         for (String key : records.keySet()) {
             if (key.startsWith("vacant:") || key.equals("turns")) continue;
             if (lot.overlaps(layout(key))) return false;
         }
-        records.putLong(owner.toString(), lot.origin().asLong());
-        turns().putInt(owner.toString(), lot.turn());
-        walking.add(lot);
-        setDirty();
         return true;
     }
 

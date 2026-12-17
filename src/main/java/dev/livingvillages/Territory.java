@@ -147,17 +147,10 @@ record Territory(int x, int z) {
         if (data.contains("plot")) return true;
         var bench = BlockPos.of(data.getLongOr("bench", worker.blockPosition().asLong()));
         if (!level.isLoaded(bench) || !level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) return false;
-        if (!DryRoute.beside(worker, bench)) {
-            var nav = worker.getNavigation();
-            if (worker.tickCount % 20 == 0) {
-                var path = DryRoute.to(worker, level, Territory.around(bench), bench);
-                if (path != null) nav.moveTo(path, speed(1));
-            }
-            return false;
-        }
-        worker.getNavigation().stop();
-        if (level.getGameTime() < data.getLongOr("searchAfter", 0)) return false;
-        int candidate = data.getIntOr("search", 0);
+        return SiteSurvey.advance(worker, level, data, bench);
+    }
+
+    static PlotLayout candidate(Villager worker, ServerLevel level, BlockPos bench, int candidate) {
         int cursor = candidate / 4;
         int ring = (int)Math.ceil((Math.sqrt(cursor + 1) - 1) / 2);
         int side = Math.max(1, ring * 2);
@@ -176,40 +169,20 @@ record Territory(int x, int z) {
         };
         int px = PlotLayout.align(bench.getX()) + (dx - 1) * PlotLayout.CELL;
         int pz = PlotLayout.align(bench.getZ()) + (dz - 2) * PlotLayout.CELL;
-        if (ring > 8) {
-            data.putInt("search", 0);
-            data.putLong("searchAfter", level.getGameTime() + 100);
-            data.putString("blocked", "no nearby dry site");
-            return false;
-        }
-        data.putInt("search", candidate + 1);
         int rotation = worker.getPersistentData().getIntOr("testTurn", (candidate + worker.getId()) & 3);
         var site = new PlotLayout(new BlockPos(px, bench.getY(), pz), rotation);
-        if (site.bench().distSqr(bench) > 16 * 16) return false;
+        if (site.bench().distSqr(bench) > 16 * 16) return null;
         if (!level.hasChunkAt(site.minX(), site.minZ()) || !level.hasChunkAt(site.maxX(), site.maxZ())
-            || !level.hasChunkAt(site.maxX(), site.minZ()) || !level.hasChunkAt(site.minX(), site.maxZ())) return false;
+            || !level.hasChunkAt(site.maxX(), site.minZ()) || !level.hasChunkAt(site.minX(), site.maxZ())) return null;
         var plot = surface(level, px, pz);
-        if (Math.abs(plot.getY() - bench.getY()) > 4) return false;
+        if (Math.abs(plot.getY() - bench.getY()) > 4) return null;
         int dirt = worker.getInventory().countItem(Blocks.DIRT.asItem());
         Groundwork plan = Groundwork.inspect(level, new PlotLayout(plot, rotation), bench, dirt);
         if (plan == null && bench.getY() != plot.getY()) {
             plot = plot.atY(bench.getY());
             plan = Groundwork.inspect(level, new PlotLayout(plot, rotation), bench, dirt);
         }
-        if (plan == null) return false;
-        var lot = new PlotLayout(plot, rotation);
-        var wood = new Wood(Wood.forBiome(level.getBiome(plot).getRegisteredName()));
-        if (!ForestrySite.usable(worker, level, lot, bench, wood)
-            || !Plots.of(level).reserve(worker.getUUID(), lot)) return false;
-        data.remove("blocked");
-        data.remove("search");
-        data.remove("searchAfter");
-        data.putLong("bench", bench.asLong());
-        plan.save(data);
-        data.putLong("plot", plot.asLong());
-        data.putInt("rotation", rotation);
-        data.putString("wood", wood.type());
-        return true;
+        return plan == null ? null : new PlotLayout(plot, rotation);
     }
 
     static boolean moveBench(Villager worker, ServerLevel level, CompoundTag data, BlockPos plot) {

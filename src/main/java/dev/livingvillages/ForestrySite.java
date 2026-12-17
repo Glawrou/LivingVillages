@@ -7,21 +7,24 @@ import net.minecraft.world.level.block.Blocks;
 
 /** Отбирает двор с подходящей почвой и доступным местом для местной породы дерева. */
 final class ForestrySite {
-    static boolean usable(Villager worker, ServerLevel level, PlotLayout lot, BlockPos source, Wood wood) {
+    static int plantingSpots(Villager worker, ServerLevel level, PlotLayout lot, BlockPos source, Wood wood) {
         var area = Territory.around(lot.origin());
         var dest = lot.bench();
         if (!area.contains(source) || !area.contains(worker.blockPosition()) || !soil(level, dest, wood)
             || !dest.equals(source) && (!Territory.replaceable(level, dest)
-                || DryRoute.to(worker, level, area, dest) == null)) return false;
+                || DryRoute.to(worker, level, area, dest) == null)) return 0;
         var plots = Plots.of(level);
+        int spots = 0, attempts = 0;
         for (long packed : Forestry.plantOrder(lot, area, wood)) {
             var column = BlockPos.of(packed);
             if (lot.near(column, 5) || !level.isLoaded(column) || !plots.plantingSpace(column)) continue;
             var seed = Territory.surface(level, column.getX(), column.getZ());
             if (level.getBlockState(seed.below()).is(Blocks.SNOW)) seed = seed.below();
-            if (canPlant(level, plots, lot, seed, wood) && DryRoute.to(worker, level, area, seed) != null) return true;
+            if (!canPlant(level, plots, lot, seed, wood)) continue;
+            if (DryRoute.to(worker, level, area, seed) != null && ++spots == 3) break;
+            if (++attempts >= 6) break;
         }
-        return false;
+        return spots;
     }
 
     static boolean soil(ServerLevel level, BlockPos pos, Wood wood) {
