@@ -25,11 +25,22 @@ abstract class WorkerPathMixin extends NodeEvaluator {
             && (head.isAir() || head.is(Blocks.LADDER)) && state.getFluidState().isEmpty() && head.getFluidState().isEmpty();
     }
 
+    @Inject(method = "getStart", at = @At("HEAD"), cancellable = true)
+    private void livingvillages$startOnLadder(CallbackInfoReturnable<Node> result) {
+        if (mob instanceof Villager v && Worker.matches(v) && v.level() instanceof ServerLevel level
+            && v.onClimbable() && livingvillages$ladderSpace(level, v.blockPosition())) {
+            var start = getNode(v.blockPosition());
+            start.type = PathType.WALKABLE;
+            result.setReturnValue(start);
+        }
+    }
+
     @Inject(method = "getPathTypeOfMob", at = @At("RETURN"), cancellable = true)
     private void livingvillages$access(PathfindingContext context, int x, int y, int z, Mob entity,
                                         CallbackInfoReturnable<PathType> result) {
         if (entity instanceof Villager v && Worker.matches(v) && v.level() instanceof ServerLevel level
-            && result.getReturnValue() == PathType.OPEN && livingvillages$ladderSpace(level, new BlockPos(x, y, z)))
+            && (result.getReturnValue() == PathType.OPEN || result.getReturnValue() == PathType.BLOCKED)
+            && livingvillages$ladderSpace(level, new BlockPos(x, y, z)))
             result.setReturnValue(PathType.WALKABLE);
     }
 

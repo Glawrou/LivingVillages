@@ -41,10 +41,12 @@ record Territory(int x, int z) {
         var step = path.getNextNodePos();
         double dy = step.getY() - worker.getY();
         if (dy > .08) worker.getJumpControl().jump();
-        if (dy < -.08 && step.getX() == worker.getBlockX() && step.getZ() == worker.getBlockZ()) {
-            var motion = worker.getDeltaMovement();
-            worker.setDeltaMovement(motion.x, -.12, motion.z);
-        }
+        if (step.getX() != worker.getBlockX() || step.getZ() != worker.getBlockZ()) return;
+        // Нулевая горизонтальная цель не даёт MoveControl принять лестницу за препятствие и прыгнуть вниз.
+        worker.getMoveControl().setWantedPosition(worker.getX(), worker.getY(), worker.getZ(), 0);
+        var motion = worker.getDeltaMovement();
+        worker.setDeltaMovement((step.getX() + .5 - worker.getX()) * .25,
+            dy < -.08 ? -.12 : motion.y, (step.getZ() + .5 - worker.getZ()) * .25);
     }
 
     static void doors(Villager worker, ServerLevel level, CompoundTag data) {
@@ -62,13 +64,15 @@ record Territory(int x, int z) {
                         return;
                     }
                     if (pos.equals(next) || !data.contains("passedDoor")
-                        && pos.closerToCenterThan(worker.position(), 2.5) && next != null) return;
+                        && (level.getGameTime() < data.getLongOr("doorGrace", 0)
+                            || pos.closerToCenterThan(worker.position(), 2.5) && next != null)) return;
                     if (!level.getEntitiesOfClass(LivingEntity.class, passage, LivingEntity::isAlive).isEmpty()) return;
                     if (!state.getValue(DoorBlock.POWERED)) door.setOpen(worker, level, state, pos, false);
                 }
             }
             data.remove("opened");
             data.remove("passedDoor");
+            data.remove("doorGrace");
         }
         if (trackDoor(worker, level, data, feet, true)) return;
         if (next != null && next.closerToCenterThan(worker.position(), 2.5)) trackDoor(worker, level, data, next, false);

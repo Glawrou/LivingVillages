@@ -56,6 +56,7 @@ final class HomeEntry {
         if (near) {
             if (!door.isOpen(state)) door.setOpen(worker, level, state, doorPos, true);
             data.putLong("opened", doorPos.asLong());
+            data.putLong("doorGrace", now + 10);
         }
         var destination = near ? inside : outside;
         if (near && Access.stand(level, inside)) {

@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Keep the door open during the final approach, center workers during vertical movement and start replanned ladder routes at the current rung. Try reaching loose items from an adjacent cell when the exact destination is blocked.
+
 - Hold the debug key and press 1 to toggle a green-to-red 25 by 25 walking preference map. Only viewers receive a local server snapshot once per second. Reuse the mesh data between updates and keep the hotbar selection.
 
 - Share a bounded five-second terrain cache per dimension. Prefer reserved roads, dirt paths, stairs and ladders in worker pathfinding. Penalize walking along house walls. Added vertical path steps and movement on clear ladders.
