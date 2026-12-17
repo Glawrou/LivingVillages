@@ -3,6 +3,8 @@ package dev.livingvillages;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.DoorBlock;
 
@@ -26,6 +28,31 @@ final class HousePassage {
     }
 
     int tier() { return tier; }
+
+    CompoundTag snapshot() {
+        var tag = new CompoundTag();
+        tag.putInt("turn", lot.turn());
+        tag.putInt("tier", tier);
+        tag.putLong("door", door.asLong());
+        tag.putBoolean("present", present);
+        tag.putLongArray("rooms", rooms.toLongArray());
+        return tag;
+    }
+
+    void restore(CompoundTag tag) {
+        int savedTier = tag.getIntOr("tier", 0);
+        if (savedTier < 1 || savedTier > Blueprint.LAST || tag.getIntOr("turn", -1) != lot.turn()
+            || !tag.contains("door")) return;
+        var entrance = BlockPos.of(tag.getLongOr("door", 0));
+        var floors = tag.getLongArray("rooms").orElse(null);
+        if (floors == null || !lot.contains(entrance)) return;
+        for (long floor : floors) if (!lot.contains(BlockPos.of(floor))) return;
+        tier = savedTier;
+        door = entrance;
+        inward = Rotation.values()[lot.turn()].rotate(Direction.SOUTH);
+        present = tag.getBooleanOr("present", false);
+        for (long floor : floors) rooms.add(floor);
+    }
 
     void update(ServerLevel level, Blueprint home) {
         tier = home.tier();

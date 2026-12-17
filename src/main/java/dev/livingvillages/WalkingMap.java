@@ -40,6 +40,7 @@ final class WalkingMap extends SavedData {
     private final Long2ObjectOpenHashMap<List<HousePassage>> zones = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectLinkedOpenHashMap<Tile> tiles = new Long2ObjectLinkedOpenHashMap<>();
     private final Map<Villager, Window> observers = new WeakHashMap<>();
+    private CompoundTag restoredHomes;
     private long revision;
     private long edits;
 
@@ -94,12 +95,19 @@ final class WalkingMap extends SavedData {
             sections.add(section);
         }
         tag.put("sections", sections);
+        var houses = new CompoundTag();
+        for (var entry : homes.long2ObjectEntrySet()) {
+            if (entry.getValue().tier() > 0)
+                houses.put(Long.toString(entry.getLongKey()), entry.getValue().snapshot());
+        }
+        tag.put("houses", houses);
         return tag;
     }
 
     private static WalkingMap read(CompoundTag tag) {
         var map = new WalkingMap();
         if (tag.getIntOr("format", 0) != FORMAT) return map;
+        map.restoredHomes = tag.getCompoundOrEmpty("houses");
         for (var entry : tag.getListOrEmpty("sections")) {
             if (map.tiles.size() >= LIMIT) break;
             var section = entry.asCompound().orElse(null);
@@ -130,8 +138,12 @@ final class WalkingMap extends SavedData {
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
         var nearby = map.zones.get(key(x, 0, z));
         if (nearby != null) {
-            for (int i = 0; i < nearby.size(); i++)
-                if (nearby.get(i).doorChanged(level, pos)) map.revision++;
+            for (int i = 0; i < nearby.size(); i++) {
+                if (nearby.get(i).doorChanged(level, pos)) {
+                    map.revision++;
+                    map.setDirty();
+                }
+            }
         }
         map.clear(x, y + 1, z, false);
         for (int dx = -1; dx <= 1; dx++) {
@@ -162,6 +174,7 @@ final class WalkingMap extends SavedData {
             var house = homes.get(data.getLongOr("plot", 0));
             if (house != null && house.tier() != tier) {
                 house.update(level, Blueprint.current(data));
+                setDirty();
                 revision++;
             }
         }
@@ -233,9 +246,16 @@ final class WalkingMap extends SavedData {
         }
     }
 
+    // Только реестр участков определяет, какие сохранённые проходы ещё существуют.
+    void finishLoading() {
+        restoredHomes = null;
+    }
+
     void add(PlotLayout lot) {
         var zone = new HousePassage(lot);
-        homes.put(lot.origin().asLong(), zone);
+        long origin = lot.origin().asLong();
+        if (restoredHomes != null) zone.restore(restoredHomes.getCompoundOrEmpty(Long.toString(origin)));
+        homes.put(origin, zone);
         forEachZone(lot, id -> zones.computeIfAbsent(id, ignored -> new ArrayList<>()).add(zone));
         revision++;
     }
@@ -243,6 +263,7 @@ final class WalkingMap extends SavedData {
     void remove(PlotLayout lot) {
         var zone = homes.remove(lot.origin().asLong());
         if (zone == null) return;
+        if (zone.tier() > 0) setDirty();
         forEachZone(lot, id -> {
             var nearby = zones.get(id);
             if (nearby == null) return;

@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Restore indoor walking preferences and door approaches for registered plots before their residents tick. Save changes to entrances and house levels.
+
 - Save up to 1,024 walking map sections per dimension with the world. Restore surveyed surfaces and known empty cells before workers start moving. Updated the README, design, roadmap and project map.
 
 - Workshop accepts a profession's production rules for recipes, unloading and capacity checks. Worker assembles the lumberjack implementation. Updated fixtures and the project map.

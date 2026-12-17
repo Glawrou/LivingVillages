@@ -34,6 +34,7 @@ final class Plots extends SavedData {
         for (String key : records.keySet()) {
             if (!key.startsWith("vacant:") && !key.equals("turns")) walking.add(layout(key));
         }
+        walking.finishLoading();
     }
 
     static Plots of(ServerLevel level) {
