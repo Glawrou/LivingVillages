@@ -42,7 +42,11 @@ final class Safety {
         if (!(entity instanceof LivingEntity enemy) || !enemy.isAlive()
             || !enemy.getStringUUID().equals(data.getStringOr("threatUuid", ""))
             || enemy.getType() == EntityTypes.ENDERMAN) {
-            if (!level.isThundering()) return false;
+            if (!level.isThundering() || Routine.bedtime(worker, level, data)) return false;
+            if (data.getIntOr("tier", 0) > 0 && !data.contains("moving")) {
+                Routine.shelter(worker, data);
+                return true;
+            }
             if (worker.tickCount % 20 == 0) area.approach(worker, home.offset(5, 1, 5), 1);
             return true;
         }

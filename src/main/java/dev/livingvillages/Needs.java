@@ -39,7 +39,7 @@ final class Needs {
         }
         int energy = Math.max(0, data.getIntOr("energy", 24000) - 1);
         data.putInt("energy", energy);
-        if (energy > Integer.getInteger("livingvillages.hunger", 16000) || data.getIntOr("apples", 0) >= 3
+        if (Routine.bedtime(worker, level, data) || energy > Integer.getInteger("livingvillages.hunger", 16000) || data.getIntOr("apples", 0) >= 3
             || worker.getPose() == Pose.SLEEPING || !worker.getMainHandItem().isEmpty()) return false;
         var bag = worker.getInventory();
         var apple = bag.removeItemType(Items.APPLE, 1);

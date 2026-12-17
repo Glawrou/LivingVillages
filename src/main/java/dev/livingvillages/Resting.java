@@ -52,6 +52,7 @@ final class Resting {
         data.remove("nap");
         data.remove("floorSleep");
         data.remove("sleepPath");
+        data.remove("homeWait");
         data.remove("sleepFeet");
         data.remove("sleepAxis");
     }
@@ -124,8 +125,9 @@ final class Resting {
         var nav = worker.getNavigation();
         if (data.getIntOr("sleepPath", 0) >= 900) return false;
         data.putInt("sleepPath", data.getIntOr("sleepPath", 0) + 1);
-        if (!nav.isDone() && worker.tickCount % 40 != 0) return true;
-        var path = nav.createPath(dest, 0);
+        if (!nav.isDone() && dest.equals(nav.getTargetPos()) && worker.tickCount % 40 != 0) return true;
+        nav.setRequiredPathLength(80);
+        var path = nav.createPath(java.util.Set.of(dest), 0);
         if (path == null || !path.canReach()) return false;
         nav.moveTo(path, Territory.speed(.8));
         return true;
@@ -142,6 +144,10 @@ final class Resting {
         if (housed) {
             var plan = Blueprint.current(data);
             var origin = PlotLayout.of(data).origin();
+            if (HomeEntry.enter(worker, data, origin, .8)) {
+                Activity.set(data, "going_home");
+                return;
+            }
             bed = plan.beds().stream().map(origin::offset).filter(p -> freeBed(level, p)).findFirst().orElse(null);
         }
         if (bed != null && freeBed(level, bed)) {
@@ -172,6 +178,11 @@ final class Resting {
             }
         }
         if (!worker.onGround()) return;
+        if (housed && level.canSeeSky(worker.blockPosition()) && data.getIntOr("homeWait", 0) < 200) {
+            Activity.set(data, "going_home");
+            data.putInt("homeWait", data.getIntOr("homeWait", 0) + 1);
+            return;
+        }
         for (var direction : Direction.Plane.HORIZONTAL) {
             var spot = new Spot(worker.blockPosition(), direction);
             if (space(level, spot.head(), false)) {

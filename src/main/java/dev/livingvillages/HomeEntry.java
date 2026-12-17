@@ -29,8 +29,13 @@ final class HomeEntry {
         var feet = worker.blockPosition();
         int depth = (feet.getX() - doorPos.getX()) * inward.getStepX()
             + (feet.getZ() - doorPos.getZ()) * inward.getStepZ();
-        if (within(feet, origin) && depth > 0 && (!level.canSeeSky(feet) || feet.equals(inside))) {
+        boolean inWing = depth <= 0 && !feet.equals(doorPos) && !feet.equals(outside)
+            && within(feet, origin) && !level.canSeeSky(feet)
+            && home.parts().stream().anyMatch(part -> part.offset().equals(feet.below().subtract(origin))
+                && !part.state().isAir());
+        if (inWing || within(feet, origin) && depth > 0 && (!level.canSeeSky(feet) || feet.equals(inside))) {
             data.remove("enterUntil");
+            data.remove("entryRetry");
             return false;
         }
         if (!level.isLoaded(doorPos) || !level.isLoaded(outside) || !level.isLoaded(inside)) return false;
