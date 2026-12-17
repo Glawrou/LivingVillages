@@ -42,8 +42,9 @@ final class CatchUp {
 
     private static long before(Schedule schedule, long time) {
         long daily = schedule.hours() * 1000L;
-        long start = (schedule.wake() - 6) * 1000L;
-        return Math.floorDiv(time, 24000) * daily + Math.clamp(Math.floorMod(time, 24000) - start, 0L, daily);
+        // Отсчитываем сутки от подъёма: смена с 05:00 пересекает игровой нулевой тик в 06:00.
+        long sinceWake = time - (schedule.wake() - 6) * 1000L;
+        return Math.floorDiv(sinceWake, 24000) * daily + Math.min(Math.floorMod(sinceWake, 24000), daily);
     }
 
     static void snapshot(CompoundTag data, long now, long clock, Schedule schedule, int randomTicks) {

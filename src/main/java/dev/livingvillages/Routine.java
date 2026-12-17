@@ -19,7 +19,8 @@ final class Routine {
     static Schedule profile(Villager worker, CompoundTag data) {
         if (!data.contains("wake")) {
             var rng = worker.getRandom();
-            data.putInt("wake", 7 + rng.nextInt(3));
+            data.putInt("wake", 5 + rng.nextInt(3));
+            data.putBoolean("morningShift", true);
             data.putInt("hours", 6 + rng.nextInt(5));
             int earliest = Math.clamp(Integer.getInteger("livingvillages.bedtime", 21), 19, 22);
             data.putInt("bedtime", earliest + rng.nextInt(3));
@@ -28,8 +29,12 @@ final class Routine {
             data.putInt("last", rng.nextInt(8));
             worker.setCustomName(name(data.getIntOr("first", 0), data.getIntOr("last", 0)));
             worker.setCustomNameVisible(true);
+        } else if (!data.getBooleanOr("morningShift", false)) {
+            // Сохраняем индивидуальный разброс старого расписания и сдвигаем его один раз.
+            data.putInt("wake", Math.clamp(data.getIntOr("wake", 8) - 2, 5, 7));
+            data.putBoolean("morningShift", true);
         }
-        return new Schedule(data.getIntOr("wake", 8), data.getIntOr("hours", 8),
+        return new Schedule(data.getIntOr("wake", 6), data.getIntOr("hours", 8),
             data.getIntOr("bedtime", 22), data.getIntOr("efficiency", 90));
     }
 
@@ -44,7 +49,8 @@ final class Routine {
     }
 
     static boolean night(ServerLevel level) {
-        return Math.floorMod(level.getOverworldClockTime(), 24000) >= 13000;
+        int tick = Math.floorMod(level.getOverworldClockTime(), 24000);
+        return tick >= 13000 && tick < 23000;
     }
 
     static boolean bedtime(Villager worker, ServerLevel level, CompoundTag data) {

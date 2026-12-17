@@ -4,7 +4,7 @@ record Schedule(int wake, int hours, int bedtime, int efficiency) {
     enum Activity { SLEEP, WORK, LEISURE }
 
     Schedule {
-        if (wake < 7 || wake > 9 || hours < 6 || hours > 10 || bedtime < wake + hours
+        if (wake < 5 || wake > 7 || hours < 6 || hours > 10 || bedtime < wake + hours
             || bedtime > 24 || efficiency < 80 || efficiency > 100) {
             throw new IllegalArgumentException("Invalid worker schedule");
         }
