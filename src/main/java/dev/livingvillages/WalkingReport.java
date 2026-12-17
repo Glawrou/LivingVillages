@@ -74,7 +74,7 @@ final class WalkingReport {
                     int offset = i % 2 == 0 ? i / 2 : -(i + 1) / 2;
                     int cell = map.cell(x, center.getY() + offset, z);
                     if (cell <= 0) continue;
-                    cells[index] = (byte)(Math.max(0, map.score(x, z, cell)) + 1);
+                    cells[index] = (byte)(Math.max(0, map.score(x, center.getY() + offset, z, cell)) + 1);
                     cells[index + 1] = (byte)offset;
                     cells[index + 2] = (byte)(cell & 31);
                     break;

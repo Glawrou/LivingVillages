@@ -23,7 +23,8 @@ final class WalkingMap {
     private static final int HALF = 4;
     private static final int HEIGHT = 3;
     private static final int EMPTY = -1;
-    private final Long2ObjectOpenHashMap<List<Zone>> zones = new Long2ObjectOpenHashMap<>();
+    private final Long2ObjectOpenHashMap<HousePassage> homes = new Long2ObjectOpenHashMap<>();
+    private final Long2ObjectOpenHashMap<List<HousePassage>> zones = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectLinkedOpenHashMap<Tile> tiles = new Long2ObjectLinkedOpenHashMap<>();
     private final Map<Villager, Window> observers = new WeakHashMap<>();
     private long revision;
@@ -54,6 +55,11 @@ final class WalkingMap {
         var map = existing(level);
         if (map == null) return;
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        var nearby = map.zones.get(key(x, 0, z));
+        if (nearby != null) {
+            for (int i = 0; i < nearby.size(); i++)
+                if (nearby.get(i).doorChanged(level, pos)) map.revision++;
+        }
         map.clear(x, y + 1, z, false);
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
@@ -76,7 +82,15 @@ final class WalkingMap {
         if (old != EMPTY) revision++;
     }
 
-    void observe(ServerLevel level, Villager worker) {
+    void observe(ServerLevel level, Villager worker, net.minecraft.nbt.CompoundTag data) {
+        int tier = data.getIntOr("tier", 0);
+        if (tier > 0 && data.contains("plot")) {
+            var house = homes.get(data.getLongOr("plot", 0));
+            if (house != null && house.tier() != tier) {
+                house.update(level, Blueprint.current(data));
+                revision++;
+            }
+        }
         var center = worker.blockPosition();
         var previous = observers.get(worker);
         if (previous == null) ACTIVE.put(level, this);
@@ -139,23 +153,11 @@ final class WalkingMap {
         }
     }
 
-    // Индекс хранит границы участка и полосы дороги, без разметки отдельных клеток.
-    private record Zone(int x, int z, int roadX, int roadZ, int endX, int endZ) {
-        int preference(int px, int pz) {
-            if (px >= roadX && px <= endX && pz >= roadZ && pz <= endZ) return 100;
-            return 50;
-        }
-    }
-
     void add(PlotLayout lot) {
-        var start = lot.at(0, 0, -PlotLayout.CELL);
-        var end = lot.at(PlotLayout.SIZE - 1, 0, -1);
-        var center = lot.at(PlotLayout.CENTER, 0, PlotLayout.CENTER);
-        var zone = new Zone(center.getX(), center.getZ(), Math.min(start.getX(), end.getX()),
-            Math.min(start.getZ(), end.getZ()), Math.max(start.getX(), end.getX()), Math.max(start.getZ(), end.getZ()));
-        int radius = PlotLayout.CENTER + 3;
-        for (int x = (center.getX() - radius) & ~7; x <= center.getX() + radius; x += 8) {
-            for (int z = (center.getZ() - radius) & ~7; z <= center.getZ() + radius; z += 8) {
+        var zone = new HousePassage(lot);
+        homes.put(lot.origin().asLong(), zone);
+        for (int x = lot.minX() & ~7; x <= lot.maxX(); x += 8) {
+            for (int z = lot.minZ() & ~7; z <= lot.maxZ(); z += 8) {
                 long id = key(x, 0, z);
                 var nearby = zones.get(id);
                 if (nearby == null) {
@@ -168,14 +170,14 @@ final class WalkingMap {
         revision++;
     }
 
-    private int zoneScore(int x, int z) {
+    private int zoneScore(int x, int y, int z) {
         var nearby = zones.get(key(x, 0, z));
-        if (nearby == null) return 50;
-        int score = 50;
+        if (nearby == null) return 0;
+        int score = 0;
         for (int i = 0; i < nearby.size(); i++) {
-            int local = nearby.get(i).preference(x, z);
+            int local = nearby.get(i).preference(x, y, z);
             if (local == 100) return 100;
-            score = Math.min(score, local);
+            score = Math.max(score, local);
         }
         return score;
     }
@@ -246,20 +248,18 @@ final class WalkingMap {
         return tile == null ? 0 : tile.cells[index(x, y, z)];
     }
 
-    int score(int x, int z, int cell) {
+    int score(int x, int y, int z, int cell) {
         if (cell <= 0) return 50;
-        int zone = zoneScore(x, z);
-        return switch (cell >> 5) {
-            case 1 -> -1;
-            case 3 -> Math.max(85, zone);
-            case 4 -> 100;
-            case 5 -> zone == 100 ? 100 : 0;
-            default -> zone;
-        };
+        int type = cell >> 5;
+        if (type == 1) return -1;
+        if (type == 4) return 100;
+        int zone = zoneScore(x, y, z);
+        if (zone > 0) return zone;
+        return type == 5 ? 0 : type == 3 ? 85 : 50;
     }
 
     float cost(BlockPos feet) {
-        int score = score(feet.getX(), feet.getZ(), cell(feet.getX(), feet.getY(), feet.getZ()));
+        int score = score(feet.getX(), feet.getY(), feet.getZ(), cell(feet.getX(), feet.getY(), feet.getZ()));
         return score < 0 ? 8f : (100 - score) / 65f;
     }
 }

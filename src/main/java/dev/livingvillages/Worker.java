@@ -100,7 +100,7 @@ public final class Worker {
             Activity.set(data, "idle");
             var plots = Plots.of(level);
             plots.inherit(worker.getUUID(), data, level);
-            plots.walking().observe(level, worker);
+            plots.walking().observe(level, worker, data);
             WorkDisplay.expire(worker, level.getGameTime());
             Workshop.close(worker, level, data);
             Territory.doors(worker, level, data);

@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Use the rotated house plan to keep rooms neutral and mark a green straight route from one block inside the entrance to the road. Update the route on door removal, replacement and house upgrades. Keep furniture red.
+
 - Removed the plot edge penalty. Check the eight neighboring columns for two-block obstacles, refresh affected neighbors after edits and favor stairs, doorways and their approaches. Reconsider paths when a new obstacle is discovered.
 
 - Use either end of any free intact home bed for approach and start sleep on the pillow. Retry a blocked path instead of sleeping on the floor. Recheck beds during floor sleep. Updated design and roadmap.
