@@ -15,6 +15,7 @@ import net.minecraft.world.phys.AABB;
 final class SiteClearance {
     static boolean vegetation(BlockState state) {
         return state.getFluidState().isEmpty() && (state.canBeReplaced() || state.is(BlockTags.FLOWERS)
+            || state.is(net.minecraft.world.level.block.Blocks.WILDFLOWERS)
             || TreeSurvey.naturalLeaf(state));
     }
 

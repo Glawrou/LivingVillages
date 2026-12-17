@@ -11,7 +11,7 @@ final class ForestrySite {
         var area = Territory.around(lot.origin());
         var dest = lot.bench();
         if (!area.contains(source) || !area.contains(worker.blockPosition()) || !preparable(level, dest, wood)
-            || !dest.equals(source) && (!Territory.replaceable(level, dest)
+            || !dest.equals(source) && (!Territory.replaceable(level, dest) && !TreeSurvey.standingTree(level, dest)
                 || DryRoute.to(worker, level, area, dest) == null)) return 0;
         var plots = Plots.of(level);
         int spots = 0, attempts = 0;
@@ -52,12 +52,24 @@ final class ForestrySite {
             && wood.seed().defaultBlockState().canSurvive(level, pos);
     }
 
+    private static boolean openAbove(ServerLevel level, BlockPos seed) {
+        if (level.canSeeSky(seed)) return true;
+        // При разведке крона может закрывать небо. Сплошная крыша по-прежнему исключает место.
+        for (int dy = 1; dy <= 24; dy++) {
+            var p = seed.above(dy);
+            var state = level.getBlockState(p);
+            if (!state.isAir() && !TreeSurvey.naturalLeaf(state)) return false;
+            if (level.canSeeSky(p)) return true;
+        }
+        return false;
+    }
+
     private static boolean canPlant(ServerLevel level, Plots plots, PlotLayout lot, BlockPos seed, Wood wood) {
         for (int x = 0; x < wood.width(); x++) {
             for (int z = 0; z < wood.width(); z++) {
                 var p = seed.offset(x, 0, z);
                 if (lot.near(p, 5) || !plots.plantingSpace(p) || !preparable(level, p, wood)
-                    || !Territory.replaceable(level, p) || !level.canSeeSky(p) || FireResponse.nearLava(level, p)) return false;
+                    || !Territory.replaceable(level, p) || !openAbove(level, p) || FireResponse.nearLava(level, p)) return false;
             }
         }
         return true;

@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Measure site elevation at ground level near the planned table. Allow two-block cuts and fills, wildflowers and shallow depressions with grass. Accept natural leaf cover above potential planting spots. Updated the design and roadmap.
+
 - Let workers select wooded plots, favor fewer trees and harvest natural trunks on the chosen site before reserving it. Reuse normal forestry checks, animation and inventory handling. Updated the project map.
 
 - Restore indoor walking preferences and door approaches for registered plots before their residents tick. Save changes to entrances and house levels.

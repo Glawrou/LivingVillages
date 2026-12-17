@@ -205,14 +205,11 @@ record Territory(int x, int z) {
         if (site.bench().distSqr(bench) > 16 * 16) return null;
         if (!level.hasChunkAt(site.minX(), site.minZ()) || !level.hasChunkAt(site.maxX(), site.maxZ())
             || !level.hasChunkAt(site.maxX(), site.minZ()) || !level.hasChunkAt(site.minX(), site.maxZ())) return null;
-        var plot = surface(level, px, pz);
-        if (Math.abs(plot.getY() - bench.getY()) > 4) return null;
-        Groundwork plan = Groundwork.survey(level, new PlotLayout(plot, rotation), bench);
-        if (plan == null && bench.getY() != plot.getY()) {
-            plot = plot.atY(bench.getY());
-            plan = Groundwork.survey(level, new PlotLayout(plot, rotation), bench);
-        }
-        return plan == null ? null : new PlotLayout(plot, rotation);
+        var ground = Groundwork.ground(level, site.bench(), bench);
+        if (Math.abs(ground.getY() - bench.getY()) > 4) return null;
+        var lot = new PlotLayout(site.origin().atY(ground.getY()), rotation);
+        if (Groundwork.survey(level, lot, bench) != null) return lot;
+        return ground.getY() != bench.getY() && Groundwork.survey(level, site, bench) != null ? site : null;
     }
 
     static boolean moveBench(Villager worker, ServerLevel level, CompoundTag data, BlockPos plot) {

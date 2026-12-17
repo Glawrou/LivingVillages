@@ -3,6 +3,7 @@ package dev.livingvillages;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -40,41 +41,64 @@ final class Groundwork {
         for (int x = 0; x < PlotLayout.SIZE; x++) {
             for (int z = -1; z < PlotLayout.SIZE + PlotLayout.CELL; z++) {
                 var p = layout.at(x, 0, z);
-                var top = level.getBlockState(p);
-                var below = level.getBlockState(p.below());
-                var above = level.getBlockState(p.above());
-                if (below.is(net.minecraft.tags.BlockTags.LOGS) || top.is(net.minecraft.tags.BlockTags.LOGS)
-                    || above.is(net.minecraft.tags.BlockTags.LOGS)) {
-                    var root = below.is(net.minecraft.tags.BlockTags.LOGS) ? p.below()
-                        : top.is(net.minecraft.tags.BlockTags.LOGS) ? p : p.above();
-                    if (!TreeSurvey.standingTree(level, root)) return null;
-                    plan.trees.add(root);
-                    if (root.equals(p.above())) {
-                        if (!soil(top) || !below.isSolidRender()) return null;
-                        plan.cuts.add(p);
-                    } else if (root.equals(p.below())) plan.fills.add(p.below());
-                    if (plan.cost() > MAX_EDITS) return null;
-                    continue;
-                }
-                if (!SiteClearance.vegetation(above)) return null;
-                if (p.equals(bench) && below.isSolidRender()) {
-                    if (p.equals(layout.bench()) && sand(below)) return null;
-                    continue;
-                }
-                if (!SiteClearance.vegetation(top)) {
-                    if (!soil(top) || !below.isSolidRender() || p.equals(layout.bench())) return null;
-                    plan.cuts.add(p);
-                }
-                if (below.is(Blocks.WATER) || below.isAir() && level.getBlockState(p.below(2)).isSolidRender()) {
-                    plan.fills.add(p.below());
-                } else if (!below.isSolidRender() || !below.getFluidState().isEmpty()) return null;
-                else if (p.equals(layout.bench()) && sand(below)) plan.fills.add(p.below());
-                if (plan.cost() > MAX_EDITS) return null;
+                if (!plan.column(level, p, bench, p.equals(layout.bench())) || plan.cost() > MAX_EDITS)
+                    return null;
             }
         }
         if (FireResponse.nearLava(level, layout.bench())) return null;
+        plan.cuts.sort(java.util.Comparator.comparingInt((BlockPos pos) -> pos.getY()).reversed());
         plan.orderFromShore(level, bench);
+        plan.fills.sort(java.util.Comparator.comparingInt((BlockPos pos) -> pos.getY()));
         return plan;
+    }
+
+    // Возвращает поверхность под стволом, даже если карта высот указывает на верхнее бревно.
+    static BlockPos ground(ServerLevel level, BlockPos column, BlockPos source) {
+        var pos = Territory.surface(level, column.getX(), column.getZ());
+        if (pos.below().equals(source)) return source;
+        for (int i = 0; i < 48 && level.getBlockState(pos.below()).is(BlockTags.LOGS); i++)
+            pos = pos.below();
+        return pos;
+    }
+
+    private boolean column(ServerLevel level, BlockPos p, BlockPos bench, boolean station) {
+        if (p.getX() == bench.getX() && p.getZ() == bench.getZ()) {
+            var floor = level.getBlockState(bench.below());
+            return p.equals(bench) && floor.isSolidRender() && (!station || !sand(floor))
+                && SiteClearance.vegetation(level.getBlockState(bench.above()));
+        }
+        var floor = p.below();
+        var below = level.getBlockState(floor);
+        if (below.is(Blocks.WATER)) {
+            if (!SiteClearance.vegetation(level.getBlockState(p))
+                || !SiteClearance.vegetation(level.getBlockState(p.above()))) return false;
+            fills.add(floor);
+            return true;
+        }
+        // Сначала определяем фактическую опору, затем проверяем пространство над ней.
+        int delta = 0;
+        while (delta < 2 && soil(level.getBlockState(p.above(delta)))) delta++;
+        while (delta > -2) {
+            var state = level.getBlockState(floor.above(delta));
+            if (!state.is(BlockTags.LOGS) && !SiteClearance.vegetation(state)) break;
+            delta--;
+        }
+        var surface = p.above(delta);
+        var support = level.getBlockState(surface.below());
+        if (!support.isSolidRender() || !support.getFluidState().isEmpty()
+            || support.is(BlockTags.LOGS) || support.is(BlockTags.LEAVES)) return false;
+        if (level.getBlockState(surface).is(BlockTags.LOGS)) {
+            if (!TreeSurvey.standingTree(level, surface)) return false;
+            trees.add(surface);
+        } else {
+            for (int dy = delta; dy <= Math.max(1, delta); dy++)
+                if (!SiteClearance.vegetation(level.getBlockState(p.above(dy)))) return false;
+        }
+        if (delta > 0 && (station || !below.isSolidRender() || below.is(BlockTags.LOGS))) return false;
+        for (int dy = delta - 1; dy >= 0; dy--) cuts.add(p.above(dy));
+        for (int dy = delta; dy < 0; dy++) fills.add(p.above(dy));
+        if (station && delta == 0 && sand(below)) fills.add(floor);
+        return true;
     }
 
     private void orderFromShore(ServerLevel level, BlockPos bench) {
@@ -166,7 +190,7 @@ final class Groundwork {
             next(data, index, jobs.length);
             return;
         }
-        if (cutting ? !soil(state) : !(state.isAir() || state.is(Blocks.WATER) || sand(state))) {
+        if (cutting ? !soil(state) : !(SiteClearance.vegetation(state) || state.is(Blocks.WATER) || sand(state))) {
             data.putString("blocked", "terrain");
             return;
         }
