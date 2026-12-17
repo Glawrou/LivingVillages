@@ -7,6 +7,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 record Territory(int x, int z) {
@@ -33,34 +36,40 @@ record Territory(int x, int z) {
     }
 
     static void doors(Villager worker, ServerLevel level, CompoundTag data) {
-        if (worker.tickCount % 5 != 0) return;
+        var feet = worker.blockPosition();
+        var path = worker.getNavigation().getPath();
+        var next = path == null || path.isDone() ? null : path.getNextNodePos();
         if (data.contains("opened")) {
             var pos = BlockPos.of(data.getLongOr("opened", 0));
-            if (pos.closerToCenterThan(worker.position(), 2.5) && level.isLoaded(pos)
-                && level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.DoorBlock current
-                && current.isOpen(level.getBlockState(pos))) return;
             if (level.isLoaded(pos)) {
                 var state = level.getBlockState(pos);
-                if (state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock door) {
-                    door.setOpen(worker, level, state, pos, false);
+                if (state.getBlock() instanceof DoorBlock door && door.isOpen(state)) {
+                    var passage = new AABB(pos).expandTowards(0, 1, 0);
+                    if (passage.intersects(worker.getBoundingBox())) {
+                        data.putBoolean("passedDoor", true);
+                        return;
+                    }
+                    if (pos.equals(next) || !data.contains("passedDoor")
+                        && pos.closerToCenterThan(worker.position(), 2.5) && next != null) return;
+                    if (!level.getEntitiesOfClass(LivingEntity.class, passage, LivingEntity::isAlive).isEmpty()) return;
+                    if (!state.getValue(DoorBlock.POWERED)) door.setOpen(worker, level, state, pos, false);
                 }
             }
             data.remove("opened");
+            data.remove("passedDoor");
         }
-        var path = worker.getNavigation().getPath();
-        if (path == null || path.isDone()) return;
-        // Навигация может уже считать узел двери пройденным, пока житель ещё в проёме.
-        var feet = worker.blockPosition();
-        for (var pos : java.util.List.of(feet, path.getNextNodePos(), feet.north(), feet.south(), feet.east(), feet.west())) {
-            if (!pos.closerToCenterThan(worker.position(), 2.5) || !level.isLoaded(pos)) continue;
-            var state = level.getBlockState(pos);
-            if (state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock door
-                && door.type().canOpenByHand() && !door.isOpen(state)) {
-                door.setOpen(worker, level, state, pos, true);
-                data.putLong("opened", pos.asLong());
-                return;
-            }
-        }
+        if (trackDoor(worker, level, data, feet, true)) return;
+        if (next != null && next.closerToCenterThan(worker.position(), 2.5)) trackDoor(worker, level, data, next, false);
+    }
+
+    private static boolean trackDoor(Villager worker, ServerLevel level, CompoundTag data, BlockPos pos, boolean inDoor) {
+        if (!level.isLoaded(pos)) return false;
+        var state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof DoorBlock door) || !door.type().canOpenByHand()) return false;
+        if (!door.isOpen(state)) door.setOpen(worker, level, state, pos, true);
+        data.putLong("opened", pos.asLong());
+        if (inDoor) data.putBoolean("passedDoor", true);
+        return true;
     }
 
     boolean buildFromOutside(Villager worker, BlockPos origin, BlockPos target) {

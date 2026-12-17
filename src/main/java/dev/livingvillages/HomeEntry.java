@@ -53,8 +53,8 @@ final class HomeEntry {
         boolean near = feet.equals(doorPos) || outside.closerToCenterThan(worker.position(), 1.05);
         double lateral = inward.getAxis() == Direction.Axis.X
             ? worker.getZ() - doorPos.getZ() - .5 : worker.getX() - doorPos.getX() - .5;
-        if (near && !door.isOpen(state)) {
-            door.setOpen(worker, level, state, doorPos, true);
+        if (near) {
+            if (!door.isOpen(state)) door.setOpen(worker, level, state, doorPos, true);
             data.putLong("opened", doorPos.asLong());
         }
         var destination = near ? inside : outside;

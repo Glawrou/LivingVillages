@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Track doors even when already open and close them after the passage clears. Leave powered doors alone. Label workstations, sleeping spots and personal or temporary chests in the F6 view.
+
 - Line up before crossing narrow doors. Retry each inaccessible chest after five seconds and allow forestry with free bag space while collection is blocked.
 
 - Use the same doorway for sleep and shelter. Go indoors in the evening or during rainy leisure. Start sleep at nightfall in rain, prevent thunder or apple collection from blocking sleep, and retry temporary route failures before sleeping outdoors. Updated design and roadmap.

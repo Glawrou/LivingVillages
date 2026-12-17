@@ -47,9 +47,9 @@ final class DebugOverlay {
             var box = v.getBoundingBox().move(pos.subtract(v.position())).inflate(.025);
             Gizmos.cuboid(box, style).setAlwaysOnTop();
             for (String key : new String[]{"bench", "sleep"}) {
-                if (data.contains(key)) mark(BlockPos.of(data.getLongOr(key, 0)), style);
+                if (data.contains(key)) mark(BlockPos.of(data.getLongOr(key, 0)), style, color, key.equals("bench") ? "Workstation" : "Sleeping spot");
             }
-            for (long store : data.getLongArray("stores").orElseGet(() -> new long[0])) mark(BlockPos.of(store), style);
+            for (long store : data.getLongArray("stores").orElseGet(() -> new long[0])) mark(BlockPos.of(store), style, color, data.contains("boxes") ? "Temporary chest" : "Personal chest");
             String task = Activity.action(data).replace('_' , ' ');
             String why = data.getStringOr("blocked", "").replace('_', ' ');
             if (!why.isEmpty() && (task.equals("resting") || task.equals("building") || task.equals("moving")
@@ -61,7 +61,9 @@ final class DebugOverlay {
         }
     }
 
-    private static void mark(BlockPos pos, GizmoStyle style) {
+    private static void mark(BlockPos pos, GizmoStyle style, int color, String label) {
+        Gizmos.billboardText(label, Vec3.atCenterOf(pos).add(0, .8, 0),
+            net.minecraft.gizmos.TextGizmo.Style.forColorAndCentered(color).withScale(.2f)).setAlwaysOnTop();
         Gizmos.cuboid(pos, .012f, style).setAlwaysOnTop();
     }
 }
