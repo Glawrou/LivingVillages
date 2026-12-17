@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Tree approaches now check jump clearance on slopes and can clear an adjacent obstruction even when no complete route is available. The extra pathfinder is allocated only for a detour.
+
 - When the trunk is enclosed or a worker stops making progress, the worker plans a passage through natural leaves. It walks only to the first obstruction, cuts visible leaves and replans. Updated the project map.
 
 - Workers pick up the yard chest before carrying it into their first house. The contents travel with the worker, survive reloads and return to the placed chest.
