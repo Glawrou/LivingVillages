@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Hold the debug key and press 1 to toggle a green-to-red 25 by 25 walking preference map. Only viewers receive a local server snapshot once per second. Reuse the mesh data between updates and keep the hotbar selection.
+
 - Share a bounded five-second terrain cache per dimension. Prefer reserved roads, dirt paths, stairs and ladders in worker pathfinding. Penalize walking along house walls. Added vertical path steps and movement on clear ladders.
 
 - Pick up accessible loose items within three blocks, or nine during leisure walks. Respect pickup delays, ownership and bag capacity. Explore different sectors, pause to look around and resume the walk after pickup. Added activity translations.

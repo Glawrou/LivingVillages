@@ -1,5 +1,11 @@
 package dev.livingvillages;
 
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.Direction;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -19,6 +25,52 @@ import com.mojang.blaze3d.platform.InputConstants;
 final class DebugOverlay {
     private static final KeyMapping TOGGLE = new KeyMapping("livingvillages.debug", InputConstants.KEY_F6, KeyMapping.Category.MISC);
     private static boolean enabled;
+    private static boolean pending;
+    private static boolean grid;
+    private record Tile(Vec3 min, Vec3 max, GizmoStyle style) {}
+    private static final List<Tile> tiles = new ArrayList<>();
+
+    @SubscribeEvent
+    static void register(RegisterClientPayloadHandlersEvent event) {
+        event.register(WalkingReport.Grid.ID, (packet, context) -> {
+            tiles.clear();
+            if (!grid) return;
+            var center = BlockPos.of(packet.data().getLongOr("center", 0));
+            var cells = packet.data().getByteArray("cells").orElseThrow();
+            int r = WalkingReport.RADIUS;
+            int index = 0;
+            for (int x = -r; x <= r; x++) {
+                for (int z = -r; z <= r; z++, index += 3) {
+                    if (cells[index] == 0) continue;
+                    int score = cells[index] - 1;
+                    double y = center.getY() + cells[index + 1] - 1 + cells[index + 2] / 16.0 + .025;
+                    var min = new Vec3(center.getX() + x + .035, y, center.getZ() + z + .035);
+                    int rgb = net.minecraft.util.Mth.hsvToRgb(score / 300f, .85f, 1) & 0xffffff;
+                    tiles.add(new Tile(min, min.add(.93, 0, .93), GizmoStyle.fill(0x66000000 | rgb)));
+                }
+            }
+        });
+    }
+
+    private static void showGrid(boolean show) {
+        if (show == grid) return;
+        grid = show;
+        tiles.clear();
+        if (Minecraft.getInstance().getConnection() != null)
+            ClientPacketDistributor.sendToServer(new WalkingReport.Toggle(show));
+    }
+
+    @SubscribeEvent
+    static void chord(InputEvent.Key event) {
+        var mc = Minecraft.getInstance();
+        if (event.getAction() != InputConstants.PRESS || event.getKey() != InputConstants.KEY_1
+            || !TOGGLE.isDown() || mc.gui.screen() != null || mc.player == null) return;
+        while (TOGGLE.consumeClick()) {}
+        pending = false;
+        if (mc.options.keyHotbarSlots[0].matches(event.getKeyEvent())) mc.options.keyHotbarSlots[0].consumeClick();
+        enabled = true;
+        showGrid(!grid);
+    }
 
     static boolean enabled() { return enabled; }
 
@@ -29,13 +81,24 @@ final class DebugOverlay {
 
     @SubscribeEvent
     static void tick(ClientTickEvent.Post event) {
-        while (TOGGLE.consumeClick()) if (Minecraft.getInstance().gui.screen() == null) enabled = !enabled;
+        var mc = Minecraft.getInstance();
+        while (TOGGLE.consumeClick()) pending = mc.gui.screen() == null && mc.player != null;
+        if (mc.player == null) {
+            pending = false;
+            grid = false;
+            tiles.clear();
+        } else if (pending && !TOGGLE.isDown()) {
+            pending = false;
+            enabled = !enabled;
+            if (!enabled) showGrid(false);
+        }
     }
 
     @SubscribeEvent
     static void draw(RenderFrameEvent.Pre event) {
         var mc = Minecraft.getInstance();
         if (!enabled || mc.level == null || mc.player == null) return;
+        if (grid) for (var tile : tiles) Gizmos.rect(tile.min(), tile.max(), Direction.UP, tile.style());
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         for (var e : mc.level.entitiesForRendering()) {
             if (!(e instanceof Villager v) || !Worker.matches(v) || v.distanceToSqr(mc.player) > 96 * 96) continue;
