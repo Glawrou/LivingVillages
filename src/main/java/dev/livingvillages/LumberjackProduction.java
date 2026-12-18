@@ -110,7 +110,7 @@ final class LumberjackProduction implements Production {
             var item = e.getKey();
             if (item == wood.block("log").asItem() || item == wood.block("leaves").asItem()
                 || recipes.stream().anyMatch(r -> r.output().asItem() == item)) continue;
-            if (chest.countItem(item) < e.getValue()) return false;
+            if (Furnishings.count(chest, item) < e.getValue()) return false;
         }
         return true;
     }

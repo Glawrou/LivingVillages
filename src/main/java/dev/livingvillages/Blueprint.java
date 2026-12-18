@@ -23,6 +23,11 @@ record Blueprint(int tier, Wood wood, Rotation rotation, List<Part> parts, Map<I
         "white_carpet", "ladder", "potted_dandelion");
 
     record Part(BlockPos offset, BlockState state) {
+        boolean matches(BlockState actual) {
+            return state.getBlock() instanceof GuardPost ? actual == state
+                : actual.is(state.getBlock()) || Furnishings.matches(state, actual);
+        }
+
         boolean upper() {
             return state.getBlock() instanceof DoorBlock && state.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER;
         }
@@ -87,6 +92,10 @@ record Blueprint(int tier, Wood wood, Rotation rotation, List<Part> parts, Map<I
         return series(data).at(data.getIntOr("tier", 1));
     }
 
+    static int constructionTier(CompoundTag data) {
+        return data.getIntOr("target", Math.max(1, data.getIntOr("tier", 0)));
+    }
+
     private static Blueprint load(Key key) {
         String path = "/data/livingvillages/structure/wood_man_house_level_" + key.tier + ".nbt";
         try (var stream = Objects.requireNonNull(Blueprint.class.getResourceAsStream(path))) {
@@ -97,7 +106,8 @@ record Blueprint(int tier, Wood wood, Rotation rotation, List<Part> parts, Map<I
             for (var entry : tag.getListOrEmpty("palette")) {
                 var raw = entry.asCompound().orElseThrow();
                 String id = raw.getStringOr("id", "");
-                if (!id.startsWith("minecraft:") || !ALLOWED.contains(id.substring(10))) throw new IOException(id);
+                if (!id.equals("livingvillages:guard_post")
+                    && (!id.startsWith("minecraft:") || !ALLOWED.contains(id.substring(10)))) throw new IOException(id);
                 var state = NbtUtils.readBlockState(BuiltInRegistries.BLOCK, raw);
                 if (id.startsWith("minecraft:oak_")) {
                     var block = key.wood.block(id.substring(14));
@@ -139,6 +149,7 @@ record Blueprint(int tier, Wood wood, Rotation rotation, List<Part> parts, Map<I
                 }
             }
             if (door == null || bench == null || chests.isEmpty() || signs != 1) throw new IOException("Incomplete house");
+            HouseAllocation.orderBeds(beds, bench.offset(), parts);
             parts.sort(Comparator.comparingInt(Part::order).thenComparingInt(p ->
                 p.state().isAir() ? -p.offset().getY() : p.offset().getY()));
             return new Blueprint(key.tier, key.wood, key.rotation, List.copyOf(parts), Map.copyOf(bill), bench,

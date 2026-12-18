@@ -8,7 +8,6 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 final class Workshop implements Economy {
     private final PersonalStorage storage;
@@ -52,16 +51,8 @@ final class Workshop implements Economy {
             if (data.getLongOr("route", Long.MIN_VALUE) == pos.asLong()) rank += 100;
             if (data.getLongOr("unreachable", Long.MIN_VALUE) == pos.asLong()) rank -= 100000;
             if (depositing) {
-                for (int i = 0; i < box.getContainerSize(); i++) {
-                    var stored = box.getItem(i);
-                    if (stored.isEmpty() || stored.getCount() < stored.getMaxStackSize()
-                        && worker.getInventory().hasAnyMatching(s -> ItemStack.isSameItemSameComponents(stored, s)
-                            && worker.getInventory().countItem(s.getItem()) > production.keep(s))) {
-                        rank += 10000;
-                        break;
-                    }
-                }
-            } else if (!box.isEmpty()) rank += 10000;
+                if (Stock.canDeposit(box, worker.getInventory(), production::keep)) rank += 10000;
+            } else if (!box.isEmpty()) rank += 10000 + Equipment.upgrade(box, data) * 10000;
             if (best == null || rank > score) {
                 best = pos;
                 score = rank;
@@ -78,7 +69,7 @@ final class Workshop implements Economy {
             return false;
         }
         store = selected;
-        if (Access.reach(worker, data, store)) return true;
+        if (Access.chest(worker, data, store, 1)) return true;
         if (data.getLongOr("unreachable", Long.MIN_VALUE) == store.asLong()) {
             var retries = data.getCompoundOrEmpty("storeRetries");
             retries.putLong(Long.toString(store.asLong()), level.getGameTime() + 100);
@@ -92,12 +83,7 @@ final class Workshop implements Economy {
             Activity.set(data, "walking");
             if (!Access.beside(worker, data, bench, area)) return false;
         }
-        Activity.set(data, "crafting");
-        if (!task.equals(data.getStringOr("task", ""))) data.remove("craft");
-        data.putString("task", task);
-        long elapsed = data.getLongOr("craft", 0) + ticks;
-        data.putLong("craft", elapsed % 2000);
-        return elapsed >= 2000;
+        return Recipe.advance(data, task, ticks);
     }
 
     private boolean restore(Container inventory, BlockPos pos, boolean table, long ticks) {
@@ -134,34 +120,12 @@ final class Workshop implements Economy {
         }
     }
 
-    static void close(Villager worker, ServerLevel level, CompoundTag data) {
-        if (!data.contains("lid") || data.getLongOr("lid", 0) > level.getGameTime()) return;
-        var pos = BlockPos.of(data.getLongOr("lidAt", PlotLayout.of(data).store().asLong()));
-        if (!level.isLoaded(pos)) return;
-        level.blockEvent(pos, Blocks.CHEST, 1, ChestBlockEntity.getOpenCount(level, pos));
-        data.remove("lid");
-    }
-
     private void deposit() {
         var box = storage.at(store);
         if (box == null) return;
         var stock = new Stock(box);
-        if (!data.getBooleanOr("replay", false)) {
-            level.blockEvent(store, Blocks.CHEST, 1, 1);
-            data.putLong("lid", level.getGameTime() + 12);
-            data.putLong("lidAt", store.asLong());
-        }
         var bag = worker.getInventory();
-        for (int i = 0; i < bag.getContainerSize(); i++) {
-            ItemStack stack = bag.getItem(i);
-            if (stack.isEmpty()) continue;
-            int keep = production.keep(stack);
-            int amount = Math.min(stack.getCount(), bag.countItem(stack.getItem()) - keep);
-            if (amount <= 0) continue;
-            int moved = stock.insert(stack.copyWithCount(amount));
-            if (moved > 0) bag.removeItem(i, moved);
-        }
-        stock.commit();
+        stock.deposit(bag, production::keep);
         if (bag.canAddItem(production.product())) {
             data.remove("full");
             data.remove("blocked");
@@ -206,7 +170,8 @@ final class Workshop implements Economy {
         if (chest == null) return restore(bag, store, false, workTicks);
         boolean full = data.getBooleanOr("full", false);
         var rebuild = new Rebuild(worker, level, data, chest);
-        if (data.getIntOr("tier", 0) > 0 && chest.getContainerSize() < 27 * sites.stores().size()) {
+        if (data.getIntOr("tier", 0) > 0 && (chest.getContainerSize() < 27 * sites.stores().size()
+            || data.getBooleanOr("splitStores", false) && worker.tickCount % 20 == 0)) {
             if (repairChest(chest, workTicks)) return true;
         }
         var house = new Construction(worker, level, data, chest);
@@ -223,23 +188,22 @@ final class Workshop implements Economy {
             deposit();
             if (data.getBooleanOr("full", false)) return true;
         }
-        if (!data.contains("crafting")) {
-            if (!visitStore(false)) {
-                if (!"waiting_storage".equals(Activity.action(data)) || data.contains("building")
-                    || !bag.canAddItem(production.product())) return true;
-                // Нет доступа к складу. Разрешены только задачи, которым не нужны его предметы.
-                data.remove("unreachable");
-                return stocked(chest);
+        if (Equipment.upgrade(chest, data) > 0) {
+            var selected = chooseStore(false);
+            if (selected != null && Equipment.upgrade(storage.at(selected), data) > 0) {
+                if (!visitStore(false)) return true;
+                Equipment.visit(storage.at(store), data);
             }
-            Equipment.visit(chest, data);
-            if (rebuild.advance(buildingTicks)) return true;
         }
+        if (rebuild.advance(buildingTicks)) return true;
         var recipe = production.choose(chest, house.bill());
         if (recipe != null) {
             data.putBoolean("crafting", true);
             if (timed("craft_" + recipe.output(), workTicks)) {
-                data.remove("crafting");
-                if (!recipe.craft(chest)) data.putString("blocked", "stock_full");
+                if (!recipe.craft(chest)) {
+                    data.remove("crafting");
+                    data.putString("blocked", "stock_full");
+                }
             }
             return true;
         }

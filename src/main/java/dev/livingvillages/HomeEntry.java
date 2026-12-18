@@ -10,37 +10,52 @@ import net.minecraft.world.phys.Vec3;
 
 /** Проводит жителя через вход из чертежа, даже если путь в закрытую комнату ещё не найден. */
 final class HomeEntry {
-    private static boolean within(BlockPos pos, BlockPos origin) {
+    static boolean within(BlockPos pos, BlockPos origin) {
         return pos.getX() >= origin.getX() && pos.getX() < origin.getX() + PlotLayout.SIZE
             && pos.getZ() >= origin.getZ() && pos.getZ() < origin.getZ() + PlotLayout.SIZE;
     }
 
+    static boolean indoors(ServerLevel level, BlockPos origin, BlockPos feet) {
+        return within(feet, origin) && !level.canSeeSky(feet)
+            && (Plots.of(level).walking().indoors(origin, feet)
+                || level.getBlockState(feet).is(net.minecraft.world.level.block.Blocks.LADDER));
+    }
+
+    static boolean arrived(Villager worker, ServerLevel level, CompoundTag data) {
+        var origin = PlotLayout.of(data).origin();
+        return indoors(level, origin, worker.blockPosition())
+            && !Territory.doorway(origin.offset(Blueprint.current(data).entry())).intersects(worker.getBoundingBox());
+    }
+
     static boolean enter(Villager worker, CompoundTag data, BlockPos target, double speed) {
-        if (data.getIntOr("tier", 0) < 1 || !data.contains("plot") || data.contains("moving")
+        boolean fitting = data.contains("building") && data.contains("benchTarget");
+        if (!data.contains("plot") || !fitting && (data.getIntOr("tier", 0) < 1 || data.contains("packed"))
             || data.getBooleanOr("replay", false)) return false;
         var level = (ServerLevel)worker.level();
         var origin = PlotLayout.of(data).origin();
-        if (!within(target, origin)) return false;
-        var home = Blueprint.current(data);
+        if (!within(target, origin) || ConstructionSite.closed(worker, level, origin)) return false;
+        var home = fitting ? Blueprint.series(data).at(data.getIntOr("target", 1)) : Blueprint.current(data);
         var doorPos = origin.offset(home.entry());
         Direction inward = home.rotation().rotate(Direction.SOUTH);
         var inside = doorPos.relative(inward);
         var outside = doorPos.relative(inward.getOpposite());
         var feet = worker.blockPosition();
-        int depth = (feet.getX() - doorPos.getX()) * inward.getStepX()
-            + (feet.getZ() - doorPos.getZ()) * inward.getStepZ();
-        boolean inWing = depth <= 0 && !feet.equals(doorPos) && !feet.equals(outside)
-            && within(feet, origin) && !level.canSeeSky(feet)
-            && home.parts().stream().anyMatch(part -> part.offset().equals(feet.below().subtract(origin))
-                && !part.state().isAir());
-        if (inWing || within(feet, origin) && depth > 0 && (!level.canSeeSky(feet) || feet.equals(inside))) {
+        if (feet.equals(inside) && Territory.doorway(doorPos).intersects(worker.getBoundingBox())) {
+            // Координаты ног уже в комнате, но спина ещё в проёме. Дойти до центра клетки.
+            worker.getNavigation().stop();
+            var center = Vec3.atBottomCenterOf(inside);
+            worker.getMoveControl().setWantedPosition(center.x, center.y, center.z, Territory.speed(speed));
+            return true;
+        }
+        if (feet.equals(inside) || indoors(level, origin, feet)) {
             data.remove("enterUntil");
             data.remove("entryRetry");
             return false;
         }
         if (!level.isLoaded(doorPos) || !level.isLoaded(outside) || !level.isLoaded(inside)) return false;
         var state = level.getBlockState(doorPos);
-        if (!(state.getBlock() instanceof DoorBlock door) || !door.type().canOpenByHand()) return false;
+        var door = state.getBlock() instanceof DoorBlock block ? block : null;
+        if (door == null ? !state.getCollisionShape(level, doorPos).isEmpty() : !door.type().canOpenByHand()) return false;
         long now = level.getGameTime();
         if (now < data.getLongOr("entryRetry", 0)) return false;
         if (!data.contains("enterUntil")) data.putLong("enterUntil", now + 600);
@@ -51,9 +66,7 @@ final class HomeEntry {
         }
         var nav = worker.getNavigation();
         boolean near = feet.equals(doorPos) || outside.closerToCenterThan(worker.position(), 1.05);
-        double lateral = inward.getAxis() == Direction.Axis.X
-            ? worker.getZ() - doorPos.getZ() - .5 : worker.getX() - doorPos.getX() - .5;
-        if (near) {
+        if (near && door != null) {
             if (!door.isOpen(state)) door.setOpen(worker, level, state, doorPos, true);
             data.putLong("opened", doorPos.asLong());
             data.putLong("doorGrace", now + 10);
@@ -62,8 +75,7 @@ final class HomeEntry {
         if (near && Access.stand(level, inside)) {
             // На пороге не ждём полного пути до сундука. Движение сохраняет обычную коллизию.
             nav.stop();
-            // Сначала выравниваемся перед узким проёмом, чтобы не упираться в косяк.
-            var center = Vec3.atBottomCenterOf(!feet.equals(doorPos) && Math.abs(lateral) > .16 ? outside : inside);
+            var center = Vec3.atBottomCenterOf(inside);
             worker.getMoveControl().setWantedPosition(center.x, center.y, center.z, Territory.speed(speed));
         } else if (nav.isDone() || !destination.equals(nav.getTargetPos())) {
             nav.setRequiredPathLength(80);

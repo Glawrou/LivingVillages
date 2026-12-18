@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "duty=0": {
+      "model": "livingvillages:block/guard_post"
+    },
+    "duty=1": {
+      "model": "livingvillages:block/guard_post_archer"
+    },
+    "duty=2": {
+      "model": "livingvillages:block/guard_post_guard"
+    },
+    "duty=3": {
+      "model": "livingvillages:block/guard_post_knight"
+    }
+  }
+}

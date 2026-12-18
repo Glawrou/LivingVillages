@@ -67,7 +67,7 @@ final class HouseReport {
         var pos = session.pos();
         if (!pos.closerToCenterThan(player.position(), 8) || !level.isLoaded(pos)
             || !(level.getBlockState(pos).getBlock() instanceof SignBlock)
-            || !(level.getEntity(session.owner()) instanceof Villager worker) || !Worker.matches(worker)) return false;
+            || !(level.getEntity(session.owner()) instanceof Villager worker) || !LivingVillages.isWorker(worker)) return false;
         var data = Worker.state(worker, level);
         if (data.getIntOr("tier", 0) == 0 || !data.contains("plot")) return false;
         var current = Blueprint.current(data);
@@ -78,13 +78,38 @@ final class HouseReport {
         info.putLong("sign", pos.asLong());
         info.putBoolean("open", open);
         info.putInt("tier", current.tier());
+        info.put("flag", Plots.of(level).villages().flag(data.getStringOr("village", "")));
         info.putInt("first", data.getIntOr("first", 0));
         info.putInt("last", data.getIntOr("last", 0));
         info.putString("activity", Activity.action(data));
         info.putString("axe", id(Equipment.axe(data).getItem()));
+        var seat = Plots.of(level).villages().resident(layout.origin(), VillageHouse.Role.ARCHER);
+        if (seat.contains("bed")) info.put("archer", archerInfo(level, seat));
         if (current.tier() < Blueprint.LAST) requirements(worker, data, current, info);
         PacketDistributor.sendToPlayer(player, new Message(info));
         return true;
+    }
+
+    private static CompoundTag archerInfo(net.minecraft.server.level.ServerLevel level, CompoundTag seat) {
+        var info = new CompoundTag();
+        if (!seat.contains("resident")) {
+            info.putString("activity", "vacant");
+            return info;
+        }
+        var id = UUID.fromString(seat.getStringOr("resident", ""));
+        if (level.getEntity(id) instanceof Villager archer) {
+            var data = Worker.state(archer, level);
+            info.putString("activity", data.contains("adultAt") ? "child" : Activity.action(data));
+            info.putInt("first", data.getIntOr("first", 0));
+            info.putInt("last", data.getIntOr("last", 8));
+        } else {
+            info.putString("activity", "away");
+            if (seat.contains("first")) {
+                info.putInt("first", seat.getIntOr("first", 0));
+                info.putInt("last", seat.getIntOr("last", 8));
+            }
+        }
+        return info;
     }
 
     private static String id(Item item) { return BuiltInRegistries.ITEM.getKey(item).toString(); }
@@ -107,7 +132,7 @@ final class HouseReport {
             if (entry.getValue() <= 0) continue;
             String key = id(entry.getKey());
             required.putInt(key, entry.getValue());
-            held.putInt(key, stock == null ? 0 : stock.countItem(entry.getKey()));
+            held.putInt(key, stock == null ? 0 : Furnishings.count(stock, entry.getKey()));
         }
         String axe = id(Equipment.required(next.tier()));
         required.putInt(axe, 1);

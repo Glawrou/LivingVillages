@@ -9,6 +9,21 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 final class Needs {
+    static void recover(Villager worker, CompoundTag data) {
+        if (worker.tickCount % 1000 == 0) worker.heal(worker.getPose() == Pose.SLEEPING && !data.contains("nap") ? 5 : 1);
+    }
+
+    static void interruptMeal(Villager worker, ServerLevel level, CompoundTag data) {
+        if (!data.contains("eating")) return;
+        data.remove("eating");
+        worker.stopUsingItem();
+        var food = worker.getMainHandItem();
+        if (!food.is(Items.APPLE)) return;
+        worker.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        var left = worker.getInventory().addItem(food);
+        if (!left.isEmpty()) worker.spawnAtLocation(level, left);
+    }
+
     static int speed(CompoundTag data) {
         int energy = data.getIntOr("energy", 24000);
         int percent = energy > 18000 ? 100 : energy > 12000 ? 90 : energy > 6000 ? 75 : 50;
@@ -16,6 +31,11 @@ final class Needs {
     }
 
     static boolean tick(Villager worker, ServerLevel level, CompoundTag data) {
+        return tick(worker, level, data, Routine.bedtime(worker, level, data),
+            Routine.profile(worker, data).at(level.getOverworldClockTime()) == Schedule.Activity.LEISURE);
+    }
+
+    static boolean tick(Villager worker, ServerLevel level, CompoundTag data, boolean sleeping, boolean canFetch) {
         long now = level.getGameTime();
         if (data.contains("eating")) {
             if (now < data.getLongOr("eating", 0)) return true;
@@ -28,7 +48,6 @@ final class Needs {
             }
             data.remove("eating");
         }
-        if (worker.tickCount % 1000 == 0) worker.heal(worker.getPose() == Pose.SLEEPING && !data.contains("nap") ? 5 : 1);
         if (data.contains("grade") || data.contains("building") || data.contains("moving")) return false;
         long day = Math.floorDiv(level.getOverworldClockTime() + 6000, 24000);
         if (day != data.getLongOr("day", -1)) {
@@ -37,16 +56,22 @@ final class Needs {
         }
         int energy = Math.max(0, data.getIntOr("energy", 24000) - 1);
         data.putInt("energy", energy);
-        if (Routine.bedtime(worker, level, data) || energy > Integer.getInteger("livingvillages.hunger", 16000) || data.getIntOr("apples", 0) >= 3
+        if (sleeping || !data.contains("recovering") && energy > Integer.getInteger("livingvillages.hunger", 16000)
+            || data.getIntOr("apples", 0) >= 3
             || worker.getPose() == Pose.SLEEPING || !worker.getMainHandItem().isEmpty()) return false;
         var bag = worker.getInventory();
         var apple = bag.removeItemType(Items.APPLE, 1);
-        if (apple.isEmpty() && data.contains("plot") && Routine.profile(worker, data).at(level.getOverworldClockTime())
-            == Schedule.Activity.LEISURE) {
-            var slot = new PersonalStorage(level, worker).find(HouseSites.stores(data), Items.APPLE);
-            if (slot != null) {
-                if (!Access.reach(worker, data, slot.position())) return true;
-                apple = slot.takeOne();
+        if (apple.isEmpty() && data.contains("plot") && canFetch) {
+            if (data.getIntOr("tier", 0) > 0 && data.contains("village")) {
+                var run = new SupplyRun(worker, level, data);
+                if (run.collect(java.util.Map.of(Items.APPLE, 1))) return true;
+                apple = run.askForApple();
+            } else {
+                var slot = new PersonalStorage(level, worker).find(HouseSites.stores(data), Items.APPLE);
+                if (slot != null) {
+                    if (!Access.chest(worker, data, slot.position(), 1)) return true;
+                    apple = slot.takeOne();
+                }
             }
         }
         if (apple.isEmpty()) return false;

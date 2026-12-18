@@ -17,6 +17,33 @@ final class GroundItems {
             && worker.getInventory().canAddItem(item.getItem());
     }
 
+    static void nearby(Villager worker, ServerLevel level, CompoundTag data) {
+        if (worker.isSleeping() || (worker.tickCount + worker.getId()) % 3 != 0) return;
+        var area = Territory.around(worker.blockPosition());
+        for (var item : level.getEntitiesOfClass(ItemEntity.class, worker.getBoundingBox().inflate(3),
+            e -> eligible(worker, e, area, 3))) {
+            if (visible(worker, level, item)) take(worker, data, item);
+        }
+    }
+
+    private static boolean visible(Villager worker, ServerLevel level, ItemEntity item) {
+        return level.clip(new ClipContext(worker.getEyePosition(), item.getBoundingBox().getCenter(),
+            ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, worker)).getType() == HitResult.Type.MISS;
+    }
+
+    private static void take(Villager worker, CompoundTag data, ItemEntity item) {
+        var stack = item.getItem();
+        var left = worker.getInventory().addItem(stack.copy());
+        int count = stack.getCount() - left.getCount();
+        if (count <= 0) return;
+        if (left.isEmpty()) {
+            worker.take(item, count);
+            item.discard();
+        } else item.setItem(left);
+        if (worker.getInventory().getItems().stream().noneMatch(s -> s.isEmpty()))
+            data.putBoolean("full", true);
+    }
+
     static boolean collect(Villager worker, ServerLevel level, CompoundTag data, Territory area, int radius) {
         long now = level.getGameTime();
         if (!data.contains("pickupId") && (worker.tickCount + worker.getId()) % 10 != 0) return false;
@@ -41,21 +68,9 @@ final class GroundItems {
         }
         var nav = worker.getNavigation();
         Activity.set(data, "picking_up");
-        if (worker.distanceToSqr(item) <= 1.44 && level.clip(new ClipContext(worker.getEyePosition(),
-            item.getBoundingBox().getCenter(), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, worker))
-            .getType() == HitResult.Type.MISS) {
+        if (worker.distanceToSqr(item) <= 1.44 && visible(worker, level, item)) {
             nav.stop();
-            var stack = item.getItem();
-            var left = worker.getInventory().addItem(stack.copy());
-            int count = stack.getCount() - left.getCount();
-            if (count > 0) {
-                if (left.isEmpty()) {
-                    worker.take(item, count);
-                    item.discard();
-                } else item.setItem(left);
-                if (worker.getInventory().getItems().stream().noneMatch(s -> s.isEmpty()))
-                    data.putBoolean("full", true);
-            }
+            take(worker, data, item);
             forget(data, now);
             return true;
         }

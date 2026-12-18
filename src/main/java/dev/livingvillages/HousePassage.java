@@ -17,7 +17,18 @@ final class HousePassage {
     private BlockPos door;
     private Direction inward;
     private boolean present;
+    private boolean building;
     private int tier;
+    private ConstructionSite site;
+
+    void observeBuilder(net.minecraft.world.entity.npc.villager.Villager worker, CompoundTag data) {
+        if (!data.contains("grade") && !data.contains("moving") && !data.contains("building")) site = null;
+        else if (site == null || !site.owns(worker)) site = new ConstructionSite(lot.origin(), worker);
+    }
+
+    ConstructionSite siteAt(BlockPos pos) {
+        return site != null && HomeEntry.within(pos, lot.origin()) && site.active() ? site : null;
+    }
 
     HousePassage(PlotLayout lot) {
         this.lot = lot;
@@ -29,12 +40,15 @@ final class HousePassage {
 
     int tier() { return tier; }
 
+    boolean building() { return building; }
+
     CompoundTag snapshot() {
         var tag = new CompoundTag();
         tag.putInt("turn", lot.turn());
         tag.putInt("tier", tier);
         tag.putLong("door", door.asLong());
         tag.putBoolean("present", present);
+        tag.putBoolean("building", building);
         tag.putLongArray("rooms", rooms.toLongArray());
         return tag;
     }
@@ -51,10 +65,12 @@ final class HousePassage {
         door = entrance;
         inward = Rotation.values()[lot.turn()].rotate(Direction.SOUTH);
         present = tag.getBooleanOr("present", false);
+        building = tag.getBooleanOr("building", false);
         for (long floor : floors) rooms.add(floor);
     }
 
-    void update(ServerLevel level, Blueprint home) {
+    void update(ServerLevel level, Blueprint home, boolean building) {
+        this.building = building;
         tier = home.tier();
         door = lot.origin().offset(home.entry());
         inward = home.rotation().rotate(Direction.SOUTH);
@@ -85,13 +101,23 @@ final class HousePassage {
         return true;
     }
 
+    boolean indoors(BlockPos feet) {
+        if (door == null || !rooms.contains(feet.asLong())) return false;
+        // Под навесом крыльца тоже есть пол и потолок, в том числе в старых сохранениях.
+        if (Math.abs(feet.getY() - door.getY()) > 1) return true;
+        return depth(feet.getX(), feet.getZ()) > 0;
+    }
+
+    private int depth(int x, int z) {
+        return (x - door.getX()) * inward.getStepX() + (z - door.getZ()) * inward.getStepZ();
+    }
+
     int preference(int x, int y, int z) {
         if (Math.abs(y - lot.origin().getY()) <= 1) {
             if (x >= roadMin.getX() && x <= roadMax.getX() && z >= roadMin.getZ() && z <= roadMax.getZ()) return 100;
-            if (present) {
+            if (present || building) {
                 int dx = x - door.getX(), dz = z - door.getZ();
-                int depth = dx * inward.getStepX() + dz * inward.getStepZ();
-                if (dx * inward.getStepZ() == dz * inward.getStepX() && depth <= 1
+                if (dx * inward.getStepZ() == dz * inward.getStepX() && depth(x, z) <= 1
                     && x >= lot.origin().getX() && x < lot.origin().getX() + PlotLayout.SIZE
                     && z >= lot.origin().getZ() && z < lot.origin().getZ() + PlotLayout.SIZE) return 100;
             }

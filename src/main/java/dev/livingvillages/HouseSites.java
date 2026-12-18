@@ -38,6 +38,16 @@ final class HouseSites {
     }
 
     static List<BlockPos> stores(CompoundTag data) {
+        if (!data.getBooleanOr("splitStores", false) || data.getIntOr("tier", 0) < 6) return allStores(data);
+        var plan = Blueprint.current(data);
+        var origin = PlotLayout.of(data).origin();
+        var split = HouseAllocation.of(plan);
+        boolean archer = data.getBooleanOr("archerStores", false);
+        return plan.chests().stream().filter(p -> split.forArcher(p.offset()) == archer)
+            .map(p -> origin.offset(p.offset())).toList();
+    }
+
+    static List<BlockPos> allStores(CompoundTag data) {
         var layout = PlotLayout.of(data);
         if (data.getIntOr("tier", 0) == 0) return List.of(layout.store());
         return Blueprint.current(data).chests().stream().map(p -> layout.origin().offset(p.offset())).toList();
@@ -46,7 +56,7 @@ final class HouseSites {
     List<BlockPos> stores() { return stores(data); }
 
     boolean busy() {
-        for (var p : stores()) {
+        for (var p : allStores(data)) {
             if (storage.inUse(p)) return true;
         }
         for (int i = 0; i < TemporaryStorage.count(data); i++) {
@@ -208,7 +218,8 @@ final class HouseSites {
         }
         if (!plan.beds().isEmpty()) {
             var bed = layout.origin().offset(plan.beds().getFirst());
-            worker.getBrain().setMemory(MemoryModuleType.HOME, GlobalPos.of(level.dimension(), bed));
+            data.putLong("assignedBed", bed.asLong());
+            Resting.syncBed(worker, level, data);
         }
         return true;
     }

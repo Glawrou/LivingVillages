@@ -25,6 +25,19 @@ final class Resting {
         BlockPos head() { return feet.relative(facing); }
     }
 
+    static void syncBed(Villager worker, ServerLevel level, CompoundTag data) {
+        if (!data.contains("assignedBed")) return;
+        long assigned = data.getLongOr("assignedBed", 0);
+        var home = worker.getBrain().getMemory(MemoryModuleType.HOME).orElse(null);
+        if (home != null && home.dimension().equals(level.dimension()) && home.pos().asLong() == assigned) return;
+        if (!data.contains("nap") && data.getLongOr("sleep", assigned) != assigned) {
+            wake(worker, data);
+            data.remove("sleep");
+        }
+        worker.getBrain().setMemory(MemoryModuleType.HOME,
+            net.minecraft.core.GlobalPos.of(level.dimension(), BlockPos.of(assigned)));
+    }
+
     static Direction facing(Villager worker, CompoundTag view) {
         var bed = worker.getBedOrientation();
         return bed != null ? bed : Direction.from2DDataValue(view.getIntOr("facing", 0));
@@ -134,11 +147,22 @@ final class Resting {
         nav.setRequiredPathLength(80);
         var path = nav.createPath(goals, 0);
         if (path == null || !path.canReach()) return false;
+        if (data.contains("nightRest")) {
+            var entrance = PlotLayout.of(data).origin().offset(Blueprint.current(data).entry());
+            for (int i = path.getNextNodeIndex(); i < path.getNodeCount(); i++)
+                if (path.getNodePos(i).equals(entrance)) return false;
+        }
         nav.moveTo(path, Territory.speed(.8));
         return true;
     }
 
     static void sleep(Villager worker, ServerLevel level, CompoundTag data) {
+        if (data.contains("plot") && ConstructionSite.closed(worker, level, PlotLayout.of(data).origin())) {
+            wake(worker, data);
+            worker.getNavigation().stop();
+            Activity.set(data, "resting");
+            return;
+        }
         if (data.contains("nap")) wake(worker, data);
         Activity.set(data, "sleeping");
         if (worker.isSleeping()) return;
@@ -148,9 +172,10 @@ final class Resting {
         var beds = new LinkedHashSet<BlockPos>();
         if (housed) {
             var origin = PlotLayout.of(data).origin();
-            for (var offset : Blueprint.current(data).beds()) addBed(level, origin.offset(offset), beds);
+            if (data.contains("assignedBed")) addBed(level, BlockPos.of(data.getLongOr("assignedBed", 0)), beds);
+            else for (var offset : Blueprint.current(data).beds()) addBed(level, origin.offset(offset), beds);
         }
-        worker.getBrain().getMemory(MemoryModuleType.HOME)
+        if (!data.contains("assignedBed")) worker.getBrain().getMemory(MemoryModuleType.HOME)
             .filter(home -> home.dimension().equals(level.dimension()))
             .ifPresent(home -> addBed(level, home.pos(), beds));
         if (onFloor) {

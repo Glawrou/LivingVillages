@@ -46,6 +46,16 @@ final class BlockRemoval {
         return collect(destination, Block.getDrops(expected, level, pos, null), flags);
     }
 
+    // При тесном складе оставляем добычу у строителя, чтобы не замуровать её в стене подвала.
+    Result clearBasement(Container destination, int flags) {
+        var drops = Block.getDrops(expected, level, pos, null);
+        var result = collect(destination, drops, flags);
+        if (result != Result.FULL) return result;
+        if (!remove(flags)) return Result.UNCHANGED;
+        for (var stack : drops) Block.popResource(level, worker.blockPosition(), stack);
+        return Result.REMOVED;
+    }
+
     Result collect(Container destination, List<ItemStack> drops, int flags) {
         var stock = new Stock(destination);
         if (!stock.add(drops)) return Result.FULL;

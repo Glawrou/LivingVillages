@@ -93,14 +93,19 @@ final class LeafHarvest extends SavedData {
         if (level.getEntity(claim.owner()) instanceof Villager worker && worker.isAlive() && Worker.matches(worker)) {
             var bag = new Stock(worker.getInventory());
             boolean full = false;
-            for (var drop : event.getDrops()) {
+            var drops = event.getDrops().iterator();
+            while (drops.hasNext()) {
+                var drop = drops.next();
                 var stack = drop.getItem();
-                if (bag.insert(stack) < stack.getCount()) full = true;
+                int left = stack.getCount() - bag.insert(stack);
+                if (left == 0) drops.remove();
+                else {
+                    drop.setItem(stack.copyWithCount(left));
+                    full = true;
+                }
             }
             bag.commit();
             if (full) Worker.state(worker, level).putBoolean("full", true);
         }
-        // Если места нет или работник выгружен, не оставляем предметы на земле.
-        event.getDrops().clear();
     }
 }

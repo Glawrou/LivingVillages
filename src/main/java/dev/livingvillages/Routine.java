@@ -26,7 +26,7 @@ final class Routine {
             data.putInt("bedtime", earliest + rng.nextInt(3));
             data.putInt("efficiency", 80 + rng.nextInt(21));
             data.putInt("first", rng.nextInt(8));
-            data.putInt("last", rng.nextInt(8));
+            data.putInt("last", rng.nextInt(8) + (LivingVillages.archer(worker) ? 8 : 0));
             worker.setCustomName(name(data.getIntOr("first", 0), data.getIntOr("last", 0)));
             worker.setCustomNameVisible(true);
         } else if (!data.getBooleanOr("morningShift", false)) {
@@ -40,7 +40,8 @@ final class Routine {
 
     static void shelter(Villager worker, CompoundTag data) {
         var origin = PlotLayout.of(data).origin();
-        if (HomeEntry.enter(worker, data, origin, .8)) {
+        if (HomeEntry.enter(worker, data, origin, .8)
+            || DoorTraffic.clearEntrance(worker, (ServerLevel)worker.level(), data)) {
             Activity.set(data, "going_home");
         } else {
             worker.getNavigation().stop();
@@ -50,7 +51,44 @@ final class Routine {
 
     static boolean night(ServerLevel level) {
         int tick = Math.floorMod(level.getOverworldClockTime(), 24000);
-        return tick >= 13000 && tick < 23000;
+        return tick >= 12000 && tick < 23000;
+    }
+
+    static boolean nightRest(Villager worker, ServerLevel level, CompoundTag data, Plots plots) {
+        if (!night(level) || data.getIntOr("tier", 0) < 1 || data.contains("moving")
+            || data.contains("building") || data.contains("grade")) {
+            data.remove("nightRest");
+            data.remove("restSpot");
+            return false;
+        }
+        if (!data.contains("nightRest")) {
+            data.putBoolean("nightRest", true);
+            data.remove("walkTo");
+            data.remove("threat");
+            data.remove("chasing");
+            worker.getNavigation().stop();
+            plots.villages().meetings().cancel(worker.getUUID());
+        }
+        var origin = PlotLayout.of(data).origin();
+        if (data.contains("nap")) Resting.wake(worker, data);
+        boolean inside = HomeEntry.arrived(worker, level, data) || worker.isSleeping() && !data.contains("floorSleep");
+        if (inside && Safety.defendRoom(worker, level, data, origin)) return true;
+        boolean sleep = bedtime(worker, level, data);
+        boolean eating = Needs.tick(worker, level, data, sleep || !inside, false);
+        if (!inside) {
+            if (data.contains("floorSleep")) Resting.wake(worker, data);
+            Activity.set(data, "going_home");
+            if (!HomeEntry.enter(worker, data, origin, 1)) worker.getNavigation().stop();
+        } else if (eating) {
+            Activity.set(data, "eating");
+        } else if (sleep) {
+            data.putBoolean("earlySleep", true);
+            Resting.sleep(worker, level, data);
+        } else {
+            Resting.wake(worker, data);
+            shelter(worker, data);
+        }
+        return true;
     }
 
     static boolean bedtime(Villager worker, ServerLevel level, CompoundTag data) {

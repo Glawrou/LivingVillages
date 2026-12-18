@@ -2,7 +2,7 @@ plugins {
     id 'java'
     id 'net.neoforged.moddev' version '2.0.148'
 }
-version = '0.1.0'
+version = '0.2.3'
 group = 'dev.livingvillages'
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 def clientCheck = providers.gradleProperty("clientCheck").orNull
@@ -56,6 +56,14 @@ neoForge {
     mods { livingvillages { sourceSet sourceSets.main } }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+processResources {
+    from('src/main/resources/assets/livingvillages/textures/entity/villager/profession') {
+        include 'lumberjack.png'
+        into 'assets/livingvillages/textures/entity/villager/profession'
+        rename 'lumberjack.png', 'archer.png'
+    }
+}
 
 jar {
     exclude("dev/livingvillages/ClientCheck*.class", "dev/livingvillages/PairCheck*.class")

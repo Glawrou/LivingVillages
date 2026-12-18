@@ -22,18 +22,18 @@ The workbench and personal storage move from the yard to the saved positions. Le
 
 ## Supplies
 
-The table shows full blueprint totals. Right-click the house sign for the next upgrade cost. Matching parts stay in place and recovered materials reduce the cost. Allow extra planks for temporary storage. The worker reuses the workbench and existing chests. Each double chest counts as two blocks. The worker can craft wooden parts, regular signs, ladders and extra chests. One bed item covers both halves. Give the worker shears for leaves or supply the leaves yourself. Hanging signs and leaves must match the local wood.
+The table shows full blueprint totals. Right-click the house sign for the next upgrade cost. Matching parts stay in place and recovered materials reduce the cost. Allow extra planks for temporary storage. The worker reuses the workbench and existing chests. Each double chest counts as two blocks. The worker can craft wooden parts, regular signs, ladders and extra chests. One bed item covers both halves. Beds and wool carpets of any color work. They take the village color without using dye. Give the worker shears for leaves or supply the leaves yourself. Hanging signs and leaves must match the local wood.
 
 | Level | Chest blocks | Other supplies |
 | --- | --- | --- |
 | 1–3 | 1, 2, 4 | None |
-| 4 | 4 | 64 cobblestone, 8 torches, 1 white bed |
-| 5 | 4 | 86 cobblestone, 8 torches, 1 white bed |
-| 6 | 6 | 115 cobblestone, 8 torches, 2 white beds, 1 fletching table |
-| 7 | 6 | 120 cobblestone, 8 torches, 2 white beds, 1 fletching table |
+| 4 | 4 | 64 cobblestone, 8 torches, 1 bed |
+| 5 | 4 | 86 cobblestone, 8 torches, 1 bed |
+| 6 | 6 | 115 cobblestone, 8 torches, 2 beds, 1 fletching table |
+| 7 | 6 | 120 cobblestone, 8 torches, 2 beds, 1 fletching table |
 | 8 | 6 | 162 cobblestone, 1 cobblestone stair, 24 leaves, 8 lanterns and the common items below |
-| 9 | 8 | 185 cobblestone, 1 cobblestone stair, 61 leaves, 13 lanterns, 1 white carpet and the common items below |
+| 9 | 8 | 185 cobblestone, 1 cobblestone stair, 61 leaves, 13 lanterns, 1 carpet and the common items below |
 | 10 | 8 | 104 cobblestone, 1 stone stair, 49 leaves, 13 lanterns, 1 flower pot, 1 dandelion and the common items below |
 | 11 | 8 | 104 cobblestone, 66 stone bricks, 1 stone stair, 149 leaves, 19 lanterns, 1 flower pot, 1 dandelion and the common items below |
 
-Levels 8–11 also need 2 white beds, 1 fletching table and 1 hanging sign each.
+Levels 8–11 also need 2 beds, 1 fletching table and 1 hanging sign each.

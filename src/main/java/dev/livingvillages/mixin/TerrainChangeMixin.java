@@ -18,6 +18,7 @@ abstract class TerrainChangeMixin {
         if (result.getReturnValue() != null && result.getReturnValue() != state
             && ((LevelChunk)(Object)this).getLevel() instanceof ServerLevel level && level.getServer().isSameThread()) {
             Worker.terrainChanged(level, pos);
+            Worker.postChanged(level, pos, result.getReturnValue(), state);
         }
     }
 }

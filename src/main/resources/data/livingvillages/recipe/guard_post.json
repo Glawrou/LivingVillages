@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "PPP",
+    "PWP",
+    "PIP"
+  ],
+  "key": {
+    "P": "#minecraft:planks",
+    "W": "minecraft:black_wool",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "livingvillages:guard_post",
+    "count": 1
+  }
+}

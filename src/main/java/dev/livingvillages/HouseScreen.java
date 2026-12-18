@@ -7,6 +7,11 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -23,11 +28,19 @@ import java.util.List;
 @EventBusSubscriber(modid = "livingvillages", value = Dist.CLIENT)
 final class HouseScreen extends Screen {
     private static final int WIDTH = 248;
+    private static final int TRACK_X = WIDTH - 19;
+    private static final int TRACK_Y = 34;
+    private static final int THUMB_WIDTH = 12;
+    private static final int THUMB_HEIGHT = 15;
+    private static final Identifier SCROLLER = Identifier.withDefaultNamespace("container/creative_inventory/scroller");
     private static final int INK = 0xff363636;
     private CompoundTag info;
     private List<String> keys;
     private int first;
+    private double grab = -1;
+    private double fraction;
     private boolean residents;
+    private ItemStack banner = ItemStack.EMPTY;
 
     private HouseScreen(CompoundTag info) {
         super(label("house.name"));
@@ -49,8 +62,28 @@ final class HouseScreen extends Screen {
 
     private void update(CompoundTag data) {
         info = data;
+        banner = banner(data.getCompoundOrEmpty("flag"));
         keys = data.getCompoundOrEmpty("required").keySet().stream().sorted().toList();
-        first = Math.min(first, Math.max(0, keys.size() - rows()));
+        clampScroll();
+    }
+
+    private int lastStart() { return Math.max(0, keys.size() - rows()); }
+    private int travel() { return rows() * 23 - 2 - THUMB_HEIGHT; }
+
+    private void clampScroll() {
+        int limit = lastStart();
+        if (limit == 0) grab = -1;
+        first = grab < 0 ? Math.min(first, limit) : (int)Math.round(fraction * limit);
+    }
+
+    private int thumbOffset() {
+        double position = grab < 0 ? (double)first / lastStart() : fraction;
+        return (int)Math.round(position * travel());
+    }
+
+    private void dragTo(double mouseY) {
+        fraction = Math.clamp((mouseY - top() - TRACK_Y - 1 - grab) / travel(), 0.0, 1.0);
+        first = (int)Math.round(fraction * lastStart());
     }
 
     private int rows() { return Math.clamp((height - 84) / 23, 2, 7); }
@@ -73,21 +106,41 @@ final class HouseScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         int x = (int)event.x() - left(), y = (int)event.y() - top();
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && y >= -28 && y < 0 && x >= 0 && x < 54) {
+            grab = -1;
             residents = x >= 27;
             return true;
         }
-        if (!residents && x >= WIDTH - 17 && x < WIDTH - 5 && y >= 34 && y < 34 + rows() * 23) {
-            first = Math.clamp(Math.round((y - 34f) / (rows() * 23) * (keys.size() - rows())), 0, Math.max(0, keys.size() - rows()));
+        if (!residents && lastStart() > 0 && event.button() == InputConstants.MOUSE_BUTTON_LEFT
+            && x >= TRACK_X && x < TRACK_X + THUMB_WIDTH + 2 && y >= TRACK_Y && y < TRACK_Y + rows() * 23) {
+            double offset = event.y() - top() - TRACK_Y - 1 - thumbOffset();
+            grab = offset >= 0 && offset < THUMB_HEIGHT ? offset : THUMB_HEIGHT / 2.0;
+            dragTo(event.y());
             return true;
         }
         return super.mouseClicked(event, doubleClick);
     }
 
+    /** Перемещает ползунок за указателем даже за пределами дорожки. Возвращает признак обработки движения. */
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (grab < 0 || event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseDragged(event, dx, dy);
+        dragTo(event.y());
+        return true;
+    }
+
+    /** Завершает прокрутку при отпускании левой кнопки и возвращает признак обработки события. */
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (grab < 0 || event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseReleased(event);
+        grab = -1;
+        return true;
+    }
+
     /** Прокручивает список ресурсов вертикальным колесом и возвращает признак обработки. */
     @Override
     public boolean mouseScrolled(double x, double y, double dx, double dy) {
-        if (residents || dy == 0) return false;
-        first = Math.clamp(first - (int)Math.signum(dy), 0, Math.max(0, keys.size() - rows()));
+        if (residents || dy == 0 || grab >= 0 || lastStart() == 0) return false;
+        first = Math.clamp(first - (int)Math.signum(dy), 0, lastStart());
         return true;
     }
 
@@ -110,6 +163,7 @@ final class HouseScreen extends Screen {
     /** Готовит выбранную вкладку и подсказки по положению мыши для текущего кадра. */
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partial) {
+        clampScroll();
         int x = left(), y = top(), h = rows() * 23 + 43;
         tab(g, residents ? 0 : 1, false, mx, my);
         g.fill(x - 1, y - 1, x + WIDTH + 1, y + h + 1, 0xff101010);
@@ -125,10 +179,9 @@ final class HouseScreen extends Screen {
             int end = Math.min(keys.size(), first + rows());
             for (int i = first; i < end; i++) row(g, keys.get(i), x + 8, y + 34 + 23 * (i - first), mx, my);
             if (keys.size() > rows()) {
-                bevel(g, x + WIDTH - 17, y + 34, 10, total, false);
-                int handle = Math.max(14, total * rows() / keys.size());
-                int offset = (total - handle) * first / (keys.size() - rows());
-                bevel(g, x + WIDTH - 16, y + 34 + offset, 8, handle, true);
+                bevel(g, x + TRACK_X, y + TRACK_Y, THUMB_WIDTH + 2, total, false);
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, SCROLLER, x + TRACK_X + 1,
+                    y + TRACK_Y + 1 + thumbOffset(), THUMB_WIDTH, THUMB_HEIGHT);
             }
         }
         super.extractRenderState(g, mx, my, partial);
@@ -138,13 +191,41 @@ final class HouseScreen extends Screen {
         return new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(key)));
     }
 
+    private static ItemStack banner(CompoundTag flag) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || !flag.contains("base")) return ItemStack.EMPTY;
+        var stack = stack("minecraft:" + flag.getStringOr("base", "white") + "_banner");
+        var registry = level.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN);
+        var layers = new BannerPatternLayers.Builder();
+        var ink = DyeColor.byName(flag.getStringOr("ink", ""), DyeColor.BLACK);
+        for (int i = 0; i < flag.getIntOr("layers", 0); i++) {
+            var pattern = Identifier.parse("minecraft:" + flag.getStringOr("layer" + i, "cross"));
+            layers.addIfRegistered(registry, ResourceKey.create(Registries.BANNER_PATTERN, pattern), ink);
+        }
+        stack.set(DataComponents.BANNER_PATTERNS, layers.build());
+        return stack;
+    }
+
     private void inhabitant(GuiGraphicsExtractor g, int x, int y) {
+        if (!banner.isEmpty()) {
+            var name = Component.translatable(info.getCompoundOrEmpty("flag").getStringOr("name", ""));
+            g.item(banner, x + 214, y - 4);
+            g.text(font, name, x + 211 - font.width(name), y, INK, false);
+        }
         g.text(font, label("residents"), x, y, INK, false);
-        bevel(g, x, y + 16, 20, 20, false);
-        g.item(stack(info.getStringOr("axe", "minecraft:air")), x + 2, y + 18);
-        g.text(font, Routine.name(info.getIntOr("first", 0), info.getIntOr("last", 0)), x + 25, y + 16, INK, false);
-        g.text(font, Component.translatable("profession.livingvillages.lumberjack"), x + 25, y + 28, INK, false);
-        g.text(font, label("action." + Activity.action(info)), x + 25, y + 41, 0xff275522, false);
+        resident(g, x, y + 13, info, "lumberjack", stack(info.getStringOr("axe", "minecraft:air")));
+        if (info.contains("archer"))
+            resident(g, x, y + 37, info.getCompoundOrEmpty("archer"), "archer", new ItemStack(Items.BOW));
+    }
+
+    private void resident(GuiGraphicsExtractor g, int x, int y, CompoundTag person, String job, ItemStack icon) {
+        bevel(g, x, y, 20, 20, false);
+        g.item(icon, x + 2, y + 2);
+        var title = Component.translatable("profession.livingvillages." + job);
+        if (person.contains("first")) title.append(" · ").append(
+            Routine.name(person.getIntOr("first", 0), person.getIntOr("last", 0)));
+        g.text(font, title, x + 25, y + 1, INK, false);
+        g.text(font, label("action." + Activity.action(person)), x + 25, y + 11, 0xff275522, false);
     }
 
     private void row(GuiGraphicsExtractor g, String key, int x, int y, int mx, int my) {
@@ -153,7 +234,12 @@ final class HouseScreen extends Screen {
         int need = info.getCompoundOrEmpty("required").getIntOr(key, 1);
         bevel(g, x, y, 20, 20, false);
         g.item(item, x + 2, y + 2);
-        String name = item.getHoverName().getString();
+        var description = switch (key) {
+            case "minecraft:white_bed" -> label("any_bed");
+            case "minecraft:white_carpet" -> label("any_carpet");
+            default -> item.getHoverName();
+        };
+        String name = description.getString();
         String count = have + "/" + need;
         g.text(font, font.plainSubstrByWidth(name, 194 - font.width(count)), x + 24, y + 1, INK, false);
         g.text(font, count, x + 218 - font.width(count), y + 1, have >= need ? 0xff24551b : INK, false);
@@ -165,6 +251,6 @@ final class HouseScreen extends Screen {
             g.blitSprite(pipe, Identifier.withDefaultNamespace("hud/experience_bar_progress"), x + 24, y + 13, 182, 5);
             g.disableScissor();
         }
-        if (mx >= x && mx < x + 220 && my >= y && my < y + 20) g.setTooltipForNextFrame(item.getHoverName(), mx, my);
+        if (mx >= x && mx < x + 220 && my >= y && my < y + 20) g.setTooltipForNextFrame(description, mx, my);
     }
 }

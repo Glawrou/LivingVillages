@@ -26,7 +26,9 @@ final class BenchMove {
         var target = carrying ? dest : source;
         Activity.set(data, carrying ? "carrying_bench" : "walking");
         if (carrying) WorkDisplay.show(worker, new ItemStack(Blocks.CRAFTING_TABLE));
-        if (!level.isLoaded(target) || !DryRoute.approach(worker, level, area, target)) {
+        if (!level.isLoaded(target) || !level.isLoaded(dest)) return;
+        if (carrying && HomeEntry.enter(worker, data, dest, 1)) return;
+        if (!DryRoute.approach(worker, level, area, target)) {
             data.remove("benchTicks");
             return;
         }
@@ -53,24 +55,28 @@ final class BenchMove {
             }
             return;
         }
-        Activity.set(data, "breaking_bench");
-        int ticks = data.getIntOr("benchTicks", 0) + 1;
+        int ticks = Math.min(20, data.getIntOr("benchTicks", 0) + 1);
+        Activity.set(data, ticks < 20 ? "breaking_bench" : "waiting_path");
         data.putInt("benchTicks", ticks);
         if (ticks % 5 == 1) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
         if (ticks < 20) return;
-        data.remove("benchTicks");
+        if (data.getLongOr("benchRetry", 0) > level.getGameTime()) return;
         var route = DryRoute.to(worker, level, area, dest);
-        if (route == null) {
+        // При установке внутри готового дома путь разбит на подход к двери и проход к рабочему месту.
+        if (route == null && !data.contains("building")) {
             data.putString("blocked", "no dry path");
+            data.putLong("benchRetry", level.getGameTime() + 20);
             SiteSurvey.reconsider(worker, level, data);
             return;
         }
+        data.remove("benchRetry");
+        data.remove("benchTicks");
         var state = level.getBlockState(source);
         if (!new BlockRemoval(worker, data, source, state).remove(net.minecraft.world.level.block.Block.UPDATE_ALL)) return;
         worker.getBrain().eraseMemory(MemoryModuleType.JOB_SITE);
         data.putBoolean("carryingBench", true);
         data.remove("blocked");
         WorkDisplay.show(worker, new ItemStack(Blocks.CRAFTING_TABLE));
-        worker.getNavigation().moveTo(route, Territory.speed(1));
+        if (route != null) worker.getNavigation().moveTo(route, Territory.speed(1));
     }
 }

@@ -169,13 +169,17 @@ final class WalkingMap extends SavedData {
     }
 
     void observe(ServerLevel level, Villager worker, net.minecraft.nbt.CompoundTag data) {
-        int tier = data.getIntOr("tier", 0);
-        if (tier > 0 && data.contains("plot")) {
+        if (data.contains("plot") && !LivingVillages.archer(worker)) {
+            int tier = Blueprint.constructionTier(data);
+            boolean building = data.getIntOr("tier", 0) == 0 || data.contains("target") || data.contains("building");
             var house = homes.get(data.getLongOr("plot", 0));
-            if (house != null && house.tier() != tier) {
-                house.update(level, Blueprint.current(data));
+            if (house != null) house.observeBuilder(worker, data);
+            if (house != null && (house.tier() != tier || house.building() != building)) {
+                house.update(level, Blueprint.series(data).at(tier), building);
+                worker.getNavigation().stop();
                 setDirty();
                 revision++;
+                edits++;
             }
         }
         var center = worker.blockPosition();
@@ -222,16 +226,20 @@ final class WalkingMap extends SavedData {
             }
         }
         observers.put(worker, new Window(center.immutable(), edits));
-        if (moved || nearbyEdit) avoidObstacles(worker);
+        if (moved || nearbyEdit) avoidObstacles(level, worker);
     }
 
-    private void avoidObstacles(Villager worker) {
+    private void avoidObstacles(ServerLevel level, Villager worker) {
         var navigation = worker.getNavigation();
         var path = navigation.getPath();
         if (path == null || path.isDone()) return;
         int first = path.getNextNodeIndex();
         for (int i = first; i < Math.min(first + HALF, path.getNodeCount()); i++) {
             var node = path.getNode(i);
+            if (Worker.verticalTrapdoor(level, node.asBlockPos())) {
+                navigation.stop();
+                return;
+            }
             if (node.type == net.minecraft.world.level.pathfinder.PathType.WALKABLE
                 && cost(node.asBlockPos()) > node.costMalus + .5f) {
                 navigation.recomputePath();
@@ -258,6 +266,20 @@ final class WalkingMap extends SavedData {
         homes.put(origin, zone);
         forEachZone(lot, id -> zones.computeIfAbsent(id, ignored -> new ArrayList<>()).add(zone));
         revision++;
+    }
+
+    ConstructionSite siteAt(BlockPos pos) {
+        var nearby = zones.get(key(pos.getX(), 0, pos.getZ()));
+        if (nearby != null) for (var house : nearby) {
+            var site = house.siteAt(pos);
+            if (site != null) return site;
+        }
+        return null;
+    }
+
+    boolean indoors(BlockPos origin, BlockPos feet) {
+        var house = homes.get(origin.asLong());
+        return house != null && house.indoors(feet);
     }
 
     void remove(PlotLayout lot) {

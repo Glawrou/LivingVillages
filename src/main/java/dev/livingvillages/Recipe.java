@@ -7,6 +7,16 @@ import net.minecraft.world.level.ItemLike;
 import java.util.List;
 
 record Recipe(ItemLike output, int amount, ItemLike material, int cost, int sticks) {
+    static final long DURATION = 1000L;
+
+    static boolean advance(net.minecraft.nbt.CompoundTag data, String task, long ticks) {
+        Activity.set(data, "crafting");
+        long elapsed = ticks;
+        if (task.equals(data.getStringOr("task", ""))) elapsed += data.getLongOr("craft", 0);
+        data.putString("task", task);
+        data.putLong("craft", elapsed % DURATION);
+        return elapsed >= DURATION;
+    }
     private static final List<Recipe> PLANKS = java.util.stream.Stream.of("oak", "birch", "spruce",
         "dark_oak", "pale_oak", "acacia", "jungle", "cherry", "mangrove")
         .map(Wood::new).map(Recipe::planks).toList();

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "bottom": "livingvillages:block/guard_post",
+    "side": "livingvillages:block/guard_post",
+    "top": "livingvillages:block/guard_post"
+  }
+}

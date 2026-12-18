@@ -27,12 +27,18 @@ final class DebugOverlay {
     private static boolean enabled;
     private static boolean pending;
     private static boolean grid;
+    private static boolean village;
+    private static boolean density;
     private record Tile(Vec3 min, Vec3 max, GizmoStyle style) {}
     private static final List<Tile> tiles = new ArrayList<>();
 
     @SubscribeEvent
     static void register(RegisterClientPayloadHandlersEvent event) {
         event.register(WalkingReport.Grid.ID, (packet, context) -> {
+            if (packet.data().contains("village")) {
+                if (enabled) VillageOverlay.update(packet.data());
+                return;
+            }
             tiles.clear();
             if (!grid) return;
             var center = BlockPos.of(packet.data().getLongOr("center", 0));
@@ -64,12 +70,21 @@ final class DebugOverlay {
     static void chord(InputEvent.Key event) {
         var mc = Minecraft.getInstance();
         if (event.getAction() != InputConstants.PRESS || event.getKey() != InputConstants.KEY_1
+            && event.getKey() != InputConstants.KEY_0 && event.getKey() != InputConstants.KEY_2
             || !TOGGLE.isDown() || mc.gui.screen() != null || mc.player == null) return;
         while (TOGGLE.consumeClick()) {}
         pending = false;
-        if (mc.options.keyHotbarSlots[0].matches(event.getKeyEvent())) mc.options.keyHotbarSlots[0].consumeClick();
+        for (var slot : mc.options.keyHotbarSlots) if (slot.matches(event.getKeyEvent())) slot.consumeClick();
         enabled = true;
-        showGrid(!grid);
+        if (event.getKey() == InputConstants.KEY_0) village = !village;
+        else if (event.getKey() == InputConstants.KEY_2) density = !density;
+        else showGrid(!grid);
+        inspect();
+    }
+
+    private static void inspect() {
+        if (Minecraft.getInstance().getConnection() != null)
+            ClientPacketDistributor.sendToServer(new WalkingReport.Inspect(!enabled ? 0 : village || density ? 2 : 1));
     }
 
     static boolean enabled() { return enabled; }
@@ -80,17 +95,30 @@ final class DebugOverlay {
     }
 
     @SubscribeEvent
+    static void hud(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent event) {
+        event.registerAboveAll(net.minecraft.resources.Identifier.parse("livingvillages:debug"),
+            (graphics, delta) -> { if (enabled) VillageOverlay.hud(graphics, village, grid, density); });
+    }
+
+    @SubscribeEvent
     static void tick(ClientTickEvent.Post event) {
         var mc = Minecraft.getInstance();
         while (TOGGLE.consumeClick()) pending = mc.gui.screen() == null && mc.player != null;
         if (mc.player == null) {
+            if (enabled) VillageOverlay.clear();
+            enabled = village = density = false;
             pending = false;
             grid = false;
             tiles.clear();
         } else if (pending && !TOGGLE.isDown()) {
             pending = false;
             enabled = !enabled;
-            if (!enabled) showGrid(false);
+            if (!enabled) {
+                showGrid(false);
+                village = density = false;
+                VillageOverlay.clear();
+            }
+            inspect();
         }
     }
 
@@ -98,6 +126,7 @@ final class DebugOverlay {
     static void draw(RenderFrameEvent.Pre event) {
         var mc = Minecraft.getInstance();
         if (!enabled || mc.level == null || mc.player == null) return;
+        if (village) VillageOverlay.draw();
         if (grid) for (var tile : tiles) Gizmos.rect(tile.min(), tile.max(), Direction.UP, tile.style());
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         for (var e : mc.level.entitiesForRendering()) {

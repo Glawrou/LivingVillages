@@ -13,6 +13,25 @@ import net.minecraft.world.phys.AABB;
 
 /** Освобождает место стройки, не затрагивая приручённых или уже привязанных животных. */
 final class SiteClearance {
+    static boolean clearGrass(Villager worker, CompoundTag data, BlockPos origin) {
+        var level = (ServerLevel)worker.level();
+        int side = PlotLayout.SIZE;
+        for (int i = data.getIntOr("grassIndex", 0); i < side * side; i++) {
+            var pos = origin.offset(i % side, 0, i / side);
+            if (!level.isLoaded(pos)) return false;
+            var state = level.getBlockState(pos);
+            if (state.is(net.minecraft.world.level.block.Blocks.SHORT_GRASS)
+                || state.is(net.minecraft.world.level.block.Blocks.TALL_GRASS)
+                || state.is(net.minecraft.world.level.block.Blocks.FERN)
+                || state.is(net.minecraft.world.level.block.Blocks.LARGE_FERN)) {
+                data.putInt("grassIndex", i);
+                return clear(worker, data, pos) && level.getBlockState(pos).isAir();
+            }
+        }
+        data.putInt("grassIndex", side * side);
+        return true;
+    }
+
     static boolean vegetation(BlockState state) {
         return state.getFluidState().isEmpty() && (state.canBeReplaced() || state.is(BlockTags.FLOWERS)
             || state.is(net.minecraft.world.level.block.Blocks.WILDFLOWERS)
@@ -47,7 +66,7 @@ final class SiteClearance {
         }
         var state = level.getBlockState(pos);
         if (state.isAir() || !vegetation(state)) return true;
-        if (!Territory.around(PlotLayout.of(data).origin()).buildFromOutside(worker, PlotLayout.of(data).origin(), pos)) return false;
+        if (!Territory.around(PlotLayout.of(data).origin()).approachBlock(worker, PlotLayout.of(data).origin(), pos)) return false;
         WorkAction.look(worker, data, pos);
         new BlockRemoval(worker, data, pos, state).remove(net.minecraft.world.level.block.Block.UPDATE_ALL);
         return false;

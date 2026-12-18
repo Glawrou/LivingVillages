@@ -19,6 +19,14 @@ final class WalkingReport {
     static final int RADIUS = 12;
     private record View(WalkingMap map, BlockPos center, long revision, byte[] cells) {}
     private static final WeakHashMap<ServerPlayer, View> VIEWERS = new WeakHashMap<>();
+    private static final WeakHashMap<ServerPlayer, Boolean> VILLAGE = new WeakHashMap<>();
+
+    record Inspect(int mode) implements CustomPacketPayload {
+        static final Type<Inspect> ID = new Type<>(Identifier.parse("livingvillages:inspect"));
+        /** Возвращает тип запроса сведений о деревне. */
+        @Override
+        public Type<Inspect> type() { return ID; }
+    }
 
     record Toggle(boolean enabled) implements CustomPacketPayload {
         static final Type<Toggle> ID = new Type<>(Identifier.parse("livingvillages:walk_toggle"));
@@ -37,6 +45,12 @@ final class WalkingReport {
     @SubscribeEvent
     static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("1");
+        registrar.playToServer(Inspect.ID, ByteBufCodecs.VAR_INT.map(Inspect::new, Inspect::mode), (packet, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                if (packet.mode() == 0) VILLAGE.remove(player);
+                else VILLAGE.put(player, packet.mode() == 2);
+            }
+        });
         registrar.playToServer(Toggle.ID, ByteBufCodecs.BOOL.map(Toggle::new, Toggle::enabled), (packet, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 if (packet.enabled()) VIEWERS.put(player, null);
@@ -48,7 +62,13 @@ final class WalkingReport {
 
     @SubscribeEvent
     static void tick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 5 != 0 || !VIEWERS.containsKey(player)) return;
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 5 != 0) return;
+        if (VILLAGE.containsKey(player) && player.tickCount % 10 == 0) {
+            var info = Plots.of(player.level()).villages().overview(player.blockPosition(), VILLAGE.get(player));
+            info.putBoolean("village", true);
+            PacketDistributor.sendToPlayer(player, new Grid(info));
+        }
+        if (!VIEWERS.containsKey(player)) return;
         var map = WalkingMap.existing(player.level());
         var center = player.blockPosition();
         var last = VIEWERS.get(player);

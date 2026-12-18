@@ -13,6 +13,8 @@ import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEve
 /** Передаёт позу после очистки данных кадра в NeoForge. */
 @EventBusSubscriber(modid = "livingvillages", value = Dist.CLIENT)
 final class WorkerRendering {
+    private static final int NAME_RANGE = 5;
+
     @SubscribeEvent
     static void register(RegisterRenderStateModifiersEvent event) {
         event.registerEntityModifier(VillagerRenderer.class, WorkerRendering::capture);
@@ -20,7 +22,18 @@ final class WorkerRendering {
 
     private static void capture(Villager entity, VillagerRenderState state) {
         if (!Worker.matches(entity)) return;
-        if (DebugOverlay.enabled()) state.nameTag = null;
+        if (LivingVillages.archer(entity)) {
+            state.villagerData = entity.getVillagerData().withProfession(entity.registryAccess(),
+                net.minecraft.world.entity.npc.villager.VillagerProfession.FLETCHER);
+        }
+        var view = Activity.view(entity);
+        if (view.contains("villageColor")) {
+            var dye = net.minecraft.world.item.DyeColor.byName(view.getStringOr("villageColor", ""), net.minecraft.world.item.DyeColor.WHITE);
+            state.setRenderData(ArmbandLayer.COLOR, dye.getTextureDiffuseColor() | 0xff000000);
+        }
+        var player = Minecraft.getInstance().player;
+        if (DebugOverlay.enabled() || player == null || entity.distanceToSqr(player) > NAME_RANGE * NAME_RANGE)
+            state.nameTag = null;
         var activity = Activity.action(Activity.view(entity));
         if (state.hasPose(net.minecraft.world.entity.Pose.SLEEPING)) {
             state.bedOrientation = Resting.facing(entity, Activity.view(entity));
@@ -41,7 +54,7 @@ final class WorkerRendering {
             return;
         }
         if (activity.equals("crafting")) {
-            float angle = (float)((entity.tickCount % 20 + state.partialTick) * Math.PI / 10);
+            float angle = (float)((entity.tickCount % 10 + state.partialTick) * Math.PI / 5);
             state.setRenderData(ArmPose.CRAFT, angle);
             state.setRenderData(ArmPose.KEY, new ArmPose(0, false));
             state.heldItem.clear();

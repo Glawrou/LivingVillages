@@ -13,9 +13,11 @@ final class PersonalStorage {
     private static final String OWNER = "livingvillages";
     private final ServerLevel level;
     private final String owner;
+    private final Villager worker;
 
     PersonalStorage(ServerLevel level, Villager worker) {
         this.level = level;
+        this.worker = worker;
         owner = worker.getStringUUID();
     }
 
@@ -26,6 +28,13 @@ final class PersonalStorage {
     }
 
     ChestBlockEntity at(BlockPos pos) {
+        // Метка блока хранит владельца участка для наследования и перестройки дома.
+        if (LivingVillages.archer(worker)) {
+            var data = Worker.state(worker, level);
+            if (!data.getBooleanOr("archerStores", false) || !HouseSites.stores(data).contains(pos)) return null;
+            var builder = Plots.of(level).ownerAt(pos);
+            return builder == null ? null : owned(level, pos, builder.toString());
+        }
         return owned(level, pos, owner);
     }
 

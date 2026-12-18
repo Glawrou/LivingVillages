@@ -6,6 +6,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -63,8 +67,52 @@ final class Access {
         return reach(worker, data, target, area, 1, true);
     }
 
-    private static boolean adjacent(BlockPos feet, BlockPos target) {
-        return feet.getY() == target.getY() && feet.distManhattan(target) == 1;
+    static boolean chest(Villager worker, CompoundTag data, BlockPos target, double speed) {
+        var level = (ServerLevel)worker.level();
+        if (!level.isLoaded(target) || !level.getBlockState(target).is(Blocks.CHEST)) return false;
+        var area = Territory.around(PlotLayout.of(data).origin());
+        var state = level.getBlockState(target);
+        var side = target;
+        if (state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
+            var other = target.relative(ChestBlock.getConnectedDirection(state));
+            if (area.contains(other) && level.isLoaded(other) && level.getBlockState(other).is(Blocks.CHEST)
+                && (data.getLongOr("otherHalf", Long.MIN_VALUE) == target.asLong()
+                    || adjacent(worker.blockPosition(), other, true) && visible(worker, worker.getEyePosition(), other))) side = other;
+        }
+        if (!reach(worker, data, side, area, speed, true)) {
+            if (data.getLongOr("unreachable", Long.MIN_VALUE) == side.asLong() && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
+                if (side.equals(target) && !data.contains("otherHalf")) {
+                    data.putLong("otherHalf", target.asLong());
+                    data.remove("unreachable");
+                } else {
+                    data.remove("otherHalf");
+                    data.putLong("unreachable", target.asLong());
+                }
+            }
+            return false;
+        }
+        data.remove("otherHalf");
+        if (!data.getBooleanOr("replay", false)) {
+            if (data.getLongOr("lidAt", Long.MIN_VALUE) != side.asLong()) closeLid(level, data, true);
+            level.blockEvent(side, Blocks.CHEST, 1, 1);
+            data.putLong("lid", level.getGameTime() + 12);
+            data.putLong("lidAt", side.asLong());
+        }
+        return true;
+    }
+
+    static void closeLid(ServerLevel level, CompoundTag data, boolean force) {
+        if (!data.contains("lid") || !force && data.getLongOr("lid", 0) > level.getGameTime()) return;
+        var pos = BlockPos.of(data.getLongOr("lidAt", 0));
+        if (level.isLoaded(pos) && level.getBlockState(pos).is(Blocks.CHEST))
+            level.blockEvent(pos, Blocks.CHEST, 1, ChestBlockEntity.getOpenCount(level, pos));
+        data.remove("lid");
+        data.remove("lidAt");
+    }
+
+    private static boolean adjacent(BlockPos feet, BlockPos target, boolean chest) {
+        int height = target.getY() - feet.getY();
+        return feet.atY(target.getY()).distManhattan(target) == 1 && height >= -1 && height <= (chest ? 2 : 1);
     }
 
     private static boolean reach(Villager worker, CompoundTag data, BlockPos target, Territory area,
@@ -73,7 +121,9 @@ final class Access {
         if (!level.isLoaded(target)) return false;
         if (data.getBooleanOr("replay", false)) return true;
         var nav = worker.getNavigation();
-        boolean beside = adjacent(worker.blockPosition(), target) && area.inReach(worker, target, 1.12);
+        boolean chest = close && level.getBlockState(target).is(Blocks.CHEST);
+        boolean beside = adjacent(worker.blockPosition(), target, chest) && area.contains(target)
+            && Math.hypot(worker.getX() - target.getX() - .5, worker.getZ() - target.getZ() - .5) <= 1.12;
         if ((!close || beside) && visible(worker, worker.getEyePosition(), target)) {
             nav.stop();
             WorkAction.look(worker, data, target);
@@ -114,7 +164,7 @@ final class Access {
         }
         var options = new HashSet<BlockPos>();
         for (var pos : BlockPos.betweenClosed(target.offset(-2, -3, -2), target.offset(2, 1, 2))) {
-            if (close && !adjacent(pos, target)) continue;
+            if (close && !adjacent(pos, target, chest)) continue;
             if (pos.asLong() == data.getLongOr("avoidStand", Long.MIN_VALUE)) continue;
             if (!pos.equals(target) && area.contains(pos) && stand(level, pos)
                 && visible(worker, Vec3.atBottomCenterOf(pos).add(0, worker.getEyeHeight(), 0), target)) {
@@ -124,6 +174,8 @@ final class Access {
         // Дальний угол рабочей зоны может находиться за пределами обычного поиска пути жителя.
         nav.setRequiredPathLength((float)Math.clamp(Math.sqrt(target.distToCenterSqr(worker.position())) + 16, 48, 80));
         var path = options.isEmpty() ? null : nav.createPath(options, 0);
+        if (chest && !options.isEmpty() && data.contains("plot") && !area.canReach(path))
+            path = new StorageRoute(worker, level, PlotLayout.of(data), area).find(options);
         if (area.canReach(path) && (path.getTarget().equals(worker.blockPosition())
             || nav.moveTo(path, Territory.speed(speed)))) {
             data.putLong("standAt", path.getTarget().asLong());

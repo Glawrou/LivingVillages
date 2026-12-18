@@ -95,10 +95,11 @@ final class TemporaryStorage {
                 return;
             }
         }
-        if (!Access.reach(worker, data, BlockPos.of(data.getLongOr("bench", PlotLayout.of(data).bench().asLong())))) return;
-        long time = Math.min(2000L, data.getLongOr("expand", 0) + ticks);
+        if (!Access.beside(worker, data, BlockPos.of(data.getLongOr("bench", PlotLayout.of(data).bench().asLong())),
+            Territory.around(plot))) return;
+        long time = Math.min(Recipe.DURATION, data.getLongOr("expand", 0) + ticks);
         data.putLong("expand", time);
-        if (time < 2000) return;
+        if (time < Recipe.DURATION) return;
         if (create(1, stock)) {
             data.remove("blocked");
             data.remove("expand");

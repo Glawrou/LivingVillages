@@ -137,11 +137,18 @@ final class FireResponse {
         var bag = worker.getInventory();
         if (bag.countItem(Items.DIRT) > 0 || !data.getBooleanOr("usedFireDirt", false)) return true;
         if (!data.contains("plot") || data.contains("moving") || !bag.canAddItem(new ItemStack(Items.DIRT))) return false;
+        if (data.getIntOr("tier", 0) > 0 && data.contains("village")) {
+            Resting.wake(worker, data);
+            if (!new SupplyRun(worker, level, data).collect(java.util.Map.of(Items.DIRT, 1), 1.5)) return false;
+            if (bag.countItem(Items.DIRT) > 0) return true;
+            data.putBoolean("fetchDirt", true);
+            return false;
+        }
         var slot = new PersonalStorage(level, worker).find(HouseSites.stores(data), Items.DIRT);
         if (slot == null) return false;
         Resting.wake(worker, data);
         Activity.set(data, "collecting");
-        if (!Access.reach(worker, data, slot.position(), area, 1.5)) {
+        if (!Access.chest(worker, data, slot.position(), 1.5)) {
             if (!data.contains("unreachable")) data.putBoolean("fetchDirt", true);
             return false;
         }

@@ -21,12 +21,28 @@ final class Equipment {
         return rank < 0 || rank >= AXES.size() ? ItemStack.EMPTY : new ItemStack(AXES.get(rank));
     }
 
+    private static boolean usable(ItemStack stack) {
+        return !stack.isEmpty() && !stack.isDamaged() && !stack.isEnchanted() && !stack.has(DataComponents.CUSTOM_NAME);
+    }
+
+    static int upgrade(Container chest, CompoundTag data) {
+        int score = 0;
+        for (int i = 0; i < chest.getContainerSize(); i++) {
+            var stack = chest.getItem(i);
+            if (!usable(stack)) continue;
+            int rank = AXES.indexOf(stack.getItem());
+            if (rank > data.getIntOr("axe", -1)) score = Math.max(score, rank + 2);
+            if (stack.is(Items.SHEARS) && !data.getBooleanOr("shears", false)) score = Math.max(score, 1);
+        }
+        return score;
+    }
+
     static void visit(Container chest, CompoundTag data) {
         int best = data.getIntOr("axe", -1);
         int slot = -1;
         for (int i = 0; i < chest.getContainerSize(); i++) {
             ItemStack stack = chest.getItem(i);
-            if (stack.isEmpty() || stack.isDamaged() || stack.isEnchanted() || stack.has(DataComponents.CUSTOM_NAME)) continue;
+            if (!usable(stack)) continue;
             int rank = AXES.indexOf(stack.getItem());
             if (rank > best) {
                 best = rank;

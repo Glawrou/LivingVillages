@@ -41,7 +41,7 @@ final class Rebuild {
         if (!stock.take(wood.block("planks"), 8 * count)) return false;
         for (var e : Upgrade.to(target).needed().entrySet()) {
             int reserve = e.getKey() == wood.block("planks").asItem() ? 8 * count : 0;
-            if (chest.countItem(e.getKey()) < e.getValue() + reserve) return false;
+            if (Furnishings.count(chest, e.getKey()) < e.getValue() + reserve) return false;
         }
         if (!Construction.available(level, origin, data, target, previous)) return false;
         if (!temporary.create(count, stock)) return false;
@@ -66,15 +66,20 @@ final class Rebuild {
         }
         if (data.contains("remove")) {
             if (!data.contains("packed") && chest == null) return true;
-            if (!data.contains("packed") && !Stock.transfer(chest, storage)) {
-                temporary.expand(new CompoundContainer(chest, storage), wood, plans.at(data.getIntOr("target", 2)), ticks);
-                return true;
+            if (!data.contains("packed")) {
+                var result = new ChestHaul(worker, level, data).advance(false);
+                if (result == ChestHaul.Result.FULL)
+                    temporary.expand(new CompoundContainer(chest, storage), wood, plans.at(data.getIntOr("target", 2)), ticks);
+                if (result != ChestHaul.Result.DONE) return true;
             }
             if (new HouseSites(level, worker, data).pack()) dismantle(storage, ticks);
         } else if (data.contains("target")) {
             new Construction(worker, level, data, storage).advance(ticks);
         } else {
-            if (chest != null) temporary.recover(chest, storage);
+            if (chest == null) return true;
+            var result = new ChestHaul(worker, level, data).advance(true);
+            if (result == ChestHaul.Result.FULL) data.putString("blocked", "return_full");
+            if (result == ChestHaul.Result.DONE) temporary.recover(chest, storage);
         }
         return true;
     }
@@ -99,18 +104,18 @@ final class Rebuild {
             data.putInt("remove", index - 1);
             return;
         }
-        if (!state.is(part.state().getBlock())) {
+        if (!part.matches(state)) {
             data.putString("blocked", "unexpected block " + part.offset());
             return;
         }
-        if (!Territory.around(origin).buildFromOutside(worker, origin, pos)) {
+        if (!Territory.around(origin).approachBlock(worker, origin, pos)) {
             data.putString("blocked", "approaching " + part.offset());
             return;
         }
         data.remove("blocked");
         var removal = new BlockRemoval(worker, data, pos, state);
         if (!removal.ready("break", ticks, 2000)) return;
-        var result = removal.collect(storage, part.materials(),
+        var result = removal.collect(storage, new Blueprint.Part(part.offset(), state).materials(),
             Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
         if (result == BlockRemoval.Result.FULL) {
             temporary.expand(storage, wood, plans.at(data.getIntOr("target", 2)), ticks);

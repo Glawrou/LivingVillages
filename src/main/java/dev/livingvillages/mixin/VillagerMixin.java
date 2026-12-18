@@ -18,9 +18,11 @@ abstract class VillagerMixin {
     @Inject(method = "customServerAiStep", at = @At("HEAD"), cancellable = true)
     private void runWorker(ServerLevel level, CallbackInfo ci) {
         Villager worker = (Villager)(Object)this;
-        if (Worker.matches(worker)) {
+        if (Worker.matches(worker) || (worker.tickCount + worker.getId()) % 10 == 0 && Worker.recruitArcher(worker, level)) {
             ci.cancel();
             Worker.tick(worker, level);
+        } else if (dev.livingvillages.ConstructionSite.leave(worker, level, null)) {
+            ci.cancel();
         }
     }
 

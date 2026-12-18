@@ -13,7 +13,7 @@ final class SiteSurvey {
 
     // При исчерпании вариантов показываем, до какого этапа дошёл хотя бы один участок.
     private enum Check {
-        TERRAIN("terrain or obstacles"), AVAILABLE("plots occupied"), SOIL("unsuitable soil"),
+        TERRAIN("terrain or obstacles"), DENSITY("needs density 1-16"), AVAILABLE("plots occupied"), SOIL("unsuitable soil"),
         OUTBOUND("no dry route"), RETURN("no return route"), PLANTING("no planting spot"),
         RECHECK("site changed");
 
@@ -112,13 +112,15 @@ final class SiteSurvey {
                                  int count, int cursor) {
         var lot = Territory.candidate(worker, level, source, cursor);
         if (lot == null) return;
+        Check.DENSITY.reached(data);
+        if (!Plots.of(level).villages().lumberjackSite(source, lot)) return;
         Check.AVAILABLE.reached(data);
         if (!Plots.of(level).available(worker.getUUID(), lot)) return;
         for (int i = 0; i < count; i++) {
             if (lot.bench().distSqr(BlockPos.of(survey.getLongOr("stop" + i, 0))) < 9) return;
         }
         Check.SOIL.reached(data);
-        if (!ForestrySite.preparable(level, lot.bench(), localWood(level, lot))) return;
+        if (!ForestrySite.preparable(level, lot.bench(), localWood(level, source, lot))) return;
         var area = Territory.around(source);
         Check.OUTBOUND.reached(data);
         if (DryRoute.to(worker, level, area, lot.bench()) == null) return;
@@ -133,6 +135,7 @@ final class SiteSurvey {
     static void reconsider(Villager worker, ServerLevel level, CompoundTag data) {
         if (!data.contains("surveyResume") || data.contains("carryingBench")
             || !Plots.of(level).cancelSurvey(worker.getUUID(), PlotLayout.of(data))) return;
+        Plots.of(level).villages().cancelPlan(data);
         DirtGathering.finish(data);
         data.remove("gradeSeed");
         data.putInt("search", data.getIntOr("surveyResume", 0));
@@ -141,8 +144,8 @@ final class SiteSurvey {
         data.putString("task", "idle");
     }
 
-    private static Wood localWood(ServerLevel level, PlotLayout lot) {
-        return new Wood(Wood.forBiome(level.getBiome(lot.origin()).getRegisteredName()));
+    private static Wood localWood(ServerLevel level, BlockPos source, PlotLayout lot) {
+        return Plots.of(level).villages().wood(level, source, lot);
     }
 
     private static void visit(Villager worker, ServerLevel level, BlockPos source, CompoundTag data, CompoundTag survey) {
@@ -168,11 +171,13 @@ final class SiteSurvey {
         survey.putLong("stop" + count, lot.bench().asLong());
         survey.putInt("count", count + 1);
         var plan = inspect(worker, level, source, lot);
-        if (plan == null || !ForestrySite.reachable(worker, level, lot, source, localWood(level, lot))) return;
+        if (plan == null) return;
+        var wood = localWood(level, source, lot);
+        if (!ForestrySite.reachable(worker, level, lot, source, wood)) return;
         Check.RETURN.reached(data);
         if (DryRoute.to(worker, level, area, source) == null) return;
         Check.PLANTING.reached(data);
-        int spots = ForestrySite.plantingSpots(worker, level, lot, localWood(level, lot), plan);
+        int spots = ForestrySite.plantingSpots(worker, level, lot, wood, plan);
         if (spots == 0) return;
         Check.RECHECK.reached(data);
         int score = 4 * spots - plan.effort() - 5 * plan.shortage(worker.getInventory().countItem(Blocks.DIRT.asItem())) - lot.bench().distManhattan(source);
@@ -193,8 +198,9 @@ final class SiteSurvey {
         var lot = PlotLayout.of(best);
         var plan = inspect(worker, level, source, lot);
         if (plan == null) return false;
-        var wood = localWood(level, lot);
-        if (!Plots.of(level).available(worker.getUUID(), lot)
+        var wood = localWood(level, source, lot);
+        if (!Plots.of(level).villages().lumberjackSite(source, lot)
+            || !Plots.of(level).available(worker.getUUID(), lot)
             || !ForestrySite.reachable(worker, level, lot, source, wood)
             || ForestrySite.plantingSpots(worker, level, lot, wood, plan) == 0) return false;
         if (plan.queueTrees(data, lot, wood)) return false;
@@ -202,7 +208,7 @@ final class SiteSurvey {
         plan.save(level, source, data);
         data.putLong("plot", lot.origin().asLong());
         data.putInt("rotation", lot.turn());
-        data.putString("wood", wood.type());
+        Plots.of(level).villages().assign(level, source, lot, data);
         return true;
     }
 }

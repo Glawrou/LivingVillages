@@ -1,6 +1,120 @@
 # Changelog
 
+## 2026-12-18
+
+- Retry failed chest routes with a local search through stairs, doors and the yard. Keep the final stop next to the chest and avoid closed sites and known creepers.
+
+- Let builders enter their own site and work from any suitable spot within reach. Only other villagers must leave the house during construction.
+
+- Wake villagers and guide them out of houses during construction and upgrades. Keep guests and residents out until work ends. Help trapped builders reach the perimeter and move stranded villagers to a clear spot after six seconds without progress.
+- Route builders around the house between work positions and let archers keep using guard posts outside the site.
+
+- Let residents pass on the right when they meet on a path. Check for solid footing, obstacles and hazards before stepping aside. Allow waiting or a safe left detour when the right side is blocked.
+- Steer residents through the clear part of open doors in both directions. Keep door collisions enabled and document the movement rules in the design guide.
+
+- Replace the fixed 4 HP retreat setting with a shared half-health rule for lumberjacks and archers. Keep them out of combat until fully healed, including after a reload. Allow carried apples during recovery and shorter escape routes in tight spaces.
+- Keep an injured archer's post reserved until the shift ends. Update the README, design guide and roadmap with the retreat and return rules.
+
+- Keep covered entrance steps outside the room check in existing and new homes. Residents finish crossing the threshold so the door can close behind them before they rest.
+
+- Keep archers without a bow or arrows from targeting creepers. Route around visible creepers within ten blocks, retreat toward twelve blocks where possible and seek missing equipment during patrols. Document the behavior in the design guide.
+
+- Let archers pick up visible items within three blocks regardless of who killed the monster. Allow time for drops to become available after combat and unload full bags.
+- Keep archers out of melee against creepers. Shoot only from 6–15 blocks and look for a retreat path when a creeper gets closer.
+
+- Send housed lumberjacks indoors at dusk. Keep them inside at night, retry failed entries and limit combat to nearby enemies indoors.
+- Let residents step aside at the entrance and resume their tasks after the other villager passes. Document nighttime rest and doorway priority in the design guide.
+
+- Show resident names within five blocks of the player and keep F6 activity labels at their existing range. Document the distance in the design guide.
+
+- Add seven biome outfits for lumberjacks in 0.2.3. The client selects a checked shirt, hat and plain stitched apron from the villager type. Include the texture generator and document the outfits in the README and design guide.
+
+- Update 0.2.3 to show archers in the vanilla fletcher outfit with their biome style and village armband.
+- Divide personal storage between housemates, keep double chests together and give the extra chest to the lumberjack. Show each resident's own chests in F6 and keep all house chests in the village supply list.
+- Assign beds by workstation distance in new and saved houses. Document the clothing, storage and bed rules in the design guide.
+
 ## 2026-12-17
+
+- Update 0.2.3 to recruit novice fletchers at the exact table of a free archer seat, including existing villagers in saved worlds. Assign the house, name and shift, and show the archer in F6. Leave traded villagers and unrelated tables alone.
+
+- Update 0.2.3 so basement construction and upgrades can clear ores, raw metal blocks and other natural ground within the blueprint. Leave excavation drops beside the builder if storage is full.
+
+- Add a draggable creative inventory scrollbar to the house upgrade materials in 0.2.3. Keep wheel scrolling and track clicks, and adjust the visible rows when the window or list changes.
+
+- Release 0.2.3. Use the planned room floors and entrance for pathfinding during construction and upgrades. Keep workers from climbing through vertical trapdoors and stop routes blocked by new shutters. Update the README with the walking map behavior.
+
+- Set version 0.2.2 and document the density map, settlement rules, pickup and combat changes in the README and design guide.
+- Save village centers, show density with F6+2 and check the midpoint of each new lumberjack plot for density 1–16. Completed buildings raise local density without moving existing homes.
+- Stop lumberjacks from chasing enemies along dead ends and delay repeat attempts against the same enemy.
+- Collect visible items within three blocks while moving and leave excess leaf drops on the ground.
+
+- Allow access to stacked temporary chests from the adjacent floor cell. Retry a blocked outdoor workbench route once a second without repeating the swing.
+
+- Set version 0.2.1 and document the new F6 controls, village colors, chest access, grass clearing, biome appearance and crafting speed in the README, blueprint guide and design files.
+
+- Share the ten-tick crafting timer between professions. Let archers use personal supplies at their table and label beds and carpets of any color on the house sign.
+
+- Open and close lids at the point of access for both professions. Let a resident reach either half of a double chest and close the previous lid when changing chests.
+
+- Carry upgrade supplies between permanent and temporary chests. Save cargo between trips, keep partial deliveries and transfer unfinished loads with the estate.
+
+- Start recipes at the workbench without a storage trip. Fetch tools only from the chest the worker visits. Clear grass before the first block and show a waiting state for a blocked workbench route.
+
+- Add a village armband for adults and children. Send the local village name to F6 viewers and share house coordinates and rotations only when F6+0 is enabled.
+
+- Add guard posts to Functional Blocks and set the local biome appearance on villagers spawned with an egg. Sync the village color to the client and match the crafting pose to the shorter recipe time.
+
+- Accept beds and wool carpets of any color in building costs, repairs and upgrades. Use the village dye color without consuming dye and clear grass inside house footprints.
+
+- Require close chest access for both professions. Keep crafting at the table across recipes and halve the workshop time. Route a carried workbench through the new house entrance during installation.
+
+- Fix the guard post loot table for Minecraft 26.3. The invalid explosion condition stopped registry loading before world creation.
+
+- Fill gaps in guard shifts after a death. Count saved duty assignments even when an archer is unloaded, prefer nights on a tie and release the post if the archer loses housing. Update the prototype notes in the README.
+
+- Share melee range, visibility, swing and cooldown checks between archers and lumberjacks. Apply hourly healing before tasks so combat and meals do not skip recovery.
+
+- Leave excess supplies in the chest when the bag has limited space. Share failed-route tracking between posts and chests. Let lumberjacks get dirt for lava emergencies from village storage.
+
+- Let a new applicant seek another job when the workbench already belongs to a resident. Wait for storage chunks only when a transfer is still possible.
+
+- Transfer a grown child's estate by plot even if the table moved. Save a table in transit on death. Keep another worker from moving a reserved table while an heir is growing or storage chunks are unloaded.
+
+- Show the second bed on the residents tab. Display a vacancy, a growing child or the archer's activity and keep the name visible when the resident is unloaded.
+
+- Match adults after all residents have acted for the tick. Release meeting reservations when either adult is unavailable, including chunk unloads. Show food passing between partners and use the villager heart event before birth.
+
+- Release a guard post after eight seconds without progress. Skip each failed route for ten seconds and check the actual block before reserving it again.
+
+- Stop guards from chasing enemies attacking other villagers on duty. Recheck supplies after the last shot, look for loot after a kill and return interrupted meals to the bag for both professions.
+
+- Include temporary chests in village supply searches during upgrades. Keep item counts for chests that stay in place and remove retired storage locations from the index.
+
+- Match a post to the nearest village before reserving it. Keep archers from targeting villagers after friendly fire and align requests for spare apples with the supply retry.
+
+- Update the installation path and explain how to supply archers, craft and assign posts, and find the village banner. List current prototype choices separately from the design rules.
+
+- Set the prototype version to 0.2.0. Use the existing worker outfit for archers. Refresh up to 32 dirty chest records per dimension per tick and recheck chests when a chunk loads.
+
+- Refresh a child's bed after a house upgrade, show the assigned bed in the overlay and check the job block before a birth. Let a lumberjack restore an existing blueprint post without charging for a second block.
+
+- Pair available adults for vacant beds. Consume one food item on a successful birth and release cancelled meetings. Save each child's name, future job, home and maturity time. Children grow up in three to five game days and leave a vacancy if they die.
+
+- Track guard post assignments, reservations and arrivals. Archers look along open directions, keep combat paths within five blocks across and release posts when a shift ends or a post changes. Check post type against blueprints independently of occupancy.
+
+- Add a craftable guard post with a plain drop. Bows and crossbows select the archer, spears select the guard and swords select the knight. Only the top face shows the assigned symbol.
+
+- Let archers gather supplies, craft bows and arrows, patrol, defend villagers, retreat and collect loot. Share inventory unloading with lumberjacks. Each shot consumes one arrow. A wooden sword or bare hands serve as a fallback.
+
+- Register the archer profession and assign archers to a second bed and fletching table. Rotate eight-hour shifts starting at night. Share food, healing, sleep and movement with lumberjacks while keeping construction separate.
+
+- Index village house chests by item and quantity. Refresh changed stores before lookup and check real stacks on pickup. Hungry workers can collect apples from reachable village stores or ask a nearby lumberjack who has more than one.
+
+- Choose a village name, banner dye and one to three contrasting patterns at founding. Show the saved banner and translated name on the residents tab.
+
+- Save village IDs, founding biomes, wood types, homes and residents with the plots. Use village wood for nearby plots and track vacant beds and workstations through upgrades, death and inheritance. Levels 6–11 include an archer seat.
+
+- Extend the game design and roadmap through 0.2.0. Document village names, flags, wood, supplies, housing, children and archer duties. Add acceptance checks for each planned step.
 
 - Raise path costs on red cells near tall obstacles and on furniture so workers take fewer shortcuts. Both remain passable. Update the movement rules in the design document.
 

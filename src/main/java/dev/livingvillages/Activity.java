@@ -32,7 +32,7 @@ final class Activity {
         var previous = view(worker);
         if (action(previous).equals(action(data)) && worker.tickCount % 10 != 0) return;
         var next = new CompoundTag();
-        for (String key : new String[]{"activity", "plot", "rotation", "bench", "tier", "wood", "sleep", "facing", "packed", "boxes", "blocked"}) {
+        for (String key : new String[]{"activity", "plot", "rotation", "bench", "tier", "wood", "sleep", "facing", "packed", "boxes", "blocked", "villageColor"}) {
             if (data.contains(key)) next.put(key, data.get(key).copy());
         }
         if (data.contains("carryingBench")) next.remove("bench");
@@ -45,7 +45,8 @@ final class Activity {
             } else next.putLongArray("stores", HouseSites.stores(data).stream().mapToLong(BlockPos::asLong).toArray());
             if (data.getIntOr("tier", 0) > 0 && !data.contains("sleep")) {
                 var beds = Blueprint.current(data).beds();
-                if (!beds.isEmpty()) next.putLong("sleep", PlotLayout.of(data).origin().offset(beds.getFirst()).asLong());
+                if (data.contains("assignedBed")) next.putLong("sleep", data.getLongOr("assignedBed", 0));
+                else if (!beds.isEmpty()) next.putLong("sleep", PlotLayout.of(data).origin().offset(beds.getFirst()).asLong());
             }
         }
         if (data.contains("unreachable")) next.putString("blocked", "no path");

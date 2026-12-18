@@ -71,6 +71,10 @@ record Territory(int x, int z) {
             dy < -.08 ? -.12 : motion.y, (step.getZ() + .5 - worker.getZ()) * .25);
     }
 
+    static AABB doorway(BlockPos pos) {
+        return new AABB(pos).expandTowards(0, 1, 0);
+    }
+
     static void doors(Villager worker, ServerLevel level, CompoundTag data) {
         var feet = worker.blockPosition();
         var path = worker.getNavigation().getPath();
@@ -80,7 +84,7 @@ record Territory(int x, int z) {
             if (level.isLoaded(pos)) {
                 var state = level.getBlockState(pos);
                 if (state.getBlock() instanceof DoorBlock door && door.isOpen(state)) {
-                    var passage = new AABB(pos).expandTowards(0, 1, 0);
+                    var passage = doorway(pos);
                     if (passage.intersects(worker.getBoundingBox())) {
                         data.putBoolean("passedDoor", true);
                         return;
@@ -110,29 +114,32 @@ record Territory(int x, int z) {
         return true;
     }
 
-    boolean buildFromOutside(Villager worker, BlockPos origin, BlockPos target) {
+    boolean approachBlock(Villager worker, BlockPos origin, BlockPos target) {
         if (worker.getPersistentData().getCompoundOrEmpty("livingvillages").getBooleanOr("replay", false)) return true;
-        var bounds = new net.minecraft.world.phys.AABB(origin).expandTowards(8, 0, 8).inflate(0, 30, 0);
         var nav = worker.getNavigation();
-        if (!bounds.contains(worker.position()) && !new net.minecraft.world.phys.AABB(target).intersects(worker.getBoundingBox())
-            && target.atY(worker.blockPosition().getY()).closerToCenterThan(worker.position(), 6.5)) {
+        if (!new AABB(target).intersects(worker.getBoundingBox()) && inReach(worker, target, 6.5)) {
             nav.stop();
             return true;
         }
         if (worker.tickCount % 10 != 0 && !nav.isDone()) return false;
+        var level = (ServerLevel)worker.level();
         var options = new java.util.HashSet<BlockPos>();
-        for (int i = 0; i < PlotLayout.SIZE; i++) {
-            for (int edge : new int[]{-1, PlotLayout.SIZE}) {
-                options.add(origin.offset(edge, 0, i));
-                options.add(origin.offset(i, 0, edge));
+        // Ищем опору на уровне строителя и у основания дома, даже если цель на крыше или в подвале.
+        int y = worker.getBlockY();
+        int[] heights = {y, y - 1, y + 1, origin.getY(), origin.getY() + 1};
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
+                if (dx * dx + dz * dz > 36 || dx == 0 && dz == 0) continue;
+                var column = target.offset(dx, 0, dz);
+                if (!contains(column)) continue;
+                for (int height : heights) {
+                    var feet = column.atY(height);
+                    if (!feet.equals(worker.blockPosition()) && Access.stand(level, feet)) options.add(feet);
+                }
             }
         }
-        options.removeIf(p -> !contains(p) || p.distSqr(target.atY(p.getY())) > 36);
-        if (new net.minecraft.world.phys.AABB(target).intersects(worker.getBoundingBox())) {
-            options.remove(worker.blockPosition());
-        }
-        var path = nav.createPath(options, 0);
-        if (path != null) nav.moveTo(path, speed(1));
+        var path = options.isEmpty() ? null : nav.createPath(options, 0);
+        if (containsPath(path)) nav.moveTo(path, speed(1));
         return false;
     }
 
@@ -218,9 +225,6 @@ record Territory(int x, int z) {
         if (data.getIntOr("tier", 0) > 0 || data.contains("building") || data.contains("moving")) return true;
         var bench = BlockPos.of(data.getLongOr("bench", plot.asLong()));
         var dest = PlotLayout.of(data).bench();
-        if (data.getIntOr("tier", 0) == 0 && "minecraft:windswept_hills".equals(data.getStringOr("biome", ""))
-            && !data.contains("building") && !data.contains("scan") && !data.contains("tree")
-            && !bench.equals(dest) && "oak".equals(data.getStringOr("wood", ""))) data.putString("wood", "spruce");
         if (bench.equals(dest)) return true;
         if (!level.isLoaded(bench)) return false;
         if (!level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) {

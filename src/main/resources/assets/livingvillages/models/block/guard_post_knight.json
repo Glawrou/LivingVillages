@@ -1,0 +1,6 @@
+{
+  "parent": "livingvillages:block/guard_post",
+  "textures": {
+    "top": "livingvillages:block/guard_post_knight"
+  }
+}
