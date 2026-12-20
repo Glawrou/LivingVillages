@@ -32,7 +32,7 @@ final class Activity {
         var previous = view(worker);
         if (action(previous).equals(action(data)) && worker.tickCount % 10 != 0) return;
         var next = new CompoundTag();
-        for (String key : new String[]{"activity", "plot", "rotation", "bench", "tier", "wood", "sleep", "facing", "packed", "boxes", "blocked", "villageColor"}) {
+        for (String key : new String[]{"activity", "plot", "rotation", "bench", "tier", "wood", "sleep", "facing", "packed", "boxes", "blocked", "villageColor", "trade", "masonry"}) {
             if (data.contains(key)) next.put(key, data.get(key).copy());
         }
         if (data.contains("carryingBench")) next.remove("bench");

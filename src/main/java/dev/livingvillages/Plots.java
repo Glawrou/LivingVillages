@@ -36,8 +36,10 @@ final class Plots extends SavedData {
     private final CompoundTag villageData;
     private final Villages villages;
     private final GuardRoster posts;
+    private final TradePlots tradePlots;
 
     GuardRoster posts() { return posts; }
+    TradePlots tradePlots() { return tradePlots; }
     private final CompoundTag records;
     private final Map<UUID, TreeSurvey> surveys = new LinkedHashMap<>();
     private WalkingMap walking;
@@ -52,6 +54,8 @@ final class Plots extends SavedData {
     private record Lease(UUID owner, long expires) {}
 
     private Plots(CompoundTag records) {
+        tradePlots = new TradePlots(records.getCompoundOrEmpty("tradePlots"), this::setDirty);
+        records.remove("tradePlots");
         posts = new GuardRoster(records.getCompoundOrEmpty("posts"), this::setDirty);
         records.remove("posts");
         villageData = records.getCompoundOrEmpty("villages");
@@ -64,6 +68,7 @@ final class Plots extends SavedData {
         var saved = records.copy();
         saved.put("posts", posts.save());
         saved.put("villages", villageData.copy());
+        saved.put("tradePlots", tradePlots.save());
         return saved;
     }
 
@@ -184,11 +189,17 @@ final class Plots extends SavedData {
 
     boolean available(UUID owner, PlotLayout lot) {
         if (records.contains(owner.toString())) return false;
+        return !hasHouseIn(lot.minX(), lot.minZ(), lot.maxX(), lot.maxZ())
+            && !tradePlots.intersects(lot.minX(), lot.minZ(), lot.maxX(), lot.maxZ());
+    }
+
+    boolean hasHouseIn(int minX, int minZ, int maxX, int maxZ) {
         for (String key : records.keySet()) {
             if (key.startsWith("vacant:") || key.equals("turns")) continue;
-            if (lot.overlaps(layout(key))) return false;
+            var lot = layout(key);
+            if (lot.minX() <= maxX && lot.maxX() >= minX && lot.minZ() <= maxZ && lot.maxZ() >= minZ) return true;
         }
-        return true;
+        return false;
     }
 
     boolean cancelSurvey(UUID owner, PlotLayout lot) {
@@ -209,7 +220,7 @@ final class Plots extends SavedData {
             if (key.startsWith("vacant:") || key.equals("turns")) continue;
             if (layout(key).contains(pos)) return clearingOwner != null && key.equals(clearingOwner.toString());
         }
-        return true;
+        return !tradePlots.covers(pos);
     }
 
     UUID ownerAt(BlockPos pos) {
@@ -221,6 +232,7 @@ final class Plots extends SavedData {
     }
 
     boolean plantingSpace(BlockPos pos) {
+        if (tradePlots.covers(pos)) return false;
         for (String key : records.keySet()) {
             if (key.startsWith("vacant:") || key.equals("turns")) continue;
             var lot = layout(key);

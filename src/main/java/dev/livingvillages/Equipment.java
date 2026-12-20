@@ -59,11 +59,16 @@ final class Equipment {
     }
 
     static Item required(int tier) {
+        return AXES.get(requiredRank(tier));
+    }
+
+    static int requiredRank(int tier) {
         if (tier < 1 || tier > Blueprint.LAST) throw new IllegalArgumentException("Invalid tier");
-        if (tier <= 3) return Items.WOODEN_AXE;
-        if (tier <= 6) return Items.STONE_AXE;
-        if (tier <= 9) return Items.IRON_AXE;
-        return Items.DIAMOND_AXE;
+        if (tier <= 3) return 0;
+        if (tier <= 6) return 2;
+        if (tier <= 9) return 3;
+        if (tier <= 12) return 4;
+        return 5;
     }
 
     static int nextTier(CompoundTag data) {
@@ -75,9 +80,13 @@ final class Equipment {
     static List<Recipe> tools(Wood wood) {
         var plank = wood.block("planks");
         return List.of(new Recipe(Items.WOODEN_AXE, 1, plank, 3, 2),
-            new Recipe(Items.WOODEN_PICKAXE, 1, plank, 3, 2),
+            woodenPickaxe(wood),
             new Recipe(Items.WOODEN_HOE, 1, plank, 2, 2),
             new Recipe(Items.WOODEN_SWORD, 1, plank, 2, 1),
             new Recipe(Items.WOODEN_SPEAR, 1, plank, 1, 2));
+    }
+
+    static Recipe woodenPickaxe(Wood wood) {
+        return new Recipe(Items.WOODEN_PICKAXE, 1, wood.block("planks"), 3, 2);
     }
 }

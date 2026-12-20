@@ -33,7 +33,10 @@ final class HomeEntry {
             || data.getBooleanOr("replay", false)) return false;
         var level = (ServerLevel)worker.level();
         var origin = PlotLayout.of(data).origin();
-        if (!within(target, origin) || ConstructionSite.closed(worker, level, origin)) return false;
+        var trade = Trade.of(data);
+        boolean insideLot = trade == null ? within(target, origin)
+            : new TradePlots.Home(origin, trade.width()).overlaps(target.getX(), target.getZ(), target.getX(), target.getZ());
+        if (!insideLot || ConstructionSite.closed(worker, level, origin)) return false;
         var home = fitting ? Blueprint.series(data).at(data.getIntOr("target", 1)) : Blueprint.current(data);
         var doorPos = origin.offset(home.entry());
         Direction inward = home.rotation().rotate(Direction.SOUTH);
@@ -47,7 +50,8 @@ final class HomeEntry {
             worker.getMoveControl().setWantedPosition(center.x, center.y, center.z, Territory.speed(speed));
             return true;
         }
-        if (feet.equals(inside) || indoors(level, origin, feet)) {
+        if (feet.equals(inside) || indoors(level, origin, feet)
+            || trade != null && !level.canSeeSky(feet) && inside.distSqr(feet) <= 16) {
             data.remove("enterUntil");
             data.remove("entryRetry");
             return false;

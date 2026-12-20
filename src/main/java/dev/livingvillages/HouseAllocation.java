@@ -41,12 +41,26 @@ final class HouseAllocation {
     boolean forArcher(BlockPos offset) { return archer.contains(offset); }
 
     static void orderBeds(List<BlockPos> beds, BlockPos bench, List<Blueprint.Part> parts) {
-        if (beds.size() != 2) return;
+        if (beds.size() < 2) return;
         for (var part : parts) {
             if (!part.state().is(Blocks.FLETCHING_TABLE)) continue;
-            var first = beds.getFirst();
-            var second = beds.getLast();
-            if (swapNeeded(first, second, bench, part.offset())) Collections.swap(beds, 0, 1);
+            BlockPos primary = beds.getFirst();
+            BlockPos secondary = beds.get(1);
+            double best = primary.distSqr(bench) + secondary.distSqr(part.offset());
+            for (var first : beds) {
+                for (var second : beds) {
+                    if (first.equals(second)) continue;
+                    double score = first.distSqr(bench) + second.distSqr(part.offset());
+                    if (score >= best) continue;
+                    best = score;
+                    primary = first;
+                    secondary = second;
+                }
+            }
+            beds.remove(primary);
+            beds.remove(secondary);
+            beds.addFirst(secondary);
+            beds.addFirst(primary);
             return;
         }
     }

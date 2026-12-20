@@ -46,7 +46,9 @@ final class HouseReport {
     static void click(PlayerInteractEvent.RightClickBlock event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || event.getHand() != InteractionHand.MAIN_HAND
             || !(event.getLevel().getBlockState(event.getPos()).getBlock() instanceof SignBlock)) return;
-        var owner = Plots.of(player.level()).ownerAt(event.getPos());
+        var plots = Plots.of(player.level());
+        var owner = plots.ownerAt(event.getPos());
+        if (owner == null) owner = plots.tradePlots().houseOwner(event.getPos());
         if (owner == null) return;
         var session = new Session(event.getPos().immutable(), owner);
         if (!send(player, session, true)) return;
@@ -67,7 +69,9 @@ final class HouseReport {
         var pos = session.pos();
         if (!pos.closerToCenterThan(player.position(), 8) || !level.isLoaded(pos)
             || !(level.getBlockState(pos).getBlock() instanceof SignBlock)
-            || !(level.getEntity(session.owner()) instanceof Villager worker) || !LivingVillages.isWorker(worker)) return false;
+            || !(level.getEntity(session.owner()) instanceof Villager worker)) return false;
+        var trade = LivingVillages.trade(worker);
+        if (!LivingVillages.isWorker(worker) && trade == null) return false;
         var data = Worker.state(worker, level);
         if (data.getIntOr("tier", 0) == 0 || !data.contains("plot")) return false;
         var current = Blueprint.current(data);
@@ -82,6 +86,13 @@ final class HouseReport {
         info.putInt("first", data.getIntOr("first", 0));
         info.putInt("last", data.getIntOr("last", 0));
         info.putString("activity", Activity.action(data));
+        if (trade != null) {
+            info.putString("trade", trade.id());
+            info.putString("axe", id(trade == Trade.MINER ? Quarry.tool(worker).getItem() : trade.tool()));
+            tradeRequirements(level, worker, data, current, info);
+            PacketDistributor.sendToPlayer(player, new Message(info));
+            return true;
+        }
         info.putString("axe", id(Equipment.axe(data).getItem()));
         var seat = Plots.of(level).villages().resident(layout.origin(), VillageHouse.Role.ARCHER);
         if (seat.contains("bed")) info.put("archer", archerInfo(level, seat));
@@ -113,6 +124,32 @@ final class HouseReport {
     }
 
     private static String id(Item item) { return BuiltInRegistries.ITEM.getKey(item).toString(); }
+
+    private static void tradeRequirements(net.minecraft.server.level.ServerLevel level, Villager worker,
+            CompoundTag data, Blueprint current, CompoundTag info) {
+        var trade = current.trade();
+        int next = trade.next(current.tier());
+        if (next == 0) return;
+        var needed = TradeHouseWork.materialCost(current, Blueprint.series(data).at(next));
+        var required = new CompoundTag();
+        var held = new CompoundTag();
+        var village = data.getStringOr("village", "");
+        var sources = Plots.of(level).villages().stock().findMaterials(level, village, needed, pos -> true);
+        var cargo = new TradeCargo(level, data.getCompoundOrEmpty("tradeProject"));
+        needed.forEach((item, count) -> {
+            int amount = sources.stream().filter(source -> Furnishings.accepts(item, new net.minecraft.world.item.ItemStack(source.item())))
+                .mapToInt(VillageStock.Source::count).sum();
+            required.putInt(id(item), count);
+            held.putInt(id(item), amount + Furnishings.count(cargo, item) + Furnishings.count(worker.getInventory(), item));
+        });
+        if (trade == Trade.MINER) {
+            String pick = id(Quarry.required(next));
+            required.putInt(pick, 1);
+            held.putInt(pick, Quarry.rank(worker) >= Equipment.requiredRank(next) ? 1 : 0);
+        }
+        info.put("required", required);
+        info.put("held", held);
+    }
 
     private static void requirements(Villager worker, CompoundTag data, Blueprint current, CompoundTag info) {
         var level = (net.minecraft.server.level.ServerLevel)worker.level();

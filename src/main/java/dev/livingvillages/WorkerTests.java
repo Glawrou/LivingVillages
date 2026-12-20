@@ -364,9 +364,9 @@ final class WorkerTests {
         helper.assertTrue(Equipment.axe(gear).is(net.minecraft.world.item.Items.DIAMOND_AXE)
             && tools.getItem(0).is(net.minecraft.world.item.Items.STONE_AXE) && tools.getItem(1).isEmpty(),
             "Only the best axe should leave storage");
-        for (int tier = 1; tier <= 11; tier++) {
+        for (int tier = 1; tier <= Blueprint.LAST; tier++) {
             gear.putInt("tier", tier - 1);
-            int rank = tier <= 3 ? 0 : tier <= 6 ? 2 : tier <= 9 ? 4 : 5;
+            int rank = tier <= 3 ? 0 : tier <= 6 ? 2 : tier <= 9 ? 3 : tier <= 12 ? 4 : 5;
             gear.putInt("axe", rank - 1);
             helper.assertTrue(Equipment.nextTier(gear) == 0, "Early upgrade " + tier);
             gear.putInt("axe", rank);
@@ -375,8 +375,8 @@ final class WorkerTests {
             helper.assertTrue(Equipment.nextTier(gear) == tier && Equipment.axe(gear).is(net.minecraft.world.item.Items.DIAMOND_AXE),
                 "Axe downgraded");
         }
-        gear.putInt("tier", 11);
-        helper.assertTrue(Equipment.nextTier(gear) == 0, "Upgrade past level 11");
+        gear.putInt("tier", Blueprint.LAST);
+        helper.assertTrue(Equipment.nextTier(gear) == 0, "Upgrade past the last level");
         var schedule = new Schedule(7, 6, 21, 80);
         var history = new net.minecraft.nbt.CompoundTag();
         history.putLong("plot", 1);

@@ -115,8 +115,12 @@ final class Rebuild {
         data.remove("blocked");
         var removal = new BlockRemoval(worker, data, pos, state);
         if (!removal.ready("break", ticks, 2000)) return;
-        var result = removal.collect(storage, new Blueprint.Part(part.offset(), state).materials(),
-            Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+        var materials = new java.util.ArrayList<>(new Blueprint.Part(part.offset(), state).materials());
+        if (level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.ChiseledBookShelfBlockEntity shelf) {
+            for (var book : shelf.getItems()) if (!book.isEmpty()) materials.add(book.copy());
+        }
+        var result = removal.collect(storage, materials,
+            Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS);
         if (result == BlockRemoval.Result.FULL) {
             temporary.expand(storage, wood, plans.at(data.getIntOr("target", 2)), ticks);
             return;

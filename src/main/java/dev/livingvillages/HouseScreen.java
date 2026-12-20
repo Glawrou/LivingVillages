@@ -7,11 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -195,14 +191,7 @@ final class HouseScreen extends Screen {
         var level = Minecraft.getInstance().level;
         if (level == null || !flag.contains("base")) return ItemStack.EMPTY;
         var stack = stack("minecraft:" + flag.getStringOr("base", "white") + "_banner");
-        var registry = level.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN);
-        var layers = new BannerPatternLayers.Builder();
-        var ink = DyeColor.byName(flag.getStringOr("ink", ""), DyeColor.BLACK);
-        for (int i = 0; i < flag.getIntOr("layers", 0); i++) {
-            var pattern = Identifier.parse("minecraft:" + flag.getStringOr("layer" + i, "cross"));
-            layers.addIfRegistered(registry, ResourceKey.create(Registries.BANNER_PATTERN, pattern), ink);
-        }
-        stack.set(DataComponents.BANNER_PATTERNS, layers.build());
+        stack.set(DataComponents.BANNER_PATTERNS, VillageStyle.bannerPatterns(level.registryAccess(), flag));
         return stack;
     }
 
@@ -213,7 +202,7 @@ final class HouseScreen extends Screen {
             g.text(font, name, x + 211 - font.width(name), y, INK, false);
         }
         g.text(font, label("residents"), x, y, INK, false);
-        resident(g, x, y + 13, info, "lumberjack", stack(info.getStringOr("axe", "minecraft:air")));
+        resident(g, x, y + 13, info, info.getStringOr("trade", "lumberjack"), stack(info.getStringOr("axe", "minecraft:air")));
         if (info.contains("archer"))
             resident(g, x, y + 37, info.getCompoundOrEmpty("archer"), "archer", new ItemStack(Items.BOW));
     }

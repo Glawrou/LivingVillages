@@ -52,7 +52,7 @@ final class VillageHouse {
         seat.putString("resident", owner.toString());
         seat.putLong("station", plot.offset(plan.table().offset()).asLong());
         if (!plan.beds().isEmpty()) seat.putLong("bed", plot.offset(plan.beds().getFirst()).asLong());
-        if (plan.tier() >= 6 && plan.tier() <= 11 && plan.beds().size() >= 2) {
+        if (plan.tier() >= 6 && plan.beds().size() >= 2) {
             for (var part : plan.parts()) {
                 if (!part.state().is(Blocks.FLETCHING_TABLE)) continue;
                 var archer = seat(Role.ARCHER);

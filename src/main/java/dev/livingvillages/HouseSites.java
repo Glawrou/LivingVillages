@@ -1,12 +1,10 @@
 package dev.livingvillages;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -79,10 +77,7 @@ final class HouseSites {
     }
 
     void bind(BlockPos pos) {
-        data.putLong("bench", pos.asLong());
-        worker.getBrain().setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), pos));
-        level.getServer().execute(() -> level.getPoiManager().take(worker.getVillagerData().profession().value().heldJobSite(),
-            (type, p) -> p.equals(pos), pos, 1));
+        Workplace.bind(worker, level, data, pos);
     }
 
     private boolean relocateTable(BlockPos source, BlockPos dest) {

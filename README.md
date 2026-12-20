@@ -1,6 +1,6 @@
 # Living Villages
 
-Living Villages is an experimental Minecraft Java Edition mod. An unemployed adult villager can claim a crafting table, harvest wood and build a home. Use a new test world. Workers change blocks and move their crafting tables.
+Living Villages is an experimental Minecraft Java Edition mod. Villagers harvest wood, build homes, stand guard, mine stone and grow wheat. Use a new world or a copy of an existing world for your first run. Workers change blocks around their homes and work sites.
 
 ## Project status
 
@@ -9,10 +9,16 @@ The prototype targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25
 ## Installation
 
 1. Install Java 25 and NeoForge 26.3.0.88 for Minecraft 26.3.
-2. Put `build/libs/livingvillages-0.2.3.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
+2. Put `build/libs/livingvillages-0.3.0.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
 3. Start a test world. Place a crafting table near an unemployed adult villager in a flat area with oak trees. Leave space for the plot and its entrance. Wait for work hours.
-4. The worker makes a wooden axe for levels 1–3. Put a stone axe in the personal chest for level 4, an iron axe for level 7 and a diamond axe for level 10. A better axe works at any level. Use new, unnamed and unenchanted tools.
-5. Supply [materials from outside the workshop](docs/BLUEPRINTS.md) starting at level 4. Shears help gather leaves. The last house is level 11.
+4. The worker makes a wooden axe for levels 1–3. Put a stone axe in the personal chest for level 4, a copper axe for level 7, an iron axe for level 10 and a diamond axe for level 13. A better axe works at any level. Use new, unnamed and unenchanted axes.
+5. Supply [materials from outside the workshop](docs/BLUEPRINTS.md) starting at level 4. Shears help gather leaves. The last lumberjack house is level 16.
+
+## Miners and wheat farmers
+
+Place a furnace near an unemployed adult to recruit a miner. Place a field composter to recruit a wheat farmer. Craft it with one composter and one wheat. A regular composter remains the work site of the vanilla farmer. Leave flat space and an open route on the village outskirts. The mining house needs 18 by 18 blocks, the farming house needs 9 by 9, and each worker needs a separate work chunk.
+
+Put house materials in village chests. A free lumberjack or miner takes the order when supplies are available. A founding miner can gather wood and craft a first pickaxe before building a house. Give a miner a stone pickaxe to reach level 5. Miners work in an open quarry, use a furnace and can make sandstone for desert homes. Wheat farmers irrigate and sow a nearby field, then put harvested crops in their chests.
 
 ## Villages and guards
 
@@ -29,7 +35,7 @@ Craft a post with seven planks, black wool in the center and an iron ingot below
 - A wall at eye level blocks a watch direction. A solid surface or a partial block with a collision shape counts as a wall.
 - A threat, restart or an absent partner cancels an unfinished meeting. The adults keep their food. A child's age follows the world clock even when the home chunk is unloaded.
 
-See the [roadmap](docs/ROADMAP.md) for the acceptance scenarios. The 0.2.3 changes still need in-game checks.
+See the [roadmap](docs/ROADMAP.md) and [manual checks](docs/TESTING.md#manual-checks-for-030) for the 0.3.0 acceptance scenarios.
 
 Residents wear an armband in the village color. Beds and seat carpets use the same color. Any bed or wool carpet works without extra dye. Spawn eggs use the local biome appearance. Find the guard post under Functional Blocks in Creative mode.
 

@@ -21,8 +21,12 @@ record Recipe(ItemLike output, int amount, ItemLike material, int cost, int stic
         "dark_oak", "pale_oak", "acacia", "jungle", "cherry", "mangrove")
         .map(Wood::new).map(Recipe::planks).toList();
 
-    private static Recipe planks(Wood wood) {
+    static Recipe planks(Wood wood) {
         return new Recipe(wood.block("planks"), 4, wood.block("log"), 1, 0);
+    }
+
+    static Recipe sticks(Wood wood) {
+        return new Recipe(Items.STICK, 4, wood.block("planks"), 2, 0);
     }
 
     private boolean enoughAfterCrafting(Container source, int needed) {
@@ -41,7 +45,7 @@ record Recipe(ItemLike output, int amount, ItemLike material, int cost, int stic
     static List<Recipe> supplies(Wood wood) {
         var plank = wood.block("planks");
         return List.of(planks(wood),
-            new Recipe(Items.STICK, 4, plank, 2, 0),
+            sticks(wood),
             new Recipe(wood.block("sign"), 3, plank, 6, 1),
             new Recipe(Items.CHEST, 1, plank, 8, 0),
             new Recipe(Items.LADDER, 3, plank, 0, 7),

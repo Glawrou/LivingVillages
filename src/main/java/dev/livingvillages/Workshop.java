@@ -179,6 +179,7 @@ final class Workshop implements Economy {
         if (!full && (data.contains("tree") || data.getBooleanOr("plant", false))) return false;
         boolean carrying = bag.hasAnyMatching(stack -> !stack.isEmpty() && bag.countItem(stack.getItem()) > production.keep(stack));
         if (carrying || full) {
+            if (HouseBooks.store(worker, level, data)) return true;
             if (full && "stock_full".equals(data.getStringOr("blocked", ""))
                 && !data.contains("route") && !data.getBooleanOr("replay", false) && worker.tickCount % 20 != 0) {
                 Activity.set(data, "waiting_storage");

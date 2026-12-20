@@ -68,9 +68,12 @@ final class Access {
     }
 
     static boolean chest(Villager worker, CompoundTag data, BlockPos target, double speed) {
+        return chest(worker, data, target, Territory.around(PlotLayout.of(data).origin()), speed);
+    }
+
+    static boolean chest(Villager worker, CompoundTag data, BlockPos target, Territory area, double speed) {
         var level = (ServerLevel)worker.level();
         if (!level.isLoaded(target) || !level.getBlockState(target).is(Blocks.CHEST)) return false;
-        var area = Territory.around(PlotLayout.of(data).origin());
         var state = level.getBlockState(target);
         var side = target;
         if (state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
@@ -174,9 +177,9 @@ final class Access {
         // Дальний угол рабочей зоны может находиться за пределами обычного поиска пути жителя.
         nav.setRequiredPathLength((float)Math.clamp(Math.sqrt(target.distToCenterSqr(worker.position())) + 16, 48, 80));
         var path = options.isEmpty() ? null : nav.createPath(options, 0);
-        if (chest && !options.isEmpty() && data.contains("plot") && !area.canReach(path))
+        if (chest && !options.isEmpty() && data.contains("plot") && (!area.canReach(path) || !DryRoute.loaded(level, path)))
             path = new StorageRoute(worker, level, PlotLayout.of(data), area).find(options);
-        if (area.canReach(path) && (path.getTarget().equals(worker.blockPosition())
+        if (area.canReach(path) && DryRoute.loaded(level, path) && (path.getTarget().equals(worker.blockPosition())
             || nav.moveTo(path, Territory.speed(speed)))) {
             data.putLong("standAt", path.getTarget().asLong());
             data.putLong("progressAt", now);

@@ -1,11 +1,9 @@
 package dev.livingvillages;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.Items;
@@ -27,9 +25,7 @@ record Archer(Villager resident, ServerLevel level, CompoundTag data) {
             initialize();
         }
         plots.walking().observe(level, resident, data);
-        WorkDisplay.expire(resident, level.getGameTime());
-        Territory.doors(resident, level, data);
-        Territory.climb(resident);
+        Worker.prepareMovement(resident, level, data);
         int start = (data.getIntOr("shift", 0) + 2) * SHIFT;
         int elapsed = Math.floorMod(level.getOverworldClockTime() - start, 24000);
         boolean sleeping = elapsed >= SHIFT && elapsed < 2 * SHIFT;
@@ -96,7 +92,7 @@ record Archer(Villager resident, ServerLevel level, CompoundTag data) {
         }
         Resting.syncBed(resident, level, data);
         var table = BlockPos.of(data.getLongOr("bench", 0));
-        resident.getBrain().setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), table));
+        Workplace.bind(resident, level, data, table);
     }
 
     private void patrol() {

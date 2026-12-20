@@ -8,7 +8,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.player.Player;
 
-/** Связывает серверные задачи лесоруба с обычным жителем и его сохранением. */
+/** Связывает серверные задачи профессий с обычным жителем и его сохранением. */
 public final class Worker {
     private Worker() {}
 
@@ -22,10 +22,10 @@ public final class Worker {
             || worker.isBaby() || worker.getVillagerXp() != 0 || worker.getVillagerData().level() != 1
             || worker.isTrading() || worker.isSleeping()) return false;
         var brain = worker.getBrain();
-        var site = brain.getMemory(MemoryModuleType.JOB_SITE).orElse(null);
-        if (site == null || !site.dimension().equals(level.dimension()) || !level.isLoaded(site.pos())) return false;
+        var site = Workplace.assigned(worker, level).orElse(null);
+        if (site == null || !level.isLoaded(site)) return false;
         var plots = Plots.of(level);
-        var place = plots.archerVacancy(site.pos());
+        var place = plots.archerVacancy(site);
         if (place == null || !place.stationPresent(level)) return false;
         var home = brain.getMemory(MemoryModuleType.HOME).orElse(null);
         if (home != null && (!home.dimension().equals(level.dimension()) || !home.pos().equals(place.bed()))) {
@@ -42,10 +42,10 @@ public final class Worker {
 
     /** Проверяет профессию жителя.
      * @param worker проверяемый житель
-     * @return истина для лесоруба или лучника
+     * @return истина для жителя с профессией мода
      */
     public static boolean matches(Villager worker) {
-        return LivingVillages.isWorker(worker) || LivingVillages.archer(worker);
+        return LivingVillages.isWorker(worker) || LivingVillages.archer(worker) || LivingVillages.trade(worker) != null;
     }
 
     /** Проверяет, мешает ли вертикальный люк шагу или попытке встать на его ребро.
@@ -110,8 +110,7 @@ public final class Worker {
             data.putInt("schema", 1);
             data.putString("task", "idle");
             data.putString("biome", level.getBiome(worker.blockPosition()).getRegisteredName());
-            worker.getBrain().getMemory(MemoryModuleType.JOB_SITE)
-                .ifPresent(site -> data.putLong("bench", site.pos().asLong()));
+            Workplace.remember(worker, level, data);
             root.put("livingvillages", data);
         }
         return root.getCompoundOrEmpty("livingvillages");
@@ -135,6 +134,12 @@ public final class Worker {
             Plots.of(level).villages().release(worker.getUUID(), data);
             return;
         }
+        if (LivingVillages.trade(worker) != null) {
+            var plots = Plots.of(level);
+            plots.tradePlots().vacate(worker.getUUID(), data);
+            plots.release(worker.getUUID());
+            return;
+        }
         SiteClearance.lead(worker, level, data, true);
         Plots.of(level).vacate(worker.getUUID(), data);
         var axe = Equipment.axe(data);
@@ -153,6 +158,38 @@ public final class Worker {
         CompoundTag data = state(worker, level);
         data.putInt("visitor", player.getId());
         data.putLong("resume", level.getGameTime() + Integer.getInteger("livingvillages.greetingTicks", 40));
+    }
+
+    static void prepareMovement(Villager worker, ServerLevel level, CompoundTag data) {
+        WorkDisplay.expire(worker, level.getGameTime());
+        Territory.doors(worker, level, data);
+        Territory.climb(worker);
+    }
+
+    static boolean recovering(Villager worker, ServerLevel level, CompoundTag data) {
+        if (!data.contains("recovering")) return false;
+        Recovery.rest(worker, level, data, Routine.bedtime(worker, level, data));
+        return true;
+    }
+
+    static boolean greeting(Villager worker, ServerLevel level, CompoundTag data) {
+        if (data.getLongOr("resume", 0) <= level.getGameTime()
+            || !(level.getEntity(data.getIntOr("visitor", -1)) instanceof Player player)) return false;
+        Activity.set(data, "greeting");
+        worker.getLookControl().setLookAt(player, 30, 30);
+        return true;
+    }
+
+    static boolean dangerOrMeal(Villager worker, ServerLevel level, CompoundTag data, Plots plots) {
+        if (Safety.react(worker, level, data)) {
+            Needs.interruptMeal(worker, level, data);
+            plots.villages().meetings().cancel(worker.getUUID());
+            Activity.set(data, level.isThundering() ? "sheltering" : "danger");
+            return true;
+        }
+        if (!Needs.tick(worker, level, data)) return false;
+        Activity.set(data, "eating");
+        return true;
     }
 
     static Workshop workshop(Villager worker, ServerLevel level, CompoundTag data) {
@@ -196,6 +233,11 @@ public final class Worker {
                 new Archer(worker, level, data).tick(plots);
                 return;
             }
+            var trade = LivingVillages.trade(worker);
+            if (trade != null) {
+                new TradeResident(worker, level, data, trade).tick(plots);
+                return;
+            }
             var inheritance = plots.inherit(worker.getUUID(), data, level);
             if (inheritance == Plots.Inheritance.OCCUPIED) {
                 // Билет верстака остаётся за жильцом дома. Пришлый житель ищет другую работу.
@@ -210,15 +252,10 @@ public final class Worker {
             plots.villages().synchronize(level, worker.getUUID(), data);
             Resting.syncBed(worker, level, data);
             plots.walking().observe(level, worker, data);
-            WorkDisplay.expire(worker, level.getGameTime());
-            Territory.doors(worker, level, data);
-            Territory.climb(worker);
+            prepareMovement(worker, level, data);
             CatchUp.snapshot(data, level.getGameTime(), level.getOverworldClockTime(), Routine.profile(worker, data),
                 level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.RANDOM_TICK_SPEED));
-            if (data.contains("recovering")) {
-                Recovery.rest(worker, level, data, Routine.bedtime(worker, level, data));
-                return;
-            }
+            if (recovering(worker, level, data)) return;
             if (FireResponse.react(worker, level, data)) return;
             if (SiteClearance.lead(worker, level, data, false)) return;
             if (data.contains("benchTarget")) {
@@ -230,23 +267,12 @@ public final class Worker {
                 return;
             }
             if (CatchUp.run(worker, level, data)) return;
-            if (data.getLongOr("resume", 0) > level.getGameTime()
-                && level.getEntity(data.getIntOr("visitor", -1)) instanceof Player player) {
-                Activity.set(data, "greeting");
-                worker.getLookControl().setLookAt(player, 30, 30);
-                return;
-            }
+            if (greeting(worker, level, data)) return;
             if (Routine.nightRest(worker, level, data, plots)) return;
-            if (Safety.react(worker, level, data)) {
-                Needs.interruptMeal(worker, level, data);
-                plots.villages().meetings().cancel(worker.getUUID());
-                Activity.set(data, level.isThundering() ? "sheltering" : "danger");
-                return;
-            }
-            if (Needs.tick(worker, level, data)) {
-                Activity.set(data, "eating");
-                return;
-            }
+            if (dangerOrMeal(worker, level, data, plots)) return;
+            if (MinerRequests.escort(worker, level, data)) return;
+            if (data.getIntOr("tier", 0) > 0 && !data.contains("grade") && !data.contains("building")
+                && !data.contains("moving") && TradeOrders.advance(worker, level, data)) return;
             if (data.contains("grade") || data.contains("building") || data.contains("moving")) {
                 if (GroundItems.collect(worker, level, data, Territory.around(PlotLayout.of(data).origin()), 3)) return;
             } else {

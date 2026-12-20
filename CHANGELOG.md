@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-20
+
+- Plan the path from 0.2.3 to 0.3.0 and document the new homes, jobs, and tool requirements.
+- Add lumberjack homes 12 through 16, copper and iron tool gates, and storage for residents' books.
+- Import miner and wheat farmer homes. Let villagers recruit into those jobs and let free builders use village supplies for their houses.
+- Add quarry work, stone and sandstone production, irrigated wheat fields, and inheritance for new homes.
+- Update the import tool, player guide, release version, and manual check list for 0.3.0.
+- Assign miners at furnaces and wheat farmers at field composters. Keep the regular composter for vanilla farmers and let miners craft their first pickaxe.
+- Share work site binding, movement routines and route checks across professions.
+
 ## 2026-12-18
 
 - Retry failed chest routes with a local search through stairs, doors and the yard. Keep the final stop next to the chest and avoid closed sites and known creepers.

@@ -1,6 +1,7 @@
 """Переносит авторские структуры в ресурсы мода без окружающего грунта и инвентарей."""
 import argparse
 import gzip
+import io
 from pathlib import Path
 
 import nbtlib as nbt
@@ -8,12 +9,13 @@ import nbtlib as nbt
 
 _SURFACE = 20
 _GROUND = {"stone", "grass_block", "dirt", "tuff", "deepslate", "granite",
-           "andesite", "diorite", "gravel", "sand", "clay", "bedrock", "water", "lava"}
+           "andesite", "diorite", "gravel", "sand", "clay", "bedrock", "water", "lava",
+           "dirt_path"}
 
 
-def _convert(source, tier):
+def _convert(source, tier, width, profession):
     original = nbt.load(source)
-    if tuple(original["size"]) != (9, 40, 9):
+    if tuple(original["size"]) != (width, 40, width):
         raise ValueError(f"Unexpected size in {source}")
     states, blocks, indices = [], [], {}
     signs = 0
@@ -22,10 +24,21 @@ def _convert(source, tier):
         state = original["palette"][index]
         name = str(state["id"]).removeprefix("minecraft:")
         y = int(block["pos"][1])
-        if name in _GROUND or name.endswith("_ore") or name in {"cave_air", "void_air"}:
+        if (name in _GROUND and (name != "dirt_path" or profession == "wood_man")
+                or name.endswith("_ore") or name in {"cave_air", "void_air"}):
             continue
         if name == "air" and y >= _SURFACE:
             continue
+        if name == "straw_bed":
+            state = nbt.Compound({"id": nbt.String("minecraft:white_bed"),
+                                  "properties": nbt.Compound(state["properties"])})
+            state["properties"]["occupied"] = nbt.String("false")
+        elif name == "chiseled_bookshelf":
+            state = nbt.Compound(state)
+            state["properties"] = nbt.Compound(state["properties"])
+            for key in state["properties"]:
+                if key.startswith("slot_"):
+                    state["properties"][key] = nbt.String("false")
         if index not in indices:
             indices[index] = len(states)
             states.append(state)
@@ -47,18 +60,28 @@ def _convert(source, tier):
 def _main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
-    source = parser.parse_args().source.resolve()
+    parser.add_argument("--from-level", type=int, default=1, choices=range(1, 17))
+    parser.add_argument("--profession", choices=("wood_man", "miner", "wheat_farmer"), default="wood_man")
+    args = parser.parse_args()
+    source = args.source.resolve()
     output = Path(__file__).resolve().parents[1] / "src/main/resources/data/livingvillages/structure"
     if source == output.resolve():
         raise ValueError("Keep original structures outside the output directory")
     plans = {}
-    for tier in range(1, 12):
-        name = f"wood_man_house_level_{tier}.nbt"
-        plans[name] = _convert(source / name, tier)
-    output.mkdir(parents=True, exist_ok=True)
+    levels = {"wood_man": range(1, 17), "miner": (1, 2, 3, 5), "wheat_farmer": range(1, 7)}
+    for tier in levels[args.profession]:
+        if tier < args.from_level:
+            continue
+        name = f"{args.profession}_house_level_{tier}.nbt"
+        plans[name] = _convert(source / name, tier, 18 if args.profession == "miner" else 9, args.profession)
+    encoded = {}
     for name, plan in plans.items():
-        with (output / name).open("wb") as sink, gzip.GzipFile(filename="", mode="wb", fileobj=sink, mtime=0) as stream:
-            plan.write(stream)
+        buffer = io.BytesIO()
+        plan.write(buffer)
+        encoded[name] = gzip.compress(buffer.getvalue(), mtime=0)
+    output.mkdir(parents=True, exist_ok=True)
+    for name, contents in encoded.items():
+        (output / name).write_bytes(contents)
 
 
 if __name__ == "__main__":

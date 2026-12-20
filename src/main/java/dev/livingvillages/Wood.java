@@ -27,6 +27,10 @@ record Wood(String type) {
         return BuiltInRegistries.BLOCK.getValue(Identifier.parse(type + "_" + suffix));
     }
 
+    Block strippedLog() {
+        return BuiltInRegistries.BLOCK.getValue(Identifier.parse("stripped_" + type + "_log"));
+    }
+
     Block seed() {
         return block(type.equals("mangrove") ? "propagule" : "sapling");
     }

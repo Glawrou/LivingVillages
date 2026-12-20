@@ -76,6 +76,7 @@ record ArcherSupplies(Villager archer, ServerLevel level, CompoundTag data) {
     }
 
     boolean unload() {
+        if (HouseBooks.store(archer, level, data)) return true;
         var bag = archer.getInventory();
         if (!bag.hasAnyMatching(s -> !s.isEmpty() && bag.countItem(s.getItem()) > keep(s))) return false;
         var storage = new PersonalStorage(level, archer);

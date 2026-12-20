@@ -37,6 +37,27 @@ record Territory(int x, int z) {
         return p.getX() >= x && p.getX() < x + SIZE && p.getZ() >= z && p.getZ() < z + SIZE;
     }
 
+    static boolean enter(Villager worker, ServerLevel level, BlockPos destination) {
+        var area = around(destination);
+        if (area.contains(worker.blockPosition())) return true;
+        var nav = worker.getNavigation();
+        if (!nav.isDone() && worker.tickCount % 40 != 0 || worker.tickCount % 10 != 0) return false;
+        var goals = new java.util.HashSet<BlockPos>();
+        for (int z = -3; z <= 3; z++) {
+            for (int x = -3; x <= 3; x++) {
+                var column = destination.offset(x, 0, z);
+                if (!level.isLoaded(column)) continue;
+                var feet = surface(level, column.getX(), column.getZ());
+                if (Access.stand(level, feet)) goals.add(feet);
+            }
+        }
+        if (goals.isEmpty()) return false;
+        nav.setRequiredPathLength(80);
+        var path = nav.createPath(goals, 1);
+        if (DryRoute.safe(level, path)) nav.moveTo(path, speed(1));
+        return false;
+    }
+
     boolean containsPath(Path path) {
         return path != null && accepts(path, 0, (i, pos) -> true);
     }
@@ -139,7 +160,7 @@ record Territory(int x, int z) {
             }
         }
         var path = options.isEmpty() ? null : nav.createPath(options, 0);
-        if (containsPath(path)) nav.moveTo(path, speed(1));
+        if (containsPath(path) && DryRoute.loaded(level, path)) nav.moveTo(path, speed(1));
         return false;
     }
 
@@ -158,7 +179,7 @@ record Territory(int x, int z) {
         var nav = worker.getNavigation();
         if (worker.tickCount % 20 != 0 && !nav.isDone()) return false;
         var path = nav.createPath(target, 1);
-        if (!containsPath(path)) return false;
+        if (!containsPath(path) || !DryRoute.loaded((ServerLevel)worker.level(), path)) return false;
         nav.moveTo(path, speed(speed));
         return false;
     }
@@ -173,12 +194,8 @@ record Territory(int x, int z) {
 
     static boolean settle(Villager worker, ServerLevel level, CompoundTag data) {
         if (data.contains("plot")) return true;
-        if (!data.contains("bench")) {
-            worker.getBrain().getMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE)
-                .filter(site -> site.dimension().equals(level.dimension()))
-                .ifPresent(site -> data.putLong("bench", site.pos().asLong()));
-            if (!data.contains("bench")) return false;
-        }
+        Workplace.remember(worker, level, data);
+        if (!data.contains("bench")) return false;
         var bench = BlockPos.of(data.getLongOr("bench", 0));
         if (!level.isLoaded(bench) || !level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) return false;
         return SiteSurvey.advance(worker, level, data, bench);

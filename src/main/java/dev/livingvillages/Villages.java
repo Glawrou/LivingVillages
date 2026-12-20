@@ -117,6 +117,55 @@ final class Villages {
         return village.equals(nearest(position));
     }
 
+    String nearestVillage(BlockPos pos) { return nearest(pos); }
+
+    boolean hasHouses(String id) { return !houses(id).isEmpty(); }
+
+    String joinTrade(ServerLevel level, BlockPos source, CompoundTag data) {
+        String id = data.getStringOr("village", "");
+        if (villages.contains(id)) return id;
+        id = nearest(source);
+        if (id == null) id = found(level, source);
+        var village = villages.getCompoundOrEmpty(id);
+        data.putString("village", id);
+        data.putString("wood", Wood.of(village).type());
+        data.putString("villageColor", flag(id).getStringOr("base", "white"));
+        data.putBoolean("masonry", VillageStyle.of(village.getStringOr("biome", "")) == VillageStyle.DESERT);
+        return id;
+    }
+
+    BlockPos outskirts(String id, BlockPos near, int distance) {
+        var density = densities.get(id);
+        if (density == null) return near;
+        var center = density.center();
+        var direction = houses(id).keySet().stream().mapToLong(Long::parseLong).mapToObj(BlockPos::of)
+            .filter(pos -> home(pos).contains(VillageHouse.Role.LUMBERJACK.name()))
+            .max(Comparator.comparingDouble(center::distSqr)).orElse(near);
+        int dx = direction.getX() - center.getX();
+        int dz = direction.getZ() - center.getZ();
+        if (dx == 0 && dz == 0) dx = 1;
+        int spread = (int)Math.ceil(Math.hypot(dx, dz));
+        int radius = spread + distance;
+        return new BlockPos(center.getX() + dx * radius / spread, near.getY(), center.getZ() + dz * radius / spread);
+    }
+
+    void registerTradeHouse(BlockPos plot, CompoundTag data, UUID owner) {
+        String id = data.getStringOr("village", "");
+        if (!villages.contains(id)) return;
+        var homes = houses(id);
+        String key = Long.toString(plot.asLong());
+        if (!homes.contains(key)) {
+            homes.put(key, new CompoundTag());
+            index(plot, id);
+        }
+        var tag = homes.getCompoundOrEmpty(key);
+        tag.putInt("tier", data.getIntOr("tier", 1));
+        tag.putInt("rotation", data.getIntOr("rotation", 0));
+        tag.putString("trade", data.getStringOr("trade", ""));
+        tag.putString("owner", owner.toString());
+        stock.relocate(id, tag, new LinkedHashSet<>(HouseSites.allStores(data)));
+    }
+
     CompoundTag overview(BlockPos player, boolean geometry) {
         var tag = new CompoundTag();
         var area = Territory.around(player);

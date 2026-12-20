@@ -62,6 +62,19 @@ enum VillageStyle {
         return flag;
     }
 
+    static net.minecraft.world.level.block.entity.BannerPatternLayers bannerPatterns(
+            net.minecraft.core.HolderLookup.Provider registries, CompoundTag flag) {
+        var registry = registries.lookupOrThrow(net.minecraft.core.registries.Registries.BANNER_PATTERN);
+        var layers = new net.minecraft.world.level.block.entity.BannerPatternLayers.Builder();
+        var ink = DyeColor.byName(flag.getStringOr("ink", ""), BLACK);
+        for (int i = 0; i < flag.getIntOr("layers", 0); i++) {
+            var pattern = net.minecraft.resources.Identifier.parse("minecraft:" + flag.getStringOr("layer" + i, "cross"));
+            layers.addIfRegistered(registry,
+                net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.BANNER_PATTERN, pattern), ink);
+        }
+        return layers.build();
+    }
+
     private static <T> T choose(RandomSource random, List<T> preferred, List<T> all) {
         var pool = random.nextInt(5) == 0 ? all.stream().filter(p -> !preferred.contains(p)).toList() : preferred;
         if (pool.isEmpty()) pool = preferred;

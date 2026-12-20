@@ -125,6 +125,7 @@ final class Construction {
         }
         if (building) Activity.set(data, "building");
         if ((!building && part.state().isAir()) || part.matches(current)) {
+            Furnishings.applyBanner(level, pos, data.getStringOr("village", ""));
             data.putInt(building ? "building" : "inspect", index + 1);
             return building;
         }
@@ -169,6 +170,7 @@ final class Construction {
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         if (stock.commit(() -> level.getBlockState(pos) == current && BlockPlacement.place(worker, data, pos, desired, flags, ticks))) {
             if (part.state().getBlock() instanceof net.minecraft.world.level.block.SignBlock) HouseSign.write(level, pos, plan.tier());
+            Furnishings.applyBanner(level, pos, data.getStringOr("village", ""));
             data.remove("blocked");
             data.putInt(building ? "building" : "inspect", index + 1);
         }

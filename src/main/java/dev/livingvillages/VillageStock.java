@@ -145,6 +145,29 @@ final class VillageStock {
         return sources;
     }
 
+    List<Source> findMaterials(ServerLevel level, String village, Map<Item, Integer> request, Predicate<BlockPos> allowed) {
+        var matches = new ArrayList<Source>();
+        var index = locations.getOrDefault(village, Map.of());
+        for (var entry : request.entrySet()) {
+            var item = entry.getKey();
+            var tag = Furnishings.family(item);
+            if (tag == null) {
+                matches.addAll(find(level, village, item, entry.getValue(), allowed));
+                continue;
+            }
+            int remaining = entry.getValue();
+            for (String id : List.copyOf(index.keySet())) {
+                var variant = BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(id));
+                if (!variant.builtInRegistryHolder().is(tag)) continue;
+                var sources = find(level, village, variant, remaining, allowed);
+                matches.addAll(sources);
+                remaining -= sources.stream().mapToInt(Source::count).sum();
+                if (remaining <= 0) break;
+            }
+        }
+        return matches;
+    }
+
     ItemStack transfer(ServerLevel level, String village, Source source, net.minecraft.world.Container bag) {
         var pos = source.pos();
         var store = stores.get(pos);

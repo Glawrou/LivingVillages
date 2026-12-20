@@ -26,6 +26,12 @@ final class WorkerRendering {
             state.villagerData = entity.getVillagerData().withProfession(entity.registryAccess(),
                 net.minecraft.world.entity.npc.villager.VillagerProfession.FLETCHER);
         }
+        var trade = LivingVillages.trade(entity);
+        if (trade != null) {
+            state.villagerData = entity.getVillagerData().withProfession(entity.registryAccess(),
+                trade == Trade.MINER ? net.minecraft.world.entity.npc.villager.VillagerProfession.MASON
+                    : net.minecraft.world.entity.npc.villager.VillagerProfession.FARMER);
+        }
         var view = Activity.view(entity);
         if (view.contains("villageColor")) {
             var dye = net.minecraft.world.item.DyeColor.byName(view.getStringOr("villageColor", ""), net.minecraft.world.item.DyeColor.WHITE);
