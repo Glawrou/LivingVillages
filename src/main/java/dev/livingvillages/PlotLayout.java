@@ -1,6 +1,7 @@
 package dev.livingvillages;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.Rotation;
 
@@ -34,6 +35,21 @@ record PlotLayout(BlockPos origin, int turn) {
 
     BlockPos bench() { return at(1, 0, 10); }
     BlockPos store() { return at(3, 0, 10); }
+    BlockPos roadEntrance() { return at(5, 0, -2); }
+
+    boolean roadContains(int x, int z) {
+        var center = roadEntrance();
+        return turn % 2 == 0
+            ? x >= origin.getX() && x < origin.getX() + SIZE && Math.abs(z - center.getZ()) <= 1
+            : z >= origin.getZ() && z < origin.getZ() + SIZE && Math.abs(x - center.getX()) <= 1;
+    }
+
+    boolean parallelRoadSector(BlockPos corner) {
+        var center = corner.offset(1, 0, 1);
+        var inward = Rotation.values()[turn].rotate(Direction.SOUTH);
+        var beside = center.relative(inward, CELL);
+        return roadContains(beside.getX(), beside.getZ()) && !sectorCorner(beside).atY(0).equals(sectorCorner(roadEntrance()).atY(0));
+    }
     int minX() { return origin.getX() - (turn % 2 == 0 ? 0 : CELL); }
     int minZ() { return origin.getZ() - (turn % 2 == 0 ? CELL : 0); }
     int maxX() { return origin.getX() + SIZE - 1 + (turn % 2 == 0 ? 0 : CELL); }

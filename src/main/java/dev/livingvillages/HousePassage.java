@@ -12,8 +12,6 @@ import net.minecraft.world.level.block.DoorBlock;
 final class HousePassage {
     private static final java.util.Map<Blueprint, LongOpenHashSet> ROOMS = new java.util.IdentityHashMap<>();
     private final PlotLayout lot;
-    private final BlockPos roadMin;
-    private final BlockPos roadMax;
     private final LongOpenHashSet rooms = new LongOpenHashSet();
     private BlockPos door;
     private Direction inward;
@@ -33,10 +31,6 @@ final class HousePassage {
 
     HousePassage(PlotLayout lot) {
         this.lot = lot;
-        var a = lot.at(0, 0, -PlotLayout.CELL);
-        var b = lot.at(PlotLayout.SIZE - 1, 0, -1);
-        roadMin = new BlockPos(Math.min(a.getX(), b.getX()), a.getY(), Math.min(a.getZ(), b.getZ()));
-        roadMax = new BlockPos(Math.max(a.getX(), b.getX()), a.getY(), Math.max(a.getZ(), b.getZ()));
     }
 
     int tier() { return tier; }
@@ -131,9 +125,11 @@ final class HousePassage {
         return (x - door.getX()) * inward.getStepX() + (z - door.getZ()) * inward.getStepZ();
     }
 
+    boolean roadContains(int x, int z) { return lot.roadContains(x, z); }
+
     int preference(int x, int y, int z) {
         if (Math.abs(y - lot.origin().getY()) <= 1) {
-            if (x >= roadMin.getX() && x <= roadMax.getX() && z >= roadMin.getZ() && z <= roadMax.getZ()) return 100;
+            if (roadContains(x, z)) return 100;
             if (present || building) {
                 int dx = x - door.getX(), dz = z - door.getZ();
                 if (dx * inward.getStepZ() == dz * inward.getStepX() && depth(x, z) <= 1

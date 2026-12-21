@@ -126,7 +126,7 @@ final class DebugOverlay {
     static void draw(RenderFrameEvent.Pre event) {
         var mc = Minecraft.getInstance();
         if (!enabled || mc.level == null || mc.player == null) return;
-        if (village) VillageOverlay.draw();
+        if (village) VillageOverlay.draw(grid);
         if (grid) for (var tile : tiles) Gizmos.rect(tile.min(), tile.max(), Direction.UP, tile.style());
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         for (var e : mc.level.entitiesForRendering()) {

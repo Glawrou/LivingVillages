@@ -46,6 +46,7 @@ final class WalkingMap extends SavedData {
     private final Long2ObjectLinkedOpenHashMap<Tile> tiles = new Long2ObjectLinkedOpenHashMap<>();
     private final Map<Villager, Window> observers = new WeakHashMap<>();
     private CompoundTag restoredHomes;
+    private VillageRoads roads;
     private long revision;
     private long edits;
 
@@ -129,7 +130,9 @@ final class WalkingMap extends SavedData {
 
     static WalkingMap existing(ServerLevel level) { return ACTIVE.get(level); }
 
-    long revision() { return revision; }
+    void useRoads(VillageRoads roads) { this.roads = roads; }
+
+    long revision() { return revision + (roads == null ? 0 : roads.revision()); }
 
     private static long key(int x, int y, int z) {
         return BlockPos.asLong(x >> 3, y >> 3, z >> 3);
@@ -142,6 +145,7 @@ final class WalkingMap extends SavedData {
     static void invalidate(ServerLevel level, BlockPos pos) {
         var map = existing(level);
         if (map == null) return;
+        if (map.roads != null && map.roads.near(pos, 1)) map.revision++;
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
         var nearby = map.zones.get(key(x, 0, z));
         if (nearby != null) {
@@ -412,12 +416,31 @@ final class WalkingMap extends SavedData {
         return tile == null ? 0 : tile.cells[index(x, y, z)];
     }
 
-    int score(int x, int y, int z, int cell) {
+    int reportCell(ServerLevel level, int x, int y, int z) {
+        int known = cell(x, y, z);
+        return known == 0 && plannedRoad(level, x, y, z) ? measure(level, new BlockPos(x, y, z)) : known;
+    }
+
+    private boolean plannedRoad(ServerLevel level, int x, int y, int z) {
+        if (!roadColumn(x, z) || !level.hasChunkAt(x, z)) return false;
+        return Territory.surface(level, x, z).getY() == y;
+    }
+
+    private boolean roadColumn(int x, int z) {
+        if (roads != null && roads.containsColumn(x, z)) return true;
+        var nearby = zones.get(key(x, 0, z));
+        if (nearby != null) {
+            for (var house : nearby) if (house.roadContains(x, z)) return true;
+        }
+        return false;
+    }
+
+    int score(ServerLevel level, int x, int y, int z, int cell) {
         if (cell <= 0) return 50;
         int type = cell >> 5;
         if (type == HAZARD) return 0;
         if (type == 1) return -1;
-        if (type == 4) return 100;
+        if (type == 4 || plannedRoad(level, x, y, z)) return 100;
         int zone = zoneScore(x, y, z);
         if (zone > 0) return zone;
         return type == 5 ? 0 : type == 3 ? 85 : 50;
@@ -431,7 +454,8 @@ final class WalkingMap extends SavedData {
 
     float cost(ServerLevel level, BlockPos feet) {
         if (hazard(level, feet)) return HAZARD_COST;
-        int score = score(feet.getX(), feet.getY(), feet.getZ(), cell(feet.getX(), feet.getY(), feet.getZ()));
+        int x = feet.getX(), y = feet.getY(), z = feet.getZ();
+        int score = score(level, x, y, z, reportCell(level, x, y, z));
         if (score < 0) return 10f;
         if (score == 0) return 2.5f;
         return (100 - score) / 65f;

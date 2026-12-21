@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-22
+
+- Connect village roads to the existing lumberjack frontage instead of laying a second strip beside it. Give safe cells along the full planned road priority in pathfinding and in the path overlay.
+
 ## 2026-12-21
 
 - Release 0.3.2 with village supply visits, road travel, four fenced wheat plots and expanded miner production.

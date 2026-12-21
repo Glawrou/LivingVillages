@@ -1,11 +1,9 @@
 package dev.livingvillages;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.Rotation;
 
 import java.util.*;
 
@@ -70,8 +68,7 @@ final class Villages {
         var id = settlement(source, lot);
         if (id == null || !hasHouses(id)) return true;
         planNetwork(level, plots, id);
-        var frontage = lot.at(5, 0, -PlotLayout.CELL - 1);
-        return roadFrontage(id, frontage);
+        return roadFrontage(id, lot.roadEntrance());
     }
 
     void assign(ServerLevel level, BlockPos source, PlotLayout lot, CompoundTag data) {
@@ -160,26 +157,15 @@ final class Villages {
         return true;
     }
 
-    record LumberjackAccess(PlotLayout lot, BlockPos exit) {}
-
-    LumberjackAccess lumberjackAccess(String id, BlockPos destination) {
+    private List<PlotLayout> lumberjackLots(String id) {
         var homes = houses(id);
         return homes.keySet().stream().filter(key -> homes.getCompoundOrEmpty(key).contains(VillageHouse.Role.LUMBERJACK.name()))
             .map(key -> new PlotLayout(BlockPos.of(Long.parseLong(key)), homes.getCompoundOrEmpty(key).getIntOr("rotation", 0)))
-            .min(Comparator.comparingDouble(lot -> lot.origin().distSqr(destination)))
-            .map(lot -> {
-                var entry = home(lot.origin()).getLongOr("entry", lot.at(4, 0, 0).asLong());
-                var direction = Rotation.values()[lot.turn()].rotate(Direction.NORTH);
-                var exit = BlockPos.of(entry);
-                while (overlapsSector(lot, PlotLayout.sectorCorner(exit))) exit = exit.relative(direction);
-                return new LumberjackAccess(lot, exit);
-            }).orElse(null);
+            .toList();
     }
 
-    private static boolean overlapsSector(PlotLayout lot, BlockPos corner) {
-        var end = PlotLayout.sectorEnd(corner);
-        return lot.minX() <= end.getX() && lot.maxX() >= corner.getX()
-            && lot.minZ() <= end.getZ() && lot.maxZ() >= corner.getZ();
+    PlotLayout nearestLumberjackLot(String id, BlockPos destination) {
+        return lumberjackLots(id).stream().min(Comparator.comparingDouble(lot -> lot.origin().distSqr(destination))).orElse(null);
     }
 
     List<BlockPos> roadsNear(String id, BlockPos point) {
@@ -207,16 +193,13 @@ final class Villages {
             var plan = Blueprint.current(house);
             return TradeHousing.frontExit(new TradePlots.Home(origin, trade.width()), plan);
         }
-        var lot = new PlotLayout(origin, house.getIntOr("rotation", 0));
-        var door = BlockPos.of(house.getLongOr("entry", lot.at(4, 0, 0).asLong()));
-        var direction = Rotation.values()[lot.turn()].rotate(Direction.NORTH);
-        while (overlapsSector(lot, PlotLayout.sectorCorner(door))) door = door.relative(direction);
-        return door;
+        return new PlotLayout(origin, house.getIntOr("rotation", 0)).roadEntrance();
     }
 
     void planNetwork(ServerLevel level, Plots plots, String id) {
         var village = villages.getCompoundOrEmpty(id);
-        if (village.getCompoundOrEmpty("roadSectors").contains("network")) return;
+        boolean existing = village.getCompoundOrEmpty("roadSectors").contains("network");
+        if (existing && village.getBooleanOr("frontageRoads", false)) return;
         long now = level.getGameTime();
         if (now < roadRetry.getOrDefault(id, 0L)) return;
         var density = densities.get(id);
@@ -226,10 +209,16 @@ final class Villages {
             .min(Comparator.comparingInt((BlockPos pos) -> Trade.of(home(pos)) == null ? 0 : 1)
                 .thenComparingDouble(density.center()::distSqr).thenComparingLong(BlockPos::asLong)).orElse(null);
         if (source == null) return;
-        var entrance = frontage(source, home(source));
+        var house = home(source);
+        boolean lumberjack = Trade.of(house) == null;
+        if (existing && !lumberjack) return;
+        var entrance = frontage(source, house);
         if (!level.isLoaded(entrance)) return;
         roadRetry.put(id, now + 100);
-        if (!roads.plan(level, plots, village, entrance, density.center())) return;
+        boolean planned = lumberjack
+            ? roads.planFrontage(level, plots, village, entrance, density.center(), lumberjackLots(id))
+            : roads.plan(level, plots, village, entrance, density.center());
+        if (!planned) return;
         roadRetry.remove(id);
         changed.run();
     }
@@ -260,7 +249,7 @@ final class Villages {
         if (!hasHouses(id) && roads.corners(village).isEmpty()) {
             var density = densities.get(id);
             connected = density != null && roads.plan(level, plots, village, exit, density.center());
-        } else connected = roads.attach(level, plots, village, house, exit);
+        } else connected = roads.attach(level, plots, village, house, exit, lumberjackLots(id));
         if (connected) changed.run();
         return connected;
     }

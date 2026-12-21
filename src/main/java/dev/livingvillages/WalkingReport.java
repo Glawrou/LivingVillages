@@ -77,7 +77,7 @@ final class WalkingReport {
         if (same && last.revision() == revision) return;
         int side = 2 * RADIUS + 1;
         var cells = new byte[side * side * 3];
-        if (map != null) snapshot(map, center, cells);
+        if (map != null) snapshot(player.level(), map, center, cells);
         VIEWERS.put(player, new View(map, center, revision, cells));
         if (same && java.util.Arrays.equals(cells, last.cells())) return;
         var tag = new CompoundTag();
@@ -86,15 +86,15 @@ final class WalkingReport {
         PacketDistributor.sendToPlayer(player, new Grid(tag));
     }
 
-    private static void snapshot(WalkingMap map, BlockPos center, byte[] cells) {
+    private static void snapshot(net.minecraft.server.level.ServerLevel level, WalkingMap map, BlockPos center, byte[] cells) {
         int index = 0;
         for (int x = center.getX() - RADIUS; x <= center.getX() + RADIUS; x++) {
             for (int z = center.getZ() - RADIUS; z <= center.getZ() + RADIUS; z++, index += 3) {
                 for (int i = 0; i <= 10; i++) {
                     int offset = i % 2 == 0 ? i / 2 : -(i + 1) / 2;
-                    int cell = map.cell(x, center.getY() + offset, z);
+                    int cell = map.reportCell(level, x, center.getY() + offset, z);
                     if (cell <= 0) continue;
-                    cells[index] = (byte)(Math.max(0, map.score(x, center.getY() + offset, z, cell)) + 1);
+                    cells[index] = (byte)(Math.max(0, map.score(level, x, center.getY() + offset, z, cell)) + 1);
                     cells[index + 1] = (byte)offset;
                     cells[index + 2] = (byte)(cell & 31);
                     break;

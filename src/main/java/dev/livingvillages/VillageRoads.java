@@ -1,12 +1,15 @@
 package dev.livingvillages;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 
@@ -16,6 +19,11 @@ final class VillageRoads {
     private final Long2IntOpenHashMap columns = new Long2IntOpenHashMap();
     private final HashMap<BlockPos, Long> attachmentRetries = new HashMap<>();
     private final IdentityHashMap<CompoundTag, RoadRoutes> graphs = new IdentityHashMap<>();
+    private long revision;
+
+    long revision() { return revision; }
+
+    boolean containsColumn(int x, int z) { return columns.containsKey(BlockPos.asLong(x, 0, z)); }
 
     void index(CompoundTag routes) {
         for (String key : routes.keySet()) {
@@ -74,13 +82,63 @@ final class VillageRoads {
         return true;
     }
 
-    boolean attach(ServerLevel level, Plots plots, CompoundTag village, TradePlots.Home house, BlockPos exit) {
+    boolean planFrontage(ServerLevel level, Plots plots, CompoundTag village, BlockPos entrance, BlockPos center,
+            List<PlotLayout> frontages) {
+        var old = new LongOpenHashSet();
+        for (var corner : corners(village)) old.add(corner.atY(0).asLong());
+        var path = RoadPlanner.network(level, plots, entrance, center,
+            pos -> !parallel(frontages, pos) && (old.contains(pos.asLong()) || !near(pos, 0)));
+        if (path.size() < 3) return false;
+        save(village, "network", path);
+        dropDetached(village, path, frontages);
+        village.putBoolean("frontageRoads", true);
+        return true;
+    }
+
+    private void dropDetached(CompoundTag village, List<BlockPos> network, List<PlotLayout> frontages) {
+        var routes = village.getCompoundOrEmpty("roadSectors");
+        var pending = new ArrayList<>(routes.keySet());
+        pending.remove("network");
+        var linked = new LongOpenHashSet();
+        for (var sector : network) linked.add(sector.atY(0).asLong());
+        boolean added;
+        do {
+            added = pending.removeIf(key -> {
+                var branch = routes.getLongArray(key).orElseThrow();
+                if (Arrays.stream(branch).mapToObj(BlockPos::of).anyMatch(pos -> parallel(frontages, pos))
+                    || Arrays.stream(branch).mapToObj(BlockPos::of).noneMatch(pos -> adjacent(linked, pos))) return false;
+                for (long sector : branch) linked.add(BlockPos.of(sector).atY(0).asLong());
+                return true;
+            });
+        } while (added);
+        for (String key : pending) {
+            for (long sector : routes.getLongArray(key).orElseThrow()) index(BlockPos.of(sector), -1);
+            routes.remove(key);
+        }
+    }
+
+    private static boolean parallel(List<PlotLayout> lots, BlockPos pos) {
+        for (var lot : lots) if (lot.parallelRoadSector(pos)) return true;
+        return false;
+    }
+
+    private static boolean adjacent(LongOpenHashSet linked, BlockPos pos) {
+        var column = pos.atY(0);
+        if (linked.contains(column.asLong())) return true;
+        for (var side : Direction.Plane.HORIZONTAL) {
+            if (linked.contains(column.relative(side, SIZE).asLong())) return true;
+        }
+        return false;
+    }
+
+    boolean attach(ServerLevel level, Plots plots, CompoundTag village, TradePlots.Home house, BlockPos exit,
+            List<PlotLayout> frontages) {
         var origin = house.origin();
         long now = level.getGameTime();
         if (now < attachmentRetries.getOrDefault(origin, 0L)) return false;
         var roads = corners(village);
         if (roads.isEmpty()) return false;
-        var route = RoadPlanner.connect(level, plots, house, exit, roads, pos -> !near(pos, 0));
+        var route = RoadPlanner.connect(level, plots, house, exit, roads, pos -> !near(pos, 0) && !parallel(frontages, pos));
         if (route.isEmpty()) {
             attachmentRetries.put(origin, now + 200);
             return false;
@@ -105,6 +163,7 @@ final class VillageRoads {
         village.remove("travelRoads");
         graphs.remove(village);
         for (var corner : path) index(corner, 1);
+        revision++;
     }
 
     static long[] sectors(CompoundTag routes) {

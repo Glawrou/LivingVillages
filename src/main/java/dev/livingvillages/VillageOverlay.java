@@ -24,7 +24,7 @@ import java.util.Map;
 final class VillageOverlay {
     private static final int BUILDING = 0xff5ebaff, ROAD = 0xffffb647, LAND = 0xff65e59d, CENTER = 0xffff70d5;
     private static final JsonObject ENGLISH = translations();
-    private record Building(PlotLayout lot, int width, boolean apron) {}
+    private record Building(PlotLayout lot, int width) {}
     private static final List<Building> plots = new ArrayList<>();
     private static final Map<Territory, Integer> areas = new LinkedHashMap<>();
     private static String name = "";
@@ -33,6 +33,7 @@ final class VillageOverlay {
     private static DensityMap map;
     private static long[] previous;
     private static long[] roads = new long[0];
+    private static final Map<Long, BlockPos> roadGeometry = new LinkedHashMap<>();
 
     private static JsonObject translations() {
         try (var stream = VillageOverlay.class.getResourceAsStream("/assets/livingvillages/lang/en_us.json")) {
@@ -52,6 +53,7 @@ final class VillageOverlay {
         map = null;
         previous = null;
         roads = new long[0];
+        roadGeometry.clear();
     }
 
     static void update(CompoundTag info) {
@@ -65,16 +67,28 @@ final class VillageOverlay {
         if (!info.contains("center")) return;
         previous = lots;
         roads = plannedRoads;
+        for (long sector : roads) addRoad(BlockPos.of(sector));
         field = new PopulationDensity(BlockPos.of(info.getLongOr("center", 0)));
         center = Vec3.atBottomCenterOf(field.center());
         for (int i = 0; i + 3 < lots.length; i += 4) {
             var origin = BlockPos.of(lots[i]);
             var lot = new PlotLayout(origin, (int)lots[i + 1]);
             int width = (int)lots[i + 2];
-            plots.add(new Building(lot, width, lots[i + 3] != 0));
+            plots.add(new Building(lot, width));
+            if (lots[i + 3] != 0) {
+                for (int x = 0; x < PlotLayout.SIZE; x += PlotLayout.CELL) {
+                    var a = lot.at(x, 0, -PlotLayout.CELL);
+                    var b = lot.at(x + PlotLayout.CELL - 1, 0, -1);
+                    addRoad(new BlockPos(Math.min(a.getX(), b.getX()), a.getY(), Math.min(a.getZ(), b.getZ())));
+                }
+            }
             areas.putIfAbsent(Territory.around(origin), origin.getY());
             field.add(origin, width);
         }
+    }
+
+    private static void addRoad(BlockPos corner) {
+        roadGeometry.putIfAbsent(corner.atY(0).asLong(), corner);
     }
 
     static void hud(GuiGraphicsExtractor graphics, boolean bounds, boolean grid, boolean density) {
@@ -103,7 +117,7 @@ final class VillageOverlay {
         }
     }
 
-    static void draw() {
+    static void draw(boolean grid) {
         areas.forEach((area, y) -> {
             var min = new Vec3(area.x(), y + .02, area.z());
             var max = min.add(Territory.SIZE, 0, Territory.SIZE);
@@ -112,27 +126,21 @@ final class VillageOverlay {
         for (var building : plots) {
             var lot = building.lot();
             drawRectangle(lot.origin(), lot.origin().offset(building.width() - 1, 0, building.width() - 1), BUILDING);
-            if (building.apron()) rectangle(lot, -PlotLayout.CELL, -1, ROAD);
         }
-        for (long sector : roads) {
-            var corner = BlockPos.of(sector);
-            drawRectangle(corner, PlotLayout.sectorEnd(corner), ROAD);
-        }
+        for (var corner : roadGeometry.values()) drawRectangle(corner, PlotLayout.sectorEnd(corner), ROAD, !grid);
         if (center != null) {
             Gizmos.cuboid(new AABB(center.add(-.45, 0, -.45), center.add(.45, 5, .45)),
                 GizmoStyle.strokeAndFill(CENTER, 2, 0x80ff70d5)).setAlwaysOnTop();
         }
     }
 
-    private static void rectangle(PlotLayout lot, int start, int end, int color) {
-        var a = lot.at(0, 0, start);
-        var b = lot.at(PlotLayout.SIZE - 1, 0, end);
-        drawRectangle(a, b, color);
+    private static void drawRectangle(BlockPos a, BlockPos b, int color) {
+        drawRectangle(a, b, color, true);
     }
 
-    private static void drawRectangle(BlockPos a, BlockPos b, int color) {
+    private static void drawRectangle(BlockPos a, BlockPos b, int color, boolean fill) {
         var min = new Vec3(Math.min(a.getX(), b.getX()), a.getY() + .06, Math.min(a.getZ(), b.getZ()));
         var max = new Vec3(Math.max(a.getX(), b.getX()) + 1, min.y, Math.max(a.getZ(), b.getZ()) + 1);
-        Gizmos.rect(min, max, Direction.UP, GizmoStyle.strokeAndFill(color, 2, color & 0x55ffffff)).setAlwaysOnTop();
+        Gizmos.rect(min, max, Direction.UP, GizmoStyle.strokeAndFill(color, 2, fill ? color & 0x55ffffff : 0)).setAlwaysOnTop();
     }
 }

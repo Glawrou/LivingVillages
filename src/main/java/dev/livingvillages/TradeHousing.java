@@ -89,14 +89,14 @@ final class TradeHousing {
                 && plots.tradePlots().reserveHome(id, level, plots, site);
         }
         var villages = plots.villages();
-        var access = villages.lumberjackAccess(village, site.origin());
+        var lumberjack = villages.nearestLumberjackLot(village, site.origin());
         for (var rotation : Rotation.values()) {
             data.putInt("rotation", rotation.ordinal());
             var plan = Blueprint.series(data).at(1);
             if (!villages.roadFrontage(village, frontExit(site, plan)) || checkBlueprint && !readySite(level, builder, id, data)) continue;
             var fields = trade == Trade.WHEAT_FARMER ? WheatFields.around(level, plots, id, site, List.of(), field -> true) : List.<BlockPos>of();
-            if (trade == Trade.WHEAT_FARMER && (fields.size() < WheatFields.COUNT || access != null
-                && !ForestrySite.preservesPlanting(level, plots, access.lot(), Wood.of(data), pos ->
+            if (trade == Trade.WHEAT_FARMER && (fields.size() < WheatFields.COUNT || lumberjack != null
+                && !ForestrySite.preservesPlanting(level, plots, lumberjack, Wood.of(data), pos ->
                     covers(site, pos) || fields.stream().anyMatch(field -> covers(WheatFields.enclosure(field), pos))))) continue;
             if (!plots.tradePlots().reserveHome(id, level, plots, site)) continue;
             if (!fields.isEmpty()) plots.tradePlots().saveFields(id, fields);

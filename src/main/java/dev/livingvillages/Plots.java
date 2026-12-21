@@ -84,6 +84,7 @@ final class Plots extends SavedData {
         ACTIVE.put(level, villages);
         villages.restoreCenters(level);
         walking = WalkingMap.attach(level);
+        walking.useRoads(villages.roads());
         for (String key : records.keySet()) {
             if (!key.startsWith("vacant:") && !key.equals("turns")) walking.add(layout(key));
         }
@@ -194,8 +195,11 @@ final class Plots extends SavedData {
 
     boolean available(UUID owner, PlotLayout lot) {
         if (records.contains(owner.toString())) return false;
+        var front = lot.at(0, 0, 0);
+        var back = lot.at(PlotLayout.SIZE - 1, 0, PlotLayout.SIZE + PlotLayout.CELL - 1);
         return !hasHouseIn(lot.minX(), lot.minZ(), lot.maxX(), lot.maxZ())
-            && !villages.roads().intersects(lot.minX(), lot.minZ(), lot.maxX(), lot.maxZ())
+            && !villages.roads().intersects(Math.min(front.getX(), back.getX()), Math.min(front.getZ(), back.getZ()),
+                Math.max(front.getX(), back.getX()), Math.max(front.getZ(), back.getZ()))
             && !tradePlots.intersects(lot.minX(), lot.minZ(), lot.maxX(), lot.maxZ());
     }
 
@@ -219,6 +223,15 @@ final class Plots extends SavedData {
 
     boolean protectedAt(BlockPos pos) {
         return !allowsHarvest(pos, null);
+    }
+
+    boolean roadAllowed(BlockPos pos) {
+        for (String key : records.keySet()) {
+            if (key.startsWith("vacant:") || key.equals("turns")) continue;
+            var lot = layout(key);
+            if (lot.contains(pos)) return lot.roadContains(pos.getX(), pos.getZ());
+        }
+        return !tradePlots.covers(pos);
     }
 
     boolean allowsHarvest(BlockPos pos, UUID clearingOwner) {
