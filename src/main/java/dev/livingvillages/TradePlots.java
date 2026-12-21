@@ -1,5 +1,6 @@
 package dev.livingvillages;
 
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -11,6 +12,7 @@ final class TradePlots {
     private final CompoundTag claims;
     private final CompoundTag houses;
     private final CompoundTag estates;
+    private final CompoundTag projects;
     private final Runnable changed;
 
     TradePlots(CompoundTag claims, Runnable changed) {
@@ -19,6 +21,8 @@ final class TradePlots {
         claims.remove("houses");
         estates = claims.getCompoundOrEmpty("estates");
         claims.remove("estates");
+        projects = claims.getCompoundOrEmpty("projects");
+        claims.remove("projects");
         this.changed = changed;
     }
 
@@ -26,6 +30,7 @@ final class TradePlots {
         var saved = claims.copy();
         saved.put("houses", houses.copy());
         saved.put("estates", estates.copy());
+        saved.put("projects", projects.copy());
         return saved;
     }
 
@@ -50,22 +55,84 @@ final class TradePlots {
         return tag.contains("pos") ? new Home(BlockPos.of(tag.getLongOr("pos", 0)), tag.getIntOr("width", 9)) : null;
     }
 
+    record Project(UUID id, CompoundTag data) {
+        CompoundTag work() { return data.getCompoundOrEmpty("tradeProject"); }
+    }
+
+    Project project(String id) {
+        return projects.contains(id) ? new Project(UUID.fromString(id), projects.getCompoundOrEmpty(id)) : null;
+    }
+
+    List<Project> projects(String village) {
+        return projects.keySet().stream().map(this::project)
+            .filter(project -> village.equals(project.data().getStringOr("village", ""))).toList();
+    }
+
+    boolean discardUnstartedWheat(Project order, long now) {
+        var work = order.work();
+        if (Trade.of(order.data()) != Trade.WHEAT_FARMER || order.data().getBooleanOr("connectedSite", false)
+            || work.getIntOr("from", 0) > 0 || work.contains("phase") || !work.getListOrEmpty("cargo").isEmpty()
+            || work.getLongOr("lease", 0) > now)
+            return false;
+        projects.remove(order.id().toString());
+        houses.remove(order.id().toString());
+        claims.remove(order.id().toString());
+        changed.run();
+        return true;
+    }
+
+    void startProject(UUID id, CompoundTag data) {
+        projects.put(id.toString(), data);
+        changed.run();
+    }
+
+    void queueLegacyStations(String village) {
+        for (var key : List.copyOf(estates.keySet())) {
+            var estate = estates.getCompoundOrEmpty(key);
+            int tier = estate.getIntOr("tier", 0);
+            if (tier == 0 || Workstations.woodenTrade(estate) || !village.equals(estate.getStringOr("village", ""))) continue;
+            TradeOrders.offer(estate, tier, false);
+            projects.put(key, estate);
+            estates.remove(key);
+            changed.run();
+        }
+    }
+
+    void saveProject(Project project, boolean complete) {
+        if (complete) {
+            projects.remove(project.id().toString());
+            project.data().remove("tradeProject");
+            vacate(project.id(), project.data());
+        }
+        changed.run();
+    }
+
     void vacate(UUID owner, CompoundTag data) {
         String key = owner.toString();
         if (!houses.contains(key)) return;
         var estate = new CompoundTag();
         for (String field : java.util.List.of("plot", "tier", "trade", "rotation", "bench", "assignedBed", "wood",
-                "masonry", "village", "villageColor", "tradeProject", "quarryRow", "quarryCell", "fieldCell")) {
+                "masonry", "village", "villageColor", "woodenTradeStation", "tradeProject", "quarryRow", "quarryCell", "fieldCell")) {
             if (data.contains(field)) estate.put(field, data.get(field).copy());
         }
         var project = estate.getCompoundOrEmpty("tradeProject");
         project.remove("builder");
         project.remove("lease");
+        Blueprint.copyCatalog(data, estate);
         estates.put(key, estate);
         changed.run();
     }
 
     boolean inherit(ServerLevel level, net.minecraft.world.entity.npc.villager.Villager resident, CompoundTag data, Trade trade) {
+        return inherit(level, resident, data, trade, false);
+    }
+
+    boolean claimReady(ServerLevel level, net.minecraft.world.entity.npc.villager.Villager resident, CompoundTag data, Trade trade) {
+        return inherit(level, resident, data, trade, true);
+    }
+
+    private boolean inherit(ServerLevel level, net.minecraft.world.entity.npc.villager.Villager resident,
+            CompoundTag data, Trade trade, boolean readyOnly) {
         String previous = null;
         double closest = 40 * 40;
         for (String key : estates.keySet()) {
@@ -74,12 +141,14 @@ final class TradePlots {
             var origin = BlockPos.of(estate.getLongOr("plot", 0));
             double distance = origin.distToCenterSqr(resident.position());
             if (distance >= closest || !new Home(origin, trade.width()).loaded(level)) continue;
+            if (readyOnly && !ready(level, estate, trade, resident.blockPosition())) continue;
             closest = distance;
             previous = key;
         }
         if (previous == null) return false;
         String successor = resident.getStringUUID();
         data.merge(estates.getCompoundOrEmpty(previous));
+        Blueprint.copyCatalog(estates.getCompoundOrEmpty(previous), data);
         estates.remove(previous);
         houses.put(successor, houses.getCompoundOrEmpty(previous));
         houses.remove(previous);
@@ -89,6 +158,7 @@ final class TradePlots {
         }
         if (data.getIntOr("tier", 0) > 0) {
             for (var chest : HouseSites.allStores(data)) PersonalStorage.inherit(level, chest, previous, successor);
+            if (readyOnly) LivingVillages.appoint(resident, trade);
             Workplace.bind(resident, level, data, BlockPos.of(data.getLongOr("bench", 0)));
             Plots.of(level).villages().registerTradeHouse(PlotLayout.of(data).origin(), data, resident.getUUID());
         }
@@ -102,17 +172,31 @@ final class TradePlots {
         return true;
     }
 
+    private boolean ready(ServerLevel level, CompoundTag estate, Trade trade, BlockPos resident) {
+        if (estate.getIntOr("tier", 0) == 0 || !estate.contains("bench")) return false;
+        var station = BlockPos.of(estate.getLongOr("bench", 0));
+        return level.isLoaded(station) && level.getBlockState(station).is(trade.station())
+            && Plots.of(level).villages().serves(estate.getStringOr("village", ""), resident);
+    }
+
     boolean reserveHome(UUID owner, ServerLevel level, Plots plots, Home home) {
+        return reserveHome(owner, level, plots, home, null);
+    }
+
+    boolean reserveHome(UUID owner, ServerLevel level, Plots plots, Home home, BlockPos field) {
         var corner = home.origin();
         var end = corner.offset(home.width() - 1, 0, home.width() - 1);
         if (houses.contains(owner.toString()) || !home.loaded(level)
             || !level.getWorldBorder().isWithinBounds(corner) || !level.getWorldBorder().isWithinBounds(end)
             || intersects(corner.getX(), corner.getZ(), end.getX(), end.getZ())
-            || plots.hasHouseIn(corner.getX(), corner.getZ(), end.getX(), end.getZ())) return false;
+            || plots.hasHouseIn(corner.getX(), corner.getZ(), end.getX(), end.getZ())
+            || plots.villages().roads().intersects(corner.getX(), corner.getZ(), end.getX(), end.getZ())
+            || field != null && !availableWork(owner, level, plots, field)) return false;
         var tag = new CompoundTag();
         tag.putLong("pos", corner.asLong());
         tag.putInt("width", home.width());
         houses.put(owner.toString(), tag);
+        if (field != null) claims.putLong(owner.toString(), field.asLong());
         changed.run();
         return true;
     }
@@ -141,6 +225,16 @@ final class TradePlots {
         return intersects(pos.getX(), pos.getZ(), pos.getX(), pos.getZ());
     }
 
+    boolean allowsHarvest(BlockPos pos, UUID clearingOwner) {
+        if (clearingOwner == null) return !covers(pos);
+        var owner = houseOwner(pos);
+        if (owner != null) return owner.equals(clearingOwner);
+        for (String id : claims.keySet()) {
+            if (new Home(origin(id), SIZE).overlaps(pos.getX(), pos.getZ(), pos.getX(), pos.getZ())) return false;
+        }
+        return true;
+    }
+
     UUID houseOwner(BlockPos pos) {
         for (String id : houses.keySet()) {
             var tag = houses.getCompoundOrEmpty(id);
@@ -151,13 +245,19 @@ final class TradePlots {
     }
 
     boolean reserve(UUID owner, ServerLevel level, Plots plots, BlockPos corner) {
+        if (!availableWork(owner, level, plots, corner)) return false;
+        claims.putLong(owner.toString(), corner.asLong());
+        changed.run();
+        return true;
+    }
+
+    boolean availableWork(UUID owner, ServerLevel level, Plots plots, BlockPos corner) {
         if (claims.contains(owner.toString()) || !level.isLoaded(corner)) return false;
         var end = corner.offset(SIZE - 1, 0, SIZE - 1);
         if (!level.getWorldBorder().isWithinBounds(corner) || !level.getWorldBorder().isWithinBounds(end)
             || intersects(corner.getX(), corner.getZ(), end.getX(), end.getZ())
-            || plots.hasHouseIn(corner.getX(), corner.getZ(), end.getX(), end.getZ())) return false;
-        claims.putLong(owner.toString(), corner.asLong());
-        changed.run();
+            || plots.hasHouseIn(corner.getX(), corner.getZ(), end.getX(), end.getZ())
+            || plots.villages().roads().intersects(corner.getX(), corner.getZ(), end.getX(), end.getZ())) return false;
         return true;
     }
 }

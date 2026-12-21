@@ -18,16 +18,18 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.PathType;
 
-/** Хранит поверхности, обследованные работниками измерения. Поиск пути и отладка только читают кеш. */
+/** Хранит поверхности, обследованные работниками измерения, и оценивает опасность шагов. */
 @EventBusSubscriber(modid = "livingvillages")
 final class WalkingMap extends SavedData {
-    private static final int FORMAT = 1;
+    private static final int FORMAT = 2;
     private static final SavedDataType<WalkingMap> TYPE = new SavedDataType<>(
         Identifier.parse("livingvillages:walking_map"), WalkingMap::new,
         CompoundTag.CODEC.xmap(WalkingMap::read, WalkingMap::snapshot));
@@ -36,6 +38,9 @@ final class WalkingMap extends SavedData {
     private static final int HALF = 4;
     private static final int HEIGHT = 3;
     private static final int EMPTY = -1;
+    private static final int HAZARD = 6;
+    private static final int SAFE_DROP = 2;
+    private static final float HAZARD_COST = 10f;
     private final Long2ObjectOpenHashMap<HousePassage> homes = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<List<HousePassage>> zones = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectLinkedOpenHashMap<Tile> tiles = new Long2ObjectLinkedOpenHashMap<>();
@@ -64,7 +69,7 @@ final class WalkingMap extends SavedData {
                 int code = Byte.toUnsignedInt(bytes[i]);
                 if (code == 0) continue;
                 int type = code >> 5, height = code & 31;
-                if (code != 255 && (type < 1 || type > 5 || height < 1 || height > 16)) return null;
+                if (code != 255 && (type < 1 || type > HAZARD || height < 1 || height > 16)) return null;
                 tile.cells[i] = code == 255 ? EMPTY : (short)code;
                 tile.known[i & 63] |= (byte)(1 << (i >> 6));
             }
@@ -106,8 +111,10 @@ final class WalkingMap extends SavedData {
 
     private static WalkingMap read(CompoundTag tag) {
         var map = new WalkingMap();
-        if (tag.getIntOr("format", 0) != FORMAT) return map;
+        int format = tag.getIntOr("format", 0);
+        if (format < 1 || format > FORMAT) return map;
         map.restoredHomes = tag.getCompoundOrEmpty("houses");
+        if (format != FORMAT) return map;
         for (var entry : tag.getListOrEmpty("sections")) {
             if (map.tiles.size() >= LIMIT) break;
             var section = entry.asCompound().orElse(null);
@@ -152,6 +159,10 @@ final class WalkingMap extends SavedData {
                 map.clear(x + dx, y, z + dz, neighbor);
                 map.clear(x + dx, y - 1, z + dz, neighbor);
             }
+        }
+        for (var direction : Direction.Plane.HORIZONTAL) {
+            for (int dy = 1; dy <= SAFE_DROP + 1; dy++)
+                map.clear(x + direction.getStepX(), y + dy, z + direction.getStepZ(), true);
         }
     }
 
@@ -240,12 +251,16 @@ final class WalkingMap extends SavedData {
                 navigation.stop();
                 return;
             }
-            if (node.type == net.minecraft.world.level.pathfinder.PathType.WALKABLE
-                && cost(node.asBlockPos()) > node.costMalus + .5f) {
+            if (scored(node.type) && cost(level, node.asBlockPos()) > node.costMalus + .5f) {
                 navigation.recomputePath();
                 return;
             }
         }
+    }
+
+    static boolean scored(PathType type) {
+        return type == PathType.WALKABLE || type == PathType.WALKABLE_DOOR
+            || type == PathType.WATER_BORDER || type == PathType.FIRE_IN_NEIGHBOR;
     }
 
     private void forEachZone(PlotLayout lot, java.util.function.LongConsumer action) {
@@ -309,7 +324,7 @@ final class WalkingMap extends SavedData {
 
     static boolean furniture(BlockState floor) {
         return floor.hasBlockEntity() || floor.is(BlockTags.BEDS) || floor.is(BlockTags.ANVIL)
-            || floor.is(Blocks.CRAFTING_TABLE) || floor.is(Blocks.FLETCHING_TABLE)
+            || floor.getBlock() instanceof WorkstationBlock || floor.is(Blocks.CRAFTING_TABLE) || floor.is(Blocks.FLETCHING_TABLE)
             || floor.is(Blocks.CARTOGRAPHY_TABLE) || floor.is(Blocks.SMITHING_TABLE)
             || floor.is(Blocks.LOOM) || floor.is(Blocks.STONECUTTER) || floor.is(Blocks.GRINDSTONE);
     }
@@ -342,6 +357,27 @@ final class WalkingMap extends SavedData {
         return obstacle ? 5 : 2;
     }
 
+    private static boolean hazardousEdge(ServerLevel level, BlockPos feet) {
+        var side = new BlockPos.MutableBlockPos();
+        for (var direction : Direction.Plane.HORIZONTAL) {
+            side.setWithOffset(feet, direction);
+            if (level.isLoaded(side) && exposed(level, side)) return true;
+        }
+        return false;
+    }
+
+    private static boolean exposed(ServerLevel level, BlockPos.MutableBlockPos side) {
+        for (int depth = 0; depth <= SAFE_DROP + 1; depth++) {
+            var state = level.getBlockState(side);
+            var shape = state.getCollisionShape(level, side);
+            if (!shape.isEmpty()) return depth - shape.max(Direction.Axis.Y) > SAFE_DROP;
+            var fluid = state.getFluidState();
+            if (fluid.is(FluidTags.WATER) || fluid.is(FluidTags.LAVA)) return true;
+            side.move(Direction.DOWN);
+        }
+        return true;
+    }
+
     // В младших пяти битах высота опоры в шестнадцатых блока, выше — тип поверхности.
     private static short measure(ServerLevel level, BlockPos feet) {
         var below = feet.below();
@@ -367,7 +403,7 @@ final class WalkingMap extends SavedData {
         if (shape.isEmpty()) return EMPTY;
         int height = (int)Math.round(16 * shape.max(Direction.Axis.Y));
         if (height <= 0 || height > 16) return EMPTY;
-        int type = furniture ? 1 : road || doorway || stairs ? 4 : surroundings(level, feet);
+        int type = hazardousEdge(level, feet) ? HAZARD : furniture ? 1 : road || doorway || stairs ? 4 : surroundings(level, feet);
         return (short)((type << 5) | height);
     }
 
@@ -379,6 +415,7 @@ final class WalkingMap extends SavedData {
     int score(int x, int y, int z, int cell) {
         if (cell <= 0) return 50;
         int type = cell >> 5;
+        if (type == HAZARD) return 0;
         if (type == 1) return -1;
         if (type == 4) return 100;
         int zone = zoneScore(x, y, z);
@@ -386,7 +423,14 @@ final class WalkingMap extends SavedData {
         return type == 5 ? 0 : type == 3 ? 85 : 50;
     }
 
-    float cost(BlockPos feet) {
+    boolean hazard(ServerLevel level, BlockPos feet) {
+        int known = cell(feet.getX(), feet.getY(), feet.getZ());
+        if (known > 0) return known >> 5 == HAZARD;
+        return level.isLoaded(feet) && !level.getBlockState(feet).is(Blocks.LADDER) && hazardousEdge(level, feet);
+    }
+
+    float cost(ServerLevel level, BlockPos feet) {
+        if (hazard(level, feet)) return HAZARD_COST;
         int score = score(feet.getX(), feet.getY(), feet.getZ(), cell(feet.getX(), feet.getY(), feet.getZ()));
         if (score < 0) return 10f;
         if (score == 0) return 2.5f;

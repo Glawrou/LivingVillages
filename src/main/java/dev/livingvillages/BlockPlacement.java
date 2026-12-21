@@ -2,6 +2,7 @@ package dev.livingvillages;
 
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
@@ -9,6 +10,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.context.DirectionalPlaceContext;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -46,6 +49,16 @@ final class BlockPlacement {
 
     static boolean place(Villager worker, CompoundTag data, BlockPos pos, BlockState state, int flags, long ticks) {
         return place(worker, data, List.of(pos), state, flags, ticks);
+    }
+
+    static boolean placeItem(Villager worker, CompoundTag data, BlockPos pos, ItemStack stack) {
+        if (!(stack.getItem() instanceof BlockItem item)) return false;
+        var level = (ServerLevel)worker.level();
+        WorkAction.look(worker, data, pos);
+        var context = new DirectionalPlaceContext(level, pos, Direction.fromYRot(worker.yBodyRot), stack, Direction.UP);
+        if (!item.place(context).consumesAction()) return false;
+        worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+        return true;
     }
 
     // Четыре саженца большого дерева обрабатываются одной неделимой группой.

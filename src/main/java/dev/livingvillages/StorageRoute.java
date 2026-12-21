@@ -24,6 +24,12 @@ record StorageRoute(Villager worker, ServerLevel level, PlotLayout lot, Territor
     Path find(Set<BlockPos> goals) {
         var start = worker.blockPosition();
         if (!lot.near(start, MARGIN) || goals.stream().noneMatch(p -> lot.near(p, MARGIN))) return null;
+        var map = WalkingMap.existing(level);
+        var preferred = find(goals, start, map);
+        return preferred != null || map == null ? preferred : find(goals, start, null);
+    }
+
+    private Path find(Set<BlockPos> goals, BlockPos start, WalkingMap safeEdges) {
         var queue = new ArrayDeque<BlockPos>();
         var previous = new HashMap<BlockPos, BlockPos>();
         previous.put(start, start);
@@ -38,6 +44,7 @@ record StorageRoute(Villager worker, ServerLevel level, PlotLayout lot, Territor
                     var next = column.above(dy);
                     if (previous.containsKey(next)) break;
                     if (!passable(from, next)) continue;
+                    if (safeEdges != null && safeEdges.hazard(level, next)) break;
                     previous.put(next, from);
                     queue.addLast(next);
                     break;

@@ -5,6 +5,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.SwingAnimation;
@@ -12,6 +13,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.*;
+import java.util.function.Predicate;
 
 final class Forestry implements Economy {
     private final Villager worker;
@@ -21,28 +23,50 @@ final class Forestry implements Economy {
     private final Wood wood;
     private final Plots plots;
     private final UUID clearingOwner;
+    private final UUID leaseOwner;
+    private final Container destination;
+    private final Predicate<BlockPos> workBounds;
 
     Forestry(Villager worker, ServerLevel level, CompoundTag data) {
         this(worker, level, data, Territory.around(PlotLayout.of(data).origin()), Wood.of(data));
     }
 
     Forestry(Villager worker, ServerLevel level, CompoundTag data, Territory area, Wood wood) {
+        this(worker, level, data, area, wood,
+            data.contains("clearing") && data.contains("plot") && data.getIntOr("tier", 0) == 0
+                && !data.contains("building") ? worker.getUUID() : null, worker.getInventory());
+    }
+
+    Forestry(Villager worker, ServerLevel level, CompoundTag data, Territory area, Wood wood,
+            UUID clearingOwner, Container destination) {
+        this(worker, level, data, area, wood, clearingOwner, destination, worker.getUUID());
+    }
+
+    Forestry(Villager worker, ServerLevel level, CompoundTag data, Territory area, Wood wood,
+            UUID clearingOwner, Container destination, UUID leaseOwner) {
+        this(worker, level, data, area, wood, clearingOwner, destination, leaseOwner, pos -> true);
+    }
+
+    Forestry(Villager worker, ServerLevel level, CompoundTag data, Territory area, Wood wood,
+            UUID clearingOwner, Container destination, UUID leaseOwner, Predicate<BlockPos> workBounds) {
         this.worker = worker;
         this.level = level;
         this.data = data;
         this.area = area;
         this.wood = wood;
         plots = Plots.of(level);
-        clearingOwner = data.contains("clearing") && data.contains("plot") && data.getIntOr("tier", 0) == 0
-            && !data.contains("building") ? worker.getUUID() : null;
+        this.clearingOwner = clearingOwner;
+        this.destination = destination;
+        this.leaseOwner = leaseOwner;
+        this.workBounds = workBounds;
     }
 
     private boolean accessible(BlockPos p) {
-        return area.contains(p) && level.hasChunkAt(p) && plots.allowsHarvest(p, clearingOwner);
+        return workBounds.test(p) && area.contains(p) && level.hasChunkAt(p) && plots.allowsHarvest(p, clearingOwner);
     }
 
     private boolean claim(BlockPos p) {
-        return plots.claim(worker.getUUID(), p, level.getGameTime());
+        return plots.claim(leaseOwner, p, level.getGameTime());
     }
 
     private boolean needsLeaves() {
@@ -108,7 +132,7 @@ final class Forestry implements Economy {
     }
 
     void clearTree(boolean plant) {
-        plots.release(worker.getUUID());
+        plots.release(leaseOwner);
         if (plant) TreeSearch.reset(data);
         data.remove("tree");
         data.remove("selectedLeaf");
@@ -228,7 +252,7 @@ final class Forestry implements Economy {
             if (!data.getBooleanOr("replay", false) && worker.tickCount % 4 == 0) worker.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
             if (!removal.ready(timer, workTicks, removal.duration(tool))) return false;
         } else WorkAction.look(worker, data, pos);
-        var result = removal.collect(worker.getInventory(), Block.getDrops(state, level, pos, null, worker, tool),
+        var result = removal.collect(destination, Block.getDrops(state, level, pos, null, worker, tool),
             Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
         if (result == BlockRemoval.Result.FULL) data.putBoolean("full", true);
         if (result != BlockRemoval.Result.REMOVED) return false;

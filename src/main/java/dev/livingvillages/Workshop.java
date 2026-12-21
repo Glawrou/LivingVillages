@@ -7,6 +7,7 @@ import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 final class Workshop implements Economy {
@@ -79,7 +80,7 @@ final class Workshop implements Economy {
     }
 
     private boolean timed(String task, long ticks) {
-        if (level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) {
+        if (Workstations.lumberjack(level.getBlockState(bench))) {
             Activity.set(data, "walking");
             if (!Access.beside(worker, data, bench, area)) return false;
         }
@@ -88,7 +89,8 @@ final class Workshop implements Economy {
 
     private boolean restore(Container inventory, BlockPos pos, boolean table, long ticks) {
         if (!Territory.replaceable(level, pos)) return true;
-        int cost = table ? 4 : 8;
+        if (table) return restoreChoppingBlock(inventory, pos, ticks);
+        int cost = 8;
         var recipe = Recipe.stationPlanks(wood, inventory, cost, data.getIntOr("tier", 0) == 0);
         var plank = recipe.output();
         if (inventory.countItem(plank.asItem()) < cost) {
@@ -96,10 +98,47 @@ final class Workshop implements Economy {
             if (timed("planks", ticks)) recipe.craft(inventory);
             return true;
         }
-        if (table && !Access.reach(worker, data, pos)) return true;
-        if (!timed(table ? "table" : "chest", ticks)) return true;
+        if (!timed("chest", ticks)) return true;
         var stock = new Stock(inventory);
-        if (stock.take(plank, cost)) carryStation(stock, pos, table, ticks);
+        if (stock.take(plank, cost)) carryStation(stock, pos, false, ticks);
+        return true;
+    }
+
+    private boolean restoreChoppingBlock(Container inventory, BlockPos pos, long ticks) {
+        var output = LivingVillages.WORKSTATIONS.chopping.get();
+        var stock = new Stock(inventory);
+        if (stock.take(output, 1)) {
+            if (Access.reach(worker, data, pos) && timed("table", ticks)) {
+                Workstations.remember(data, output.defaultBlockState());
+                carryStation(stock, pos, true, ticks);
+            }
+            return true;
+        }
+        return craftChoppingBlock(inventory, ticks);
+    }
+
+    private boolean craftChoppingBlock(Container inventory, long ticks) {
+        var required = Recipe.professionStations(wood).getFirst();
+        var recipe = OrderSupplies.available(inventory, OrderSupplies.recipes(wood, Recipe.supplies(wood)), required);
+        if (recipe == null) return false;
+        if (timed("craft_" + recipe.output(), ticks)) recipe.craft(inventory);
+        return true;
+    }
+
+    private boolean replaceOldBench(Container stockroom, long ticks) {
+        var replacement = LivingVillages.WORKSTATIONS.chopping.get();
+        var stock = new Stock(stockroom);
+        if (!stock.take(replacement, 1)) return craftChoppingBlock(stockroom, ticks);
+        if (!Access.beside(worker, data, bench, area)) return true;
+        Activity.set(data, "placing_bench");
+        var recovered = new ItemStack(Blocks.CRAFTING_TABLE);
+        boolean stored = stock.add(java.util.List.of(recovered));
+        if (stock.commit(() -> level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)
+            && BlockPlacement.place(worker, data, bench, replacement.defaultBlockState(),
+                Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS, ticks))) {
+            if (!stored) Block.popResource(level, worker.blockPosition(), recovered);
+            sites.bind(bench);
+        }
         return true;
     }
 
@@ -112,7 +151,7 @@ final class Workshop implements Economy {
 
     private void placeCargo(long ticks) {
         var pos = BlockPos.of(data.getLongOr("stationCargo", 0));
-        var state = data.getBooleanOr("cargoTable", false) ? Blocks.CRAFTING_TABLE.defaultBlockState()
+        var state = data.getBooleanOr("cargoTable", false) ? Workstations.lumberjack(data).defaultBlockState()
             : sites.chestState(pos);
         if (BlockPlacement.station(worker, data, pos, state, ticks)) {
             data.remove("stationCargo");
@@ -157,10 +196,10 @@ final class Workshop implements Economy {
         if (data.contains("moving")) return new Rebuild(worker, level, data, chest).advance(buildingTicks);
         var bag = worker.getInventory();
         // Не прерываем рубку ради первого же бревна для верстака или сундука.
-        if ((chest == null || !level.getBlockState(bench).is(Blocks.CRAFTING_TABLE))
+        if ((chest == null || !Workstations.lumberjack(level.getBlockState(bench)))
             && Forestry.unfinishedTrunk(data) && !data.getBooleanOr("full", false)) return false;
         Container all = chest == null ? bag : new CompoundContainer(chest, bag);
-        if (!level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) {
+        if (!Workstations.lumberjack(level.getBlockState(bench))) {
             if (chest != null && !visitStore(false)) return true;
             return restore(all, bench, true, workTicks);
         }
@@ -168,6 +207,7 @@ final class Workshop implements Economy {
             return new Construction(worker, level, data, new net.minecraft.world.SimpleContainer(27)).advance(buildingTicks);
         }
         if (chest == null) return restore(bag, store, false, workTicks);
+        if (level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) return replaceOldBench(all, workTicks);
         boolean full = data.getBooleanOr("full", false);
         var rebuild = new Rebuild(worker, level, data, chest);
         if (data.getIntOr("tier", 0) > 0 && (chest.getContainerSize() < 27 * sites.stores().size()
@@ -201,7 +241,8 @@ final class Workshop implements Economy {
         if (recipe != null) {
             data.putBoolean("crafting", true);
             if (timed("craft_" + recipe.output(), workTicks)) {
-                if (!recipe.craft(chest)) {
+                if (recipe.craft(chest)) OrderSupplies.produced(data, recipe);
+                else {
                     data.remove("crafting");
                     data.putString("blocked", "stock_full");
                 }

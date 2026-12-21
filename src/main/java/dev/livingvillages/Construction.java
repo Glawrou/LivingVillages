@@ -36,19 +36,20 @@ final class Construction {
 
     private static boolean excavatable(Blueprint.Part part, BlockState state) {
         if (part.offset().getY() >= 0 || state.hasBlockEntity() || !state.getFluidState().isEmpty()) return false;
-        return state.is(BlockTags.DIRT) || state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT)
+        return Groundwork.dirtLike(state)
             || state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(BlockTags.BASE_STONE_NETHER)
             || state.is(Tags.BlockItems.ORES.block()) || state.is(Blocks.RAW_COPPER_BLOCK)
             || state.is(Blocks.RAW_IRON_BLOCK) || state.is(Blocks.RAW_GOLD_BLOCK)
             || state.is(Blocks.GRAVEL) || state.is(BlockTags.SAND) || state.is(Blocks.CLAY)
             || state.is(Blocks.SANDSTONE) || state.is(Blocks.RED_SANDSTONE)
             || state.is(Blocks.CALCITE) || state.is(Blocks.DRIPSTONE_BLOCK) || state.is(Blocks.POINTED_DRIPSTONE)
-            || state.is(Blocks.SMOOTH_BASALT) || state.is(Blocks.END_STONE);
+            || state.is(Blocks.SMOOTH_BASALT) || state.is(Blocks.END_STONE) || state.is(Blocks.DIRT_PATH);
     }
 
     private boolean ready() {
         if (Equipment.nextTier(data) != 1) return false;
         for (var item : plan.bill().entrySet()) {
+            if (item.getKey() == Blocks.DIRT.asItem()) continue;
             if (Furnishings.count(supplies, item.getKey()) < item.getValue()) {
                 data.putString("blocked", "missing " + item.getKey());
                 return false;
@@ -61,9 +62,9 @@ final class Construction {
         var occupied = new java.util.HashSet<BlockPos>();
         if (previous != null) {
             for (var part : previous.footprint()) {
-                if (part.state().isAir()) continue;
+                if (part.state().isAir() || part.state().is(Blocks.DIRT_PATH)) continue;
                 var pos = origin.offset(part.offset());
-                if (!level.isLoaded(pos) || !part.matches(level.getBlockState(pos))) {
+                if (!level.isLoaded(pos) || !part.matchesExisting(level.getBlockState(pos))) {
                     data.putString("blocked", "repair " + part.offset());
                     return false;
                 }
@@ -73,14 +74,19 @@ final class Construction {
         for (var part : next.footprint()) {
             var pos = origin.offset(part.offset());
             if (occupied.contains(pos)) continue;
-            if (!level.isLoaded(pos) || !level.getFluidState(pos).isEmpty()
-                || !(SiteClearance.vegetation(level.getBlockState(pos)) || excavatable(part, level.getBlockState(pos)))) {
+            if (!level.isLoaded(pos) || !available(level, pos, part)) {
                 data.putString("blocked", "occupied " + part.offset());
                 return false;
             }
         }
         data.remove("blocked");
         return true;
+    }
+
+    private static boolean available(ServerLevel level, BlockPos pos, Blueprint.Part part) {
+        var current = level.getBlockState(pos);
+        if (part.state().is(Blocks.DIRT_PATH)) return true;
+        return current.getFluidState().isEmpty() && (SiteClearance.vegetation(current) || excavatable(part, current));
     }
 
     boolean advance(long ticks) {
@@ -104,6 +110,7 @@ final class Construction {
                 return true;
             }
             data.putInt("tier", plan.tier());
+            plan.rememberCatalog(data);
             data.remove("grassIndex");
             Plots.of(level).villages().synchronize(level, worker.getUUID(), data);
             data.remove("target");
@@ -118,6 +125,12 @@ final class Construction {
         if (!level.isLoaded(pos)) return data.contains("building");
         boolean building = data.contains("building");
         var current = level.getBlockState(pos);
+        if (part.state().is(Blocks.DIRT_PATH)) {
+            boolean needsWork = Roadwork.canShape(level, pos, current);
+            if (!needsWork || Roadwork.shape(worker, level, data, origin, pos, ticks))
+                data.putInt(building ? "building" : "inspect", index + 1);
+            return building || needsWork;
+        }
         var desired = Furnishings.colored(part.state(), data.getStringOr("villageColor", ""));
         if (part.matches(current) && current.getBlock() != desired.getBlock() && Furnishings.matches(part.state(), current)) {
             if (!level.setBlock(pos, desired.getBlock().withPropertiesOf(current),
@@ -136,9 +149,11 @@ final class Construction {
             return true;
         }
         if (building && part.state().isAir() && data.contains("differential")
-            && (current.is(net.minecraft.world.level.block.Blocks.CHEST) || current.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE))
-            && plan.previous().footprint().contains(new Blueprint.Part(part.offset(), current))
-            && !Upgrade.to(plan).remove().contains(part.offset())) {
+            && (current.is(net.minecraft.world.level.block.Blocks.CHEST) || Workstations.lumberjack(current))
+            && tier > 0 && Blueprint.current(data).footprint().stream()
+                .anyMatch(old -> old.offset().equals(part.offset())
+                    && (old.matches(current) || Workstations.lumberjack(old.state()) && Workstations.lumberjack(current)))
+            && !Upgrade.between(Blueprint.current(data), plan).remove().contains(part.offset())) {
             data.putInt("building", index + 1);
             return true;
         }
@@ -161,6 +176,10 @@ final class Construction {
         }
         var stock = new Stock(supplies);
         if (part.materials().stream().anyMatch(item -> !stock.take(item.getItem(), item.getCount()))) {
+            if (Groundwork.soil(part.state()) && !data.getBooleanOr("replay", false)) {
+                DirtGathering.advance(worker, level, data, Territory.around(origin), origin.offset(4, 0, 4), supplies, ticks);
+                return true;
+            }
             data.putString("blocked", "materials");
             return false;
         }
@@ -169,6 +188,7 @@ final class Construction {
         data.putString("task", building ? "build" : "repair");
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         if (stock.commit(() -> level.getBlockState(pos) == current && BlockPlacement.place(worker, data, pos, desired, flags, ticks))) {
+            if (Groundwork.soil(part.state())) DirtGathering.finish(data);
             if (part.state().getBlock() instanceof net.minecraft.world.level.block.SignBlock) HouseSign.write(level, pos, plan.tier());
             Furnishings.applyBanner(level, pos, data.getStringOr("village", ""));
             data.remove("blocked");

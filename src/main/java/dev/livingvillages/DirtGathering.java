@@ -4,9 +4,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 
 /** Ищет открытый грунт по спирали от центра участка, не загружая чанки и не затрагивая участки. */
 final class DirtGathering {
@@ -29,36 +33,58 @@ final class DirtGathering {
         data.remove("dirtBatch");
         data.remove("dirtScan");
         data.remove("dirtRetry");
+        data.remove("dirtFlat");
+        data.remove("dirtPit");
+        data.remove("dugDirtColumns");
     }
 
     static void advance(Villager worker, ServerLevel level, CompoundTag data, Territory area, long ticks) {
+        advance(worker, level, data, area, PlotLayout.of(data).at(4, 0, 4), worker.getInventory(), ticks);
+    }
+
+    static boolean advance(Villager worker, ServerLevel level, CompoundTag data, Territory area, BlockPos center,
+                        Container destination, long ticks) {
         long now = level.getGameTime();
         if (now < data.getLongOr("dirtRetry", 0)) {
             Activity.set(data, "waiting_dirt");
-            return;
+            return false;
         }
         data.remove("blocked");
         Activity.set(data, "finding_dirt");
+        if (!Territory.enter(worker, level, center)) return false;
         if (!data.contains("dirtSource")) {
-            find(worker, level, data, area);
-            return;
+            find(worker, level, data, area, center);
+            return false;
         }
         var pos = BlockPos.of(data.getLongOr("dirtSource", 0));
         if (!usable(level, data, pos) || now > data.getLongOr("dirtUntil", 0)
             || !Plots.of(level).claim(worker.getUUID(), pos, now)) {
             reset(data);
-            return;
+            return false;
         }
-        if (!DryRoute.approach(worker, level, area, pos)) return;
+        var clearance = new AABB(pos.above());
+        if (!DryRoute.approach(worker, level, area, pos, clearance)) return false;
+        if (!level.getEntitiesOfClass(LivingEntity.class, clearance, LivingEntity::isAlive).isEmpty()) return false;
         var removal = new BlockRemoval(worker, data, pos, level.getBlockState(pos));
-        if (!removal.ready("digDirt", ticks, 2000)) return;
-        var result = removal.excavate(worker.getInventory(), Block.UPDATE_ALL);
+        if (!removal.ready("digDirt", ticks, 2000)) return false;
+        var result = removal.collect(destination, java.util.List.of(new ItemStack(Blocks.DIRT)), Block.UPDATE_ALL);
         if (result == BlockRemoval.Result.FULL) {
             data.putString("blocked", "full");
-            return;
+            return false;
         }
-        if (result == BlockRemoval.Result.REMOVED) data.remove("blocked");
+        if (result == BlockRemoval.Result.REMOVED) {
+            long[] dug = data.getLongArray("dugDirtColumns").orElseGet(() -> new long[0]);
+            dug = java.util.Arrays.copyOf(dug, dug.length + 1);
+            dug[dug.length - 1] = pos.atY(0).asLong();
+            data.putLongArray("dugDirtColumns", dug);
+            data.remove("blocked");
+            if (data.getBooleanOr("dirtFlat", false)) {
+                if (!data.contains("dirtPit")) data.putLong("dirtPit", pos.asLong());
+                data.remove("dirtScan");
+            }
+        }
         reset(data);
+        return result == BlockRemoval.Result.REMOVED;
     }
 
     private static void reset(CompoundTag data) {
@@ -75,7 +101,8 @@ final class DirtGathering {
         if (!level.isLoaded(pos) || !Groundwork.soil(level.getBlockState(pos))
             || !level.getBlockState(pos.below()).isSolidRender()
             || !SiteClearance.vegetation(level.getBlockState(pos.above()))
-            || Plots.of(level).protectedAt(pos)) return false;
+            || Plots.of(level).protectedAt(pos)
+            || !Territory.surface(level, pos.getX(), pos.getZ()).below().equals(pos)) return false;
         for (var side : Direction.Plane.HORIZONTAL) {
             var neighbor = pos.relative(side);
             if (!level.isLoaded(neighbor) || !level.getFluidState(neighbor).isEmpty()) return false;
@@ -83,15 +110,18 @@ final class DirtGathering {
         return true;
     }
 
-    private static void find(Villager worker, ServerLevel level, CompoundTag data, Territory area) {
+    private static void find(Villager worker, ServerLevel level, CompoundTag data, Territory area, BlockPos center) {
         int cursor = data.getIntOr("dirtScan", 0);
-        var center = PlotLayout.of(data).at(4, 0, 4);
+        boolean flat = data.getBooleanOr("dirtFlat", false);
+        long[] dug = data.getLongArray("dugDirtColumns").orElseGet(() -> new long[0]);
+        var pit = data.contains("dirtPit") ? BlockPos.of(data.getLongOr("dirtPit", 0)) : null;
         for (int n = 0; n < 32 && cursor < SIDE * SIDE; n++) {
-            var column = Territory.spiral(center, cursor++);
+            var column = Territory.spiral(pit == null ? center : pit, cursor++);
             if (!area.contains(column) || !level.isLoaded(column)) continue;
             var pos = Territory.surface(level, column.getX(), column.getZ()).below();
             if (Math.abs(pos.getY() - center.getY()) > 6 || !usable(level, data, pos)) continue;
-            var path = DryRoute.to(worker, level, area, pos);
+            if (alreadyDug(dug, pos) || !suitableHeight(level, pos, flat, pit, dug)) continue;
+            var path = DryRoute.to(worker, level, area, pos, new AABB(pos.above()));
             if (path != null && Plots.of(level).claim(worker.getUUID(), pos, level.getGameTime())) {
                 data.putLong("dirtSource", pos.asLong());
                 data.putLong("dirtUntil", level.getGameTime() + 600);
@@ -102,9 +132,35 @@ final class DirtGathering {
         if (cursor >= SIDE * SIDE) {
             data.remove("dirtScan");
             if (!data.contains("dirtSource")) {
+                if (!flat) {
+                    data.putBoolean("dirtFlat", true);
+                    return;
+                }
+                data.remove("dirtFlat");
+                data.remove("dirtPit");
                 data.putLong("dirtRetry", level.getGameTime() + 200);
                 data.putString("blocked", "no reachable dirt");
             }
         } else data.putInt("dirtScan", cursor);
+    }
+
+    private static boolean alreadyDug(long[] dug, BlockPos pos) {
+        long key = pos.atY(0).asLong();
+        return java.util.Arrays.stream(dug).anyMatch(column -> column == key);
+    }
+
+    private static boolean suitableHeight(ServerLevel level, BlockPos pos, boolean flat, BlockPos pit, long[] dug) {
+        if (pit != null && pit.getY() != pos.getY()) return false;
+        int loweredEdges = 0;
+        int maxDrop = 0;
+        for (var side : Direction.Plane.HORIZONTAL) {
+            var adjacent = pos.relative(side);
+            int height = Territory.surface(level, adjacent.getX(), adjacent.getZ()).getY() - 1;
+            int drop = pos.getY() - height;
+            if (drop < 0 || flat && drop != 0 && (pit == null || drop != 1 || !alreadyDug(dug, adjacent))) return false;
+            if (drop > 0) loweredEdges++;
+            maxDrop = Math.max(maxDrop, drop);
+        }
+        return flat ? pit == null || loweredEdges > 0 : loweredEdges >= 2 || maxDrop >= 2;
     }
 }

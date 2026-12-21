@@ -22,6 +22,9 @@ final class WorkerRendering {
 
     private static void capture(Villager entity, VillagerRenderState state) {
         if (!Worker.matches(entity)) return;
+        var gesture = ResidentGestures.angles(entity, state.partialTick);
+        state.xRot += gesture.pitch();
+        state.yRot += gesture.yaw();
         if (LivingVillages.archer(entity)) {
             state.villagerData = entity.getVillagerData().withProfession(entity.registryAccess(),
                 net.minecraft.world.entity.npc.villager.VillagerProfession.FLETCHER);
@@ -55,7 +58,7 @@ final class WorkerRendering {
             case "sleeping", "resting", "walking", "idle", "greeting" -> true;
             default -> false;
         };
-        if (folded && WorkDisplay.visible(entity).isEmpty() && !entity.isUsingItem()) {
+        if (folded && entity.getMainHandItem().isEmpty() && WorkDisplay.visible(entity).isEmpty() && !entity.isUsingItem()) {
             state.heldItem.clear();
             return;
         }

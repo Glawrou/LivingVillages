@@ -1,0 +1,26 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#wood",
+    "wood": "minecraft:block/spruce_planks",
+    "bark": "minecraft:block/stripped_spruce_log",
+    "grain": "minecraft:block/stripped_oak_log_top",
+    "end": "minecraft:block/spruce_log_top",
+    "rim": "minecraft:block/stripped_oak_log",
+    "dark": "minecraft:block/dark_oak_planks",
+    "tool": "minecraft:block/oak_planks",
+    "details": "minecraft:block/birch_planks"
+  },
+  "elements": [
+    {"from": [0, 0, 1], "to": [12, 2, 15], "faces": {"north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#rim"}, "down": {"texture": "#rim"}}},
+    {"from": [1, 2, 2], "to": [11, 8, 14], "faces": {"north": {"texture": "#bark"}, "south": {"texture": "#bark"}, "east": {"texture": "#bark"}, "west": {"texture": "#bark"}}},
+    {"from": [0, 8, 1], "to": [12, 10, 15], "faces": {"north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#rim"}, "down": {"texture": "#rim"}}},
+    {"from": [0, 10, 1], "to": [11, 13, 15], "faces": {"north": {"texture": "#bark"}, "south": {"texture": "#bark"}, "east": {"texture": "#bark"}, "west": {"texture": "#bark"}, "up": {"texture": "#grain"}, "down": {"texture": "#bark"}}},
+    {"from": [10, 1, 5], "to": [16, 6, 15], "faces": {"north": {"texture": "#end"}, "south": {"texture": "#end"}, "east": {"texture": "#bark"}, "west": {"texture": "#bark"}, "up": {"texture": "#bark"}, "down": {"texture": "#bark"}}},
+    {"from": [10, 6, 6], "to": [15, 11, 14], "faces": {"north": {"texture": "#end"}, "south": {"texture": "#end"}, "east": {"texture": "#wood"}, "west": {"texture": "#wood"}, "up": {"texture": "#wood"}, "down": {"texture": "#wood"}}},
+    {"from": [4, 17, 7.375], "to": [15, 19, 8.625], "rotation": {"origin": [5, 17, 8], "axis": "z", "angle": 22.5}, "faces": {"north": {"texture": "#wood"}, "south": {"texture": "#wood"}, "east": {"texture": "#end"}, "up": {"texture": "#wood"}, "down": {"texture": "#wood"}}},
+    {"from": [3, 13, 7], "to": [7, 18, 9], "faces": {"north": {"texture": "#tool"}, "south": {"texture": "#tool"}, "east": {"texture": "#tool"}, "west": {"texture": "#tool"}, "up": {"texture": "#tool"}, "down": {"texture": "#tool"}}},
+    {"from": [2, 13, 7], "to": [3, 17, 9], "faces": {"north": {"texture": "#tool"}, "south": {"texture": "#tool"}, "west": {"texture": "#tool"}, "up": {"texture": "#tool"}}},
+    {"from": [3.25, 18, 7.125], "to": [5.25, 19.75, 8.875], "faces": {"north": {"texture": "#dark"}, "south": {"texture": "#dark"}, "east": {"texture": "#dark"}, "west": {"texture": "#dark"}, "up": {"texture": "#end"}}}
+  ]
+}

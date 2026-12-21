@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "livingvillages:block/miner_workbench"
+    },
+    "facing=east": {
+      "model": "livingvillages:block/miner_workbench",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "livingvillages:block/miner_workbench",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "livingvillages:block/miner_workbench",
+      "y": 270
+    }
+  }
+}

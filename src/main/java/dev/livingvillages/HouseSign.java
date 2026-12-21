@@ -14,11 +14,10 @@ final class HouseSign {
     }
 
     private static SignText text(int tier, boolean hanging, Trade trade) {
+        String key = trade == null ? "livingvillages.house" : "livingvillages.house." + trade.id();
         List<Component> lines = List.of(
-            hanging ? Component.translatable("livingvillages.house.top") : Component.empty(),
-            Component.translatable(trade == null
-                ? (hanging ? "livingvillages.house.bottom" : "livingvillages.house.name")
-                : "livingvillages.house." + trade.id()),
+            hanging ? Component.translatable(key + ".top") : Component.empty(),
+            Component.translatable(hanging ? key + ".bottom" : trade == null ? key + ".name" : key),
             Component.translatable("livingvillages.house.level", tier), Component.empty());
         return new SignText(lines, lines, DyeColor.BLACK, false);
     }
@@ -29,7 +28,10 @@ final class HouseSign {
 
     static void write(ServerLevel level, BlockPos pos, int tier, Trade trade) {
         if (level.getBlockEntity(pos) instanceof SignBlockEntity sign) {
-            sign.setText(text(tier, sign instanceof HangingSignBlockEntity, trade), SignTextSlot.FRONT);
+            boolean hanging = sign instanceof HangingSignBlockEntity;
+            var labels = text(tier, hanging, trade);
+            sign.setText(labels, SignTextSlot.FRONT);
+            if (hanging) sign.setText(labels, SignTextSlot.BACK);
         }
     }
 }

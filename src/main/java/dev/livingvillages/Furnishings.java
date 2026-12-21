@@ -6,6 +6,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.WallBannerBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -23,7 +24,7 @@ final class Furnishings {
 
     static boolean accepts(Item required, ItemStack stack) {
         var tag = family(required);
-        return tag == null ? stack.is(required) : stack.is(tag);
+        return tag == null ? stack.is(required) : stack.is(tag) && (tag != ItemTags.BEDS || !stack.is(Items.STRAW_BED));
     }
 
     static int count(Container container, Item required) {
@@ -47,7 +48,8 @@ final class Furnishings {
 
     static boolean matches(BlockState plan, BlockState actual) {
         var tag = family(plan.getBlock().asItem());
-        return tag != null && actual.getBlock().asItem().builtInRegistryHolder().is(tag);
+        var item = actual.getBlock().asItem();
+        return tag != null && item.builtInRegistryHolder().is(tag) && (tag != ItemTags.BEDS || item != Items.STRAW_BED);
     }
 
     static void applyBanner(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos, String village) {

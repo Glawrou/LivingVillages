@@ -2,6 +2,7 @@ package dev.livingvillages;
 
 import com.google.common.collect.ImmutableSet;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
@@ -10,8 +11,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.ComposterBlock;
-import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -23,21 +23,20 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 public final class LivingVillages {
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks("livingvillages");
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems("livingvillages");
+    static final Workstations WORKSTATIONS = new Workstations(BLOCKS, ITEMS);
     private static final net.neoforged.neoforge.registries.DeferredBlock<GuardPost> POST = BLOCKS.registerBlock("guard_post", GuardPost::new,
         () -> net.minecraft.world.level.block.state.BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS));
-    private static final net.neoforged.neoforge.registries.DeferredBlock<ComposterBlock> FIELD_COMPOSTER =
-        BLOCKS.registerBlock("field_composter", ComposterBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.COMPOSTER));
-
-    static {
-        ITEMS.registerSimpleBlockItem(POST);
-        ITEMS.registerSimpleBlockItem(FIELD_COMPOSTER);
-    }
     private static final DeferredRegister<PoiType> SITES =
         DeferredRegister.create(Registries.POINT_OF_INTEREST_TYPE, "livingvillages");
     private static final DeferredRegister<VillagerProfession> JOBS =
         DeferredRegister.create(Registries.VILLAGER_PROFESSION, "livingvillages");
+    private static final DeferredHolder<PoiType, PoiType> CHOPPING = site("chopping_block", WORKSTATIONS.chopping::get);
+    private static final DeferredHolder<PoiType, PoiType> WHEAT_MORTAR = site("wheat_mortar", WORKSTATIONS.wheat::get);
+    private static final DeferredHolder<PoiType, PoiType> MINER_BENCH = site("miner_workbench", WORKSTATIONS.miner::get);
+    private static final DeferredHolder<PoiType, PoiType> OLD_WORKBENCH = site("workbench", () -> Blocks.CRAFTING_TABLE);
+    private static final DeferredHolder<PoiType, PoiType> OLD_FURNACE = site("furnace", () -> Blocks.FURNACE);
     private static final DeferredHolder<VillagerProfession, VillagerProfession> JOB =
-        registerJob("lumberjack", "workbench", () -> Blocks.CRAFTING_TABLE);
+        registerJob("lumberjack", OLD_WORKBENCH, CHOPPING);
 
     private static final DeferredHolder<VillagerProfession, VillagerProfession> ARCHER = JOBS.register("archer",
         () -> new VillagerProfession(Component.translatable("profession.livingvillages.archer"),
@@ -48,22 +47,44 @@ public final class LivingVillages {
         new java.util.EnumMap<>(Trade.class);
 
     static {
-        for (var trade : Trade.values()) {
-            TRADES.put(trade, registerJob(trade.id(), trade.workSiteId(), trade::station));
-        }
+        ITEMS.registerSimpleBlockItem(POST);
+        var oldComposter = Identifier.parse("livingvillages:field_composter");
+        BLOCKS.addAlias(oldComposter, Identifier.withDefaultNamespace("composter"));
+        ITEMS.addAlias(oldComposter, Identifier.withDefaultNamespace("composter"));
+        SITES.addAlias(oldComposter, PoiTypes.FARMER.identifier());
+        TRADES.put(Trade.MINER, registerJob(Trade.MINER.id(), OLD_FURNACE, MINER_BENCH));
+        TRADES.put(Trade.WHEAT_FARMER, JOBS.register(Trade.WHEAT_FARMER.id(),
+            () -> new VillagerProfession(Component.translatable("profession.livingvillages.wheat_farmer"),
+                site -> composterJob(site) || site.is(WHEAT_MORTAR.key()), site -> site.is(WHEAT_MORTAR.key()),
+                ImmutableSet.of(), ImmutableSet.of(), null, Int2ObjectMap.ofEntries())));
     }
 
-    private static DeferredHolder<VillagerProfession, VillagerProfession> registerJob(
-            String profession, String stationName, java.util.function.Supplier<Block> station) {
-        var type = SITES.register(stationName,
+    private static DeferredHolder<PoiType, PoiType> site(String name, java.util.function.Supplier<Block> station) {
+        return SITES.register(name,
             () -> new PoiType(Set.copyOf(station.get().getStateDefinition().getPossibleStates()), 1, 1));
+    }
+
+    private static DeferredHolder<VillagerProfession, VillagerProfession> registerJob(String profession,
+            DeferredHolder<PoiType, PoiType> legacy, DeferredHolder<PoiType, PoiType> current) {
+        java.util.function.Predicate<Holder<PoiType>> workstation = site -> site.is(legacy.key()) || site.is(current.key());
         return JOBS.register(profession, () -> new VillagerProfession(
             Component.translatable("profession.livingvillages." + profession),
-            site -> site.is(type.key()), site -> site.is(type.key()),
+            workstation, site -> site.is(current.key()),
             ImmutableSet.of(), ImmutableSet.of(), null, Int2ObjectMap.ofEntries()));
     }
 
-    static Block fieldComposter() { return FIELD_COMPOSTER.get(); }
+    static boolean composterJob(Holder<PoiType> site) {
+        return site.is(PoiTypes.FARMER);
+    }
+
+    static boolean obsoleteJobSite(Holder<PoiType> site) {
+        return composterJob(site) || site.is(OLD_WORKBENCH.key()) || site.is(OLD_FURNACE.key());
+    }
+
+    static void appoint(Villager resident, Trade trade) {
+        var job = TRADES.get(trade);
+        resident.setVillagerData(resident.getVillagerData().withProfession(resident.registryAccess(), job.key()));
+    }
 
     static Trade trade(Villager villager) {
         for (var entry : TRADES.entrySet()) {
@@ -98,7 +119,9 @@ public final class LivingVillages {
     private static void creativeTab(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
             event.accept(POST.get());
-            event.accept(FIELD_COMPOSTER.get());
+            event.accept(WORKSTATIONS.chopping.get());
+            event.accept(WORKSTATIONS.wheat.get());
+            event.accept(WORKSTATIONS.miner.get());
         }
     }
 

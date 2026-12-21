@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -24,6 +25,8 @@ final class TradeHouseWork {
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
     private final ServerLevel level;
     private final Villager owner;
+    private final UUID plotId;
+    private final PersonalStorage storage;
     private final Villager builder;
     private final CompoundTag resident;
     private final CompoundTag action;
@@ -33,14 +36,25 @@ final class TradeHouseWork {
     private final TradeCargo cargo;
 
     TradeHouseWork(ServerLevel level, Villager owner, Villager builder, CompoundTag project) {
+        this(level, owner, owner.getUUID(), Worker.state(owner, level), builder, project);
+    }
+
+    TradeHouseWork(ServerLevel level, TradePlots.Project order, Villager builder) {
+        this(level, null, order.id(), order.data(), builder, order.work());
+    }
+
+    private TradeHouseWork(ServerLevel level, Villager owner, UUID plotId, CompoundTag data,
+            Villager builder, CompoundTag project) {
         this.level = level;
         this.owner = owner;
+        this.plotId = plotId;
+        storage = new PersonalStorage(level, plotId);
         this.builder = builder;
         this.project = project;
-        resident = Worker.state(owner, level);
+        resident = data;
         action = Worker.state(builder, level);
         origin = BlockPos.of(resident.getLongOr("plot", 0));
-        plan = Blueprint.series(resident).at(project.getIntOr("target", 1));
+        plan = Blueprint.series(resident).tradeTarget(project.getIntOr("target", 1));
         cargo = new TradeCargo(level, project);
     }
 
@@ -74,6 +88,7 @@ final class TradeHouseWork {
         var cost = new HashMap<Item, Integer>();
         for (var part : place) for (var stack : part.materials()) cost.merge(stack.getItem(), stack.getCount(), Integer::sum);
         for (var part : remove) for (var stack : part.materials()) cost.merge(stack.getItem(), -stack.getCount(), Integer::sum);
+        cost.remove(Blocks.DIRT.asItem());
         cost.values().removeIf(count -> count <= 0);
         return new Changes(List.copyOf(remove), List.copyOf(place), Map.copyOf(cost));
     }
@@ -83,29 +98,52 @@ final class TradeHouseWork {
         return planChanges(tier == 0 ? null : Blueprint.series(resident).at(tier), plan);
     }
 
-    private Map<Item, Integer> missing(Changes changes) {
+    private Map<Item, Integer> missing(Map<Item, Integer> cost) {
         var missing = new HashMap<Item, Integer>();
-        for (var entry : changes.cost().entrySet()) {
+        for (var entry : cost.entrySet()) {
             int remaining = entry.getValue() - Furnishings.count(cargo, entry.getKey());
             if (remaining > 0) missing.put(entry.getKey(), remaining);
         }
         return missing;
     }
 
-    boolean canFund() {
-        if (project.contains("phase")) return true;
+    boolean canFund(Map<Item, Integer> demand) {
         var changes = changes();
-        if (!canStart(changes)) return false;
-        var needed = missing(changes);
+        var phase = project.getStringOr("phase", "");
+        if (phase.isEmpty() && !canStart(changes, project.getIntOr("from", 0) == 0)) {
+            resident.putString("blocked", "site not ready");
+            return false;
+        }
+        var needed = missing(phase.isEmpty() ? changes.cost() : currentPlacementCost(changes, phase));
         var bag = builder.getInventory();
         needed.replaceAll((item, count) -> count - Furnishings.count(bag, item));
         needed.values().removeIf(count -> count <= 0);
-        if (needed.isEmpty()) return true;
         for (var source : sources(needed)) {
             var stack = new ItemStack(source.item());
             needed.replaceAll((item, count) -> Furnishings.accepts(item, stack) ? count - source.count() : count);
         }
-        return needed.values().stream().allMatch(count -> count <= 0);
+        needed.values().removeIf(count -> count <= 0);
+        if (!needed.isEmpty()) {
+            needed.forEach((item, count) -> demand.merge(item, count, Math::max));
+            resident.putString("blocked", "missing " + needed.keySet().iterator().next());
+        } else resident.remove("blocked");
+        return needed.isEmpty();
+    }
+
+    private Map<Item, Integer> currentPlacementCost(Changes changes, String phase) {
+        int cursor = project.getIntOr("cursor", 0);
+        if (!phase.equals("place") || cursor >= changes.place().size()) return Map.of();
+        var part = changes.place().get(cursor);
+        var pos = origin.offset(part.offset());
+        if (!level.isLoaded(pos) || Groundwork.soil(part.state()) || part.matches(level.getBlockState(pos)))
+            return Map.of();
+        var cost = new HashMap<Item, Integer>();
+        for (var stack : part.materials()) cost.merge(stack.getItem(), stack.getCount(), Integer::sum);
+        return cost;
+    }
+
+    boolean siteReady() {
+        return canStart(changes(), true);
     }
 
     private List<VillageStock.Source> sources(Map<Item, Integer> needed) {
@@ -115,8 +153,8 @@ final class TradeHouseWork {
             pos -> pos.distSqr(origin) <= 64 * 64);
     }
 
-    private boolean gather(Changes changes) {
-        var needed = missing(changes);
+    private boolean gather(Map<Item, Integer> cost) {
+        var needed = missing(cost);
         if (needed.isEmpty()) return true;
         var bag = builder.getInventory();
         for (int i = 0; i < bag.getContainerSize(); i++) {
@@ -158,9 +196,27 @@ final class TradeHouseWork {
     boolean advance() {
         var changes = changes();
         String phase = project.getStringOr("phase", "");
+        if (!project.getBooleanOr("professionStation", false)) {
+            if (phase.equals("remove") || phase.equals("place")) project.putInt("cursor", 0);
+            project.putBoolean("professionStation", true);
+        }
+        if (!project.getBooleanOr("surfaceSoil", false)) {
+            if (phase.equals("remove") || phase.equals("place")) project.putInt("cursor", 0);
+            project.putBoolean("surfaceSoil", true);
+        }
         if (phase.isEmpty()) {
-            if (!gather(changes)) return false;
-            if (!canStart(changes)) {
+            if (!gather(changes.cost())) return false;
+            boolean newHouse = project.getIntOr("from", 0) == 0;
+            if (!canStart(changes, newHouse)) {
+                defer();
+                return false;
+            }
+            phase = newHouse ? "trees" : "remove";
+            project.putString("phase", phase);
+        }
+        if (phase.equals("trees")) {
+            if (!clearSite()) return false;
+            if (!canStart(changes, false)) {
                 defer();
                 return false;
             }
@@ -173,9 +229,15 @@ final class TradeHouseWork {
                 if (remove(changes.remove().get(cursor))) project.putInt("cursor", cursor + 1);
                 return false;
             }
-            project.putString("phase", "place");
+            project.putString("phase", "soil");
             project.putInt("cursor", 0);
             cursor = 0;
+            phase = "soil";
+        }
+        if (phase.equals("soil")) {
+            if (!gatherDirt(changes.place())) return false;
+            DirtGathering.finish(action);
+            project.putString("phase", "place");
         }
         if (cursor < changes.place().size()) {
             if (place(changes.place().get(cursor))) project.putInt("cursor", cursor + 1);
@@ -184,46 +246,119 @@ final class TradeHouseWork {
         return finish();
     }
 
+    private boolean gatherDirt(List<Blueprint.Part> parts) {
+        int needed = 0;
+        for (var part : parts) {
+            if (!Groundwork.soil(part.state())) continue;
+            var pos = origin.offset(part.offset());
+            if (!level.isLoaded(pos)) return false;
+            if (!part.matches(level.getBlockState(pos))) needed++;
+        }
+        if (cargo.countItem(Blocks.DIRT.asItem()) >= needed) return true;
+        var center = center();
+        if (DirtGathering.advance(builder, level, action, Territory.around(center), center, cargo, 100)) cargo.save();
+        return false;
+    }
+
     private void defer() { project.putLong("retry", level.getGameTime() + 80); }
 
-    private boolean canStart(Changes changes) {
+    private BlockPos center() {
+        int half = plan.trade().width() / 2;
+        return origin.offset(half, 0, half);
+    }
+
+    private boolean clearSite() {
+        var center = center();
+        var area = Territory.around(center);
+        var plots = Plots.of(level);
+        var ownerId = plotId;
+        if (plots.tradePlots().home(ownerId) == null) return false;
+        if (!project.contains("clearing")) {
+            var roots = SiteTrees.roots(level, SiteTrees.Bounds.square(origin, plan.trade().width()), center, ownerId);
+            if (roots.isEmpty()) return true;
+            var clearing = new CompoundTag();
+            clearing.putLongArray("roots", roots.stream().mapToLong(BlockPos::asLong).toArray());
+            clearing.put("work", new CompoundTag());
+            project.put("clearing", clearing);
+            plots.finishSurvey(builder.getUUID());
+        }
+        if (!Territory.enter(builder, level, center)) return false;
+        var clearing = project.getCompoundOrEmpty("clearing");
+        var work = clearing.getCompoundOrEmpty("work");
+        if (action.contains("axe")) work.putInt("axe", action.getIntOr("axe", -1));
+        else work.remove("axe");
+        Activity.set(work, "searching_trees");
+        var forest = new Forestry(builder, level, work, area, plan.wood(), ownerId, cargo);
+        var result = PlotClearing.advanceRoots(builder, level, work, clearing, area, forest, ownerId);
+        Activity.set(action, Activity.action(work));
+        if (result == PlotClearing.Step.HARVESTED) {
+            cargo.save();
+            return false;
+        }
+        if (result == PlotClearing.Step.WORKING) return false;
+        project.remove("clearing");
+        if (result == PlotClearing.Step.DONE) return true;
+        forest.clearTree(false);
+        defer();
+        return false;
+    }
+
+    private boolean canStart(Changes changes, boolean allowTrees) {
         var replacements = new java.util.HashSet<BlockPos>();
         for (var part : changes.remove()) {
             var pos = origin.offset(part.offset());
-            if (!level.isLoaded(pos) || !part.matches(level.getBlockState(pos))) return false;
+            if (!level.isLoaded(pos)) return false;
+            var state = level.getBlockState(pos);
+            if (!part.matchesExisting(state) && !alreadyUpdated(part, state)) return false;
             replacements.add(pos);
         }
         for (var part : changes.place()) {
             var pos = origin.offset(part.offset());
             if (!level.isLoaded(pos)) return false;
-            if (replacements.contains(pos)) continue;
+            if (replacements.contains(pos) || part.state().is(Blocks.DIRT_PATH)) continue;
             var state = level.getBlockState(pos);
-            if (!part.matches(state) && !canClear(part, state) && !Territory.replaceable(level, pos)) return false;
+            if (part.matches(state) || needsStationReplacement(part, state)
+                || canClear(part, state) || Territory.replaceable(level, pos)) continue;
+            if (!allowTrees || !SiteTrees.clearableLog(level, pos, Territory.around(center()),
+                SiteTrees.Bounds.square(origin, plan.trade().width()), plotId)) return false;
         }
         return true;
     }
 
     private boolean canClear(Blueprint.Part part, BlockState state) {
-        return part.offset().getY() < 0 && !state.hasBlockEntity() && state.getFluidState().isEmpty()
-            && (state.is(BlockTags.DIRT) || state.is(BlockTags.SAND) || state.is(Blocks.DIRT_PATH)
-                || part.state().isAir() && state.is(BlockTags.BASE_STONE_OVERWORLD));
+        return part.offset().getY() <= 0 && !state.hasBlockEntity() && state.getFluidState().isEmpty()
+            && (Groundwork.dirtLike(state) || state.is(BlockTags.SAND) || state.is(Blocks.DIRT_PATH)
+                || part.offset().getY() < 0 && part.state().isAir() && state.is(BlockTags.BASE_STONE_OVERWORLD));
+    }
+
+    private boolean needsStationReplacement(Blueprint.Part part, BlockState state) {
+        return part.equals(plan.table()) && state.is(plan.trade().legacyStation());
+    }
+
+    private boolean alreadyUpdated(Blueprint.Part part, BlockState state) {
+        return part.offset().equals(plan.table().offset()) && part.state().is(plan.trade().legacyStation())
+            && plan.table().matches(state);
     }
 
     private boolean workAt(BlockPos pos) {
-        return Territory.enter(builder, level, pos) && Territory.around(pos).approachBlock(builder, origin, pos);
+        return workAt(pos, null);
+    }
+
+    private boolean workAt(BlockPos pos, AABB clearance) {
+        return Territory.enter(builder, level, pos) && Territory.around(pos).approachBlock(builder, origin, pos, clearance);
     }
 
     private boolean remove(Blueprint.Part part) {
         var pos = origin.offset(part.offset());
         if (!level.isLoaded(pos)) return false;
         var state = level.getBlockState(pos);
-        if (state.isAir()) return true;
-        if (!part.matches(state)) {
+        if (state.isAir() || alreadyUpdated(part, state)) return true;
+        if (!part.matchesExisting(state)) {
             defer();
             return false;
         }
         if (!workAt(pos)) return false;
-        if (new PersonalStorage(level, owner).inUse(pos)) return false;
+        if (storage.inUse(pos)) return false;
         Activity.set(action, "dismantling");
         var removal = new BlockRemoval(builder, action, pos, state);
         if (!removal.ready("tradeBreak", 100, 2000)) return false;
@@ -243,14 +378,20 @@ final class TradeHouseWork {
         if (!level.isLoaded(pos)) return false;
         var state = level.getBlockState(pos);
         if (part.matches(state)) return true;
-        if (!workAt(pos)) return false;
-        Activity.set(action, "building");
-        if (part.state().is(Blocks.DIRT_PATH) && (state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK))) {
-            return level.getBlockState(pos.above()).isAir()
-                && BlockPlacement.place(builder, action, pos, part.state(), FLAGS, 100);
+        if (needsStationReplacement(part, state)) {
+            remove(new Blueprint.Part(part.offset(), state));
+            return false;
         }
-        if (canClear(part, state)) {
-            if (!level.getEntitiesOfClass(LivingEntity.class, new AABB(pos.above()), LivingEntity::isAlive).isEmpty()) return false;
+        if (part.state().is(Blocks.DIRT_PATH)) return Roadwork.shape(builder, level, action, origin, pos, 100);
+        if (Groundwork.soil(part.state()) && cargo.countItem(Blocks.DIRT.asItem()) == 0) {
+            gatherDirt(List.of(part));
+            return false;
+        }
+        var clearance = canClear(part, state) ? new AABB(pos.above()) : null;
+        if (!workAt(pos, clearance)) return false;
+        Activity.set(action, "building");
+        if (clearance != null) {
+            if (!level.getEntitiesOfClass(LivingEntity.class, clearance, LivingEntity::isAlive).isEmpty()) return false;
             var removal = new BlockRemoval(builder, action, pos, state);
             if (removal.ready("tradeBreak", 100, removal.duration(ItemStack.EMPTY))
                 && removal.excavate(cargo, FLAGS) == BlockRemoval.Result.REMOVED) {
@@ -267,16 +408,15 @@ final class TradeHouseWork {
         var stock = new Stock(cargo);
         for (var stack : part.materials()) {
             if (!stock.take(stack.getItem(), stack.getCount())) {
-                var more = new Changes(List.of(), List.of(), Map.of(stack.getItem(), stack.getCount()));
-                gather(more);
+                gather(Map.of(stack.getItem(), stack.getCount()));
                 return false;
             }
         }
         var desired = Furnishings.colored(part.state(), resident.getStringOr("villageColor", ""));
         if (!stock.commit(() -> level.getBlockState(pos) == state
             && BlockPlacement.place(builder, action, pos, desired, FLAGS, 100))) return false;
-        if (desired.is(Blocks.CHEST)) new PersonalStorage(level, owner).mark(pos);
-        if (part.equals(plan.table())) Workplace.bind(owner, level, resident, pos);
+        if (desired.is(Blocks.CHEST)) storage.mark(pos);
+        if (part.equals(plan.table()) && owner != null) Workplace.bind(owner, level, resident, pos);
         if (desired.getBlock() instanceof SignBlock) HouseSign.write(level, pos, plan.tier(), plan.trade());
         Furnishings.applyBanner(level, pos, resident.getStringOr("village", ""));
         cargo.save();
@@ -284,7 +424,6 @@ final class TradeHouseWork {
     }
 
     private boolean finish() {
-        var storage = new PersonalStorage(level, owner);
         for (var part : plan.chests()) {
             var box = storage.at(origin.offset(part.offset()));
             if (box == null) return false;
@@ -298,9 +437,13 @@ final class TradeHouseWork {
                 HouseSign.write(level, origin.offset(part.offset()), plan.tier(), plan.trade());
         }
         resident.putInt("tier", plan.tier());
-        Workplace.bind(owner, level, resident, origin.offset(plan.table().offset()));
+        resident.putBoolean("woodenTradeStation", true);
+        plan.rememberCatalog(resident);
+        var station = origin.offset(plan.table().offset());
+        resident.putLong("bench", station.asLong());
         if (!plan.beds().isEmpty()) resident.putLong("assignedBed", origin.offset(plan.beds().getFirst()).asLong());
-        Plots.of(level).villages().registerTradeHouse(origin, resident, owner.getUUID());
+        Plots.of(level).villages().registerTradeHouse(origin, resident, owner == null ? null : plotId);
+        if (owner != null) Workplace.bind(owner, level, resident, station);
         return true;
     }
 }

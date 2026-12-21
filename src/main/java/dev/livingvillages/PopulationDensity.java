@@ -9,7 +9,8 @@ final class PopulationDensity {
     static final int MAX = 64;
     private final BlockPos center;
     private final BlockPos corner;
-    private final List<BlockPos> buildings = new ArrayList<>();
+    private record Building(BlockPos origin, int width) {}
+    private final List<Building> buildings = new ArrayList<>();
 
     PopulationDensity(BlockPos center) {
         this.center = center;
@@ -19,7 +20,7 @@ final class PopulationDensity {
     BlockPos center() { return center; }
     BlockPos corner() { return corner; }
 
-    void add(BlockPos origin) { buildings.add(origin); }
+    void add(BlockPos origin, int width) { buildings.add(new Building(origin, width)); }
 
     static BlockPos midpoint(BlockPos origin) {
         return origin.offset(PlotLayout.CENTER, 0, PlotLayout.CENTER);
@@ -33,8 +34,8 @@ final class PopulationDensity {
     int at(int x, int z) {
         int value = contribution(corner, 16, MAX, x, z);
         if (value == MAX) return MAX;
-        for (var origin : buildings) {
-            value += contribution(origin, PlotLayout.SIZE, 16, x, z);
+        for (var building : buildings) {
+            value += contribution(building.origin(), building.width(), 16, x, z);
             if (value >= MAX) return MAX;
         }
         return value;

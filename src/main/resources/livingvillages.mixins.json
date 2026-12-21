@@ -1,7 +1,7 @@
 {
   "required": true,
   "package": "dev.livingvillages.mixin",
-  "mixins": ["VillagerMixin", "SleepCollisionMixin", "WorkerPathMixin", "ClimbingMixin", "TerrainChangeMixin", "ChestChangeMixin"],
-  "client": ["VillagerModelMixin", "LumberjackOutfitMixin"],
+  "mixins": ["VillagerMixin", "SleepCollisionMixin", "StrawBedWakeMixin", "WorkerPathMixin", "ClimbingMixin", "TerrainChangeMixin", "ChestChangeMixin"],
+  "client": ["VillagerModelMixin", "VillagerOutfitMixin", "HouseSignTextMixin", "HouseSignRendererMixin"],
   "injectors": {"defaultRequire": 1}
 }

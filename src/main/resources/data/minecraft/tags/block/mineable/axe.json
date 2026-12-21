@@ -1,1 +1,7 @@
-{"values":["livingvillages:field_composter"]}
+{
+  "values": [
+    "livingvillages:chopping_block",
+    "livingvillages:wheat_mortar",
+    "livingvillages:miner_workbench"
+  ]
+}

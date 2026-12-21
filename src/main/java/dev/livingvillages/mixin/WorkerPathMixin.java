@@ -71,8 +71,7 @@ abstract class WorkerPathMixin extends NodeEvaluator {
         count = CreeperAvoidance.filter(v, pos, neighbors, count);
         for (int i = 0; i < count; i++) {
             var node = neighbors[i];
-            if (node.type == PathType.WALKABLE && node.costMalus >= 0)
-                node.costMalus = Math.max(node.costMalus, Worker.walkingCost(level, node.asBlockPos()));
+            if (node.costMalus >= 0) node.costMalus = Math.max(node.costMalus, Worker.walkingCost(level, node));
         }
         result.setReturnValue(dev.livingvillages.ConstructionSite.filter(v, level, pos, neighbors, count));
     }

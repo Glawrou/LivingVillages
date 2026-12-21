@@ -19,6 +19,18 @@ record WheatField(Villager worker, ServerLevel level, CompoundTag data, BlockPos
     private static final int WIDTH = 9;
     private static final int CELLS = WIDTH * WIDTH;
 
+    static boolean suitable(ServerLevel level, BlockPos corner) {
+        for (int z = 3; z < 3 + WIDTH; z++) {
+            for (int x = 3; x < 3 + WIDTH; x++) {
+                var pos = corner.offset(x, 0, z);
+                if (!level.isLoaded(pos) || !level.getBlockState(pos).getFluidState().isEmpty()
+                    || Math.abs(Territory.surface(level, pos.getX(), pos.getZ()).getY() - pos.getY()) > 1
+                    || !Groundwork.dirtLike(level.getBlockState(pos.below(2)))) return false;
+            }
+        }
+        return true;
+    }
+
     void advance() {
         int index = Math.floorMod(data.getIntOr("fieldCell", CELLS / 2), CELLS);
         var soil = corner.offset(3 + index % WIDTH, -1, 3 + index / WIDTH);

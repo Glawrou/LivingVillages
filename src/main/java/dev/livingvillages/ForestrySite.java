@@ -2,18 +2,23 @@ package dev.livingvillages;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Blocks;
 
 /** Отбирает двор с подходящей почвой и доступным местом для местной породы дерева. */
 final class ForestrySite {
-    static boolean reachable(Villager worker, ServerLevel level, PlotLayout lot, BlockPos source, Wood wood) {
+    static BlockPos scoutTarget(Villager worker, ServerLevel level, PlotLayout lot, BlockPos source, Wood wood,
+                                Groundwork plan) {
         var area = Territory.around(lot.origin());
         var dest = lot.bench();
-        if (!area.contains(source) || !area.contains(worker.blockPosition()) || !preparable(level, dest, wood)) return false;
-        if (dest.equals(source)) return true;
-        return (Territory.replaceable(level, dest) || TreeSurvey.standingTree(level, dest))
-            && DryRoute.to(worker, level, area, dest) != null;
+        if (!area.contains(source) || !area.contains(worker.blockPosition()) || !preparable(level, dest, wood)) return null;
+        if (dest.equals(source) || DryRoute.to(worker, level, area, dest) != null) return dest;
+        var roots = plan == null ? SiteTrees.roots(level, SiteTrees.Bounds.of(lot), lot.origin(), worker.getUUID()) : plan.trees();
+        for (var root : roots) {
+            if (area.contains(root) && DryRoute.to(worker, level, area, root) != null) return root;
+        }
+        return null;
     }
 
     static int plantingSpots(Villager worker, ServerLevel level, PlotLayout lot, Wood wood, Groundwork plan) {
@@ -52,6 +57,36 @@ final class ForestrySite {
             || level.getBlockState(pos.below()).is(Blocks.WATER));
     }
 
+    static boolean preservesPlanting(ServerLevel level, Plots plots, PlotLayout lot, Wood wood,
+            java.util.function.Predicate<BlockPos> plannedUse) {
+        var area = Territory.around(lot.origin());
+        for (long packed : Forestry.plantOrder(lot, area, wood)) {
+            var column = BlockPos.of(packed);
+            if (!level.isLoaded(column) || lot.near(column, 5)) continue;
+            var seed = Groundwork.ground(level, column, lot.origin());
+            if (plantingFootprint(level, plots, lot, seed, wood, plannedUse)) return true;
+        }
+        return false;
+    }
+
+    private static boolean plantingFootprint(ServerLevel level, Plots plots, PlotLayout lot, BlockPos seed, Wood wood,
+            java.util.function.Predicate<BlockPos> plannedUse) {
+        for (int x = 0; x < wood.width(); x++) {
+            for (int z = 0; z < wood.width(); z++) {
+                var pos = seed.offset(x, 0, z);
+                if (lot.near(pos, 5) || plannedUse.test(pos) || !plots.plantingSpace(pos)
+                    || !preparable(level, pos, wood)) return false;
+                if (!canPlantAt(level, pos) && (!level.getBlockState(pos).is(BlockTags.LOGS)
+                    || !TreeSurvey.standingTree(level, pos))) return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean canPlantAt(ServerLevel level, BlockPos pos) {
+        return Territory.replaceable(level, pos) && openAbove(level, pos) && !FireResponse.nearLava(level, pos);
+    }
+
     static boolean soil(ServerLevel level, BlockPos pos, Wood wood) {
         return level.isLoaded(pos) && !level.getBlockState(pos.below()).is(net.minecraft.tags.BlockTags.SAND)
             && wood.seed().defaultBlockState().canSurvive(level, pos);
@@ -74,7 +109,7 @@ final class ForestrySite {
             for (int z = 0; z < wood.width(); z++) {
                 var p = seed.offset(x, 0, z);
                 if (lot.near(p, 5) || !plots.plantingSpace(p) || !preparable(level, p, wood)
-                    || !Territory.replaceable(level, p) || !openAbove(level, p) || FireResponse.nearLava(level, p)) return false;
+                    || !canPlantAt(level, p)) return false;
             }
         }
         return true;

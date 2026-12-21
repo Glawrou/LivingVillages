@@ -15,6 +15,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.SignBlock;
+import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -96,7 +97,7 @@ final class HouseReport {
         info.putString("axe", id(Equipment.axe(data).getItem()));
         var seat = Plots.of(level).villages().resident(layout.origin(), VillageHouse.Role.ARCHER);
         if (seat.contains("bed")) info.put("archer", archerInfo(level, seat));
-        if (current.tier() < Blueprint.LAST) requirements(worker, data, current, info);
+        requirements(worker, data, current, info);
         PacketDistributor.sendToPlayer(player, new Message(info));
         return true;
     }
@@ -128,9 +129,9 @@ final class HouseReport {
     private static void tradeRequirements(net.minecraft.server.level.ServerLevel level, Villager worker,
             CompoundTag data, Blueprint current, CompoundTag info) {
         var trade = current.trade();
-        int next = trade.next(current.tier());
+        int next = Workstations.woodenTrade(data) ? trade.next(current.tier()) : current.tier();
         if (next == 0) return;
-        var needed = TradeHouseWork.materialCost(current, Blueprint.series(data).at(next));
+        var needed = TradeHouseWork.materialCost(current, Blueprint.series(data).tradeTarget(next));
         var required = new CompoundTag();
         var held = new CompoundTag();
         var village = data.getStringOr("village", "");
@@ -142,7 +143,7 @@ final class HouseReport {
             required.putInt(id(item), count);
             held.putInt(id(item), amount + Furnishings.count(cargo, item) + Furnishings.count(worker.getInventory(), item));
         });
-        if (trade == Trade.MINER) {
+        if (trade == Trade.MINER && next != current.tier()) {
             String pick = id(Quarry.required(next));
             required.putInt(pick, 1);
             held.putInt(pick, Quarry.rank(worker) >= Equipment.requiredRank(next) ? 1 : 0);
@@ -158,8 +159,20 @@ final class HouseReport {
             var temp = new TemporaryStorage(worker, level, data).contents();
             if (temp != null) stock = stock == null ? temp : new CompoundContainer(stock, temp);
         }
-        var next = Blueprint.get(current.tier() + 1, current.wood(), current.rotation().ordinal());
-        var cost = new HashMap<>(Upgrade.to(next).needed());
+        var bench = new HouseSites(level, worker, data).bench();
+        if (level.isLoaded(bench) && level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) {
+            var item = LivingVillages.WORKSTATIONS.chopping.get().asItem();
+            var required = new CompoundTag();
+            required.putInt(id(item), 1);
+            var held = new CompoundTag();
+            held.putInt(id(item), (stock == null ? 0 : stock.countItem(item)) + worker.getInventory().countItem(item));
+            info.put("required", required);
+            info.put("held", held);
+            return;
+        }
+        if (current.tier() == Blueprint.LAST) return;
+        var next = Blueprint.series(data).at(current.tier() + 1);
+        var cost = new HashMap<>(Upgrade.between(current, next).needed());
         int boxes = stock == null || data.contains("moving") ? 0 : TemporaryStorage.required(stock, current);
         cost.merge(current.wood().block("planks").asItem(), 8 * boxes, Integer::sum);
         cost.put(Items.CHEST, next.chests().size() - current.chests().size());

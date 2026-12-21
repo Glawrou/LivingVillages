@@ -5,9 +5,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.npc.villager.Villager;
+import java.util.UUID;
 
 /** Ведёт рубку на выбранной площадке до регистрации и перед первой стройкой. */
 final class PlotClearing {
+    enum Step { WORKING, HARVESTED, DONE, BLOCKED }
     static CompoundTag queue(CompoundTag data, PlotLayout lot, Wood wood, long[] roots) {
         var clearing = new CompoundTag();
         clearing.putLong("plot", lot.origin().asLong());
@@ -66,37 +68,47 @@ final class PlotClearing {
         boolean permitted = registered ? lot.equals(PlotLayout.of(data)) && plots.owns(worker.getUUID(), lot.origin())
             : plots.available(worker.getUUID(), lot);
         if (!permitted) return cancel(forest, data);
+        return switch (advanceRoots(worker, level, data, clearing, area, forest, registered ? worker.getUUID() : null)) {
+            case BLOCKED -> cancel(forest, data);
+            case DONE -> registered || DryRoute.approach(worker, level, Territory.around(source), source);
+            case WORKING, HARVESTED -> false;
+        };
+    }
+
+    static Step advanceRoots(Villager worker, ServerLevel level, CompoundTag data, CompoundTag clearing,
+                             Territory area, Forestry forest, UUID clearingOwner) {
+        var plots = Plots.of(level);
         if (data.contains("tree")) {
-            forest.harvest(Needs.speed(data), false);
-            if (data.getBooleanOr("full", false)) return cancel(forest, data);
-            return false;
+            boolean harvested = forest.harvest(Needs.speed(data), false);
+            if (data.getBooleanOr("full", false)) return Step.BLOCKED;
+            return harvested ? Step.HARVESTED : Step.WORKING;
         }
         var roots = clearing.getLongArray("roots").orElseThrow();
         int index = clearing.getIntOr("index", 0);
-        if (index >= roots.length) return registered || DryRoute.approach(worker, level, Territory.around(source), source);
+        if (index >= roots.length) return Step.DONE;
         var root = plots.survey(worker.getUUID()) == null && !clearing.contains("tries")
             ? nearest(worker, clearing, roots, index) : BlockPos.of(roots[index]);
-        if (!area.contains(root) || !level.isLoaded(root)) return cancel(forest, data);
+        if (!area.contains(root) || !level.isLoaded(root) || !plots.allowsHarvest(root, clearingOwner)) return Step.BLOCKED;
         if (!level.getBlockState(root).is(BlockTags.LOGS)) {
             clearing.putInt("index", index + 1);
             clearing.remove("tries");
-            return false;
+            return Step.WORKING;
         }
         var owner = worker.getUUID();
         var survey = plots.survey(owner);
         if (survey == null) {
             if (clearing.getIntOr("tries", 0) >= 2 || !TreeSurvey.standingTree(level, root))
-                return cancel(forest, data);
-            survey = new TreeSurvey(level, root, area, false, registered ? owner : null);
+                return Step.BLOCKED;
+            survey = new TreeSurvey(level, root, area, false, clearingOwner);
             plots.survey(owner, survey);
         }
-        if (!survey.step(level)) return false;
+        if (!survey.step(level)) return Step.WORKING;
         plots.finishSurvey(owner);
         if (clearing.contains("branch") && !survey.includes(BlockPos.of(clearing.getLongOr("branch", 0))))
-            return cancel(forest, data);
-        if (!survey.reserve(level, owner, data)) return cancel(forest, data);
+            return Step.BLOCKED;
+        if (!survey.reserve(level, owner, data)) return Step.BLOCKED;
         clearing.putInt("tries", clearing.getIntOr("tries", 0) + 1);
-        return false;
+        return Step.WORKING;
     }
 
     private static boolean cancel(Forestry forest, CompoundTag data) {

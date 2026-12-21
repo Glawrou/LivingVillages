@@ -27,4 +27,5 @@ final class TradeCargo extends SimpleContainer {
         while (!contents.isEmpty() && contents.getLast().isEmpty()) contents.removeLast();
         project.store("cargo", ItemStack.OPTIONAL_CODEC.listOf(), ops, contents);
     }
+
 }

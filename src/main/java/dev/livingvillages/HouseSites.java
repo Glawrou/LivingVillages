@@ -82,22 +82,22 @@ final class HouseSites {
 
     private boolean relocateTable(BlockPos source, BlockPos dest) {
         if (data.getLongOr("bench", source.asLong()) == dest.asLong())
-            return level.isLoaded(dest) && level.getBlockState(dest).is(Blocks.CRAFTING_TABLE);
-        if (!level.isLoaded(source) || !level.getBlockState(source).is(Blocks.CRAFTING_TABLE)) return false;
+            return level.isLoaded(dest) && Workstations.lumberjack(level.getBlockState(dest));
+        if (!level.isLoaded(source) || !Workstations.lumberjack(level.getBlockState(source))) return false;
         data.putLong("bench", source.asLong());
         return BenchMove.request(data, dest);
     }
 
     private boolean retained(Blueprint.Part part, Blueprint next) {
         return home != null && data.getBooleanOr("differential", false)
-            && !Upgrade.to(next).remove().contains(part.offset()) && home.footprint().contains(part);
+            && !Upgrade.between(home, next).remove().contains(part.offset()) && home.footprint().contains(part);
     }
 
     boolean pack() {
         if (data.contains("packed")) return true;
         Container source = inventory();
         if (source == null || !source.isEmpty() || source.getContainerSize() != 27 * stores().size()) return false;
-        var next = Blueprint.get(data.getIntOr("target", 2), home.wood(), layout.turn());
+        var next = Blueprint.series(data).at(Blueprint.constructionTier(data));
         boolean move = !retained(home.table(), next);
         if (move && !relocateTable(bench(), layout.bench())) return false;
         var removed = new ArrayList<Blueprint.Part>();

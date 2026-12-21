@@ -12,9 +12,15 @@ import net.minecraft.world.level.block.state.properties.*;
 import java.io.IOException;
 import java.util.*;
 
-record Blueprint(Trade trade, int tier, Wood wood, Rotation rotation, List<Part> parts, Map<Item, Integer> bill, Part table,
+record Blueprint(Trade trade, int tier, Wood wood, Rotation rotation, boolean legacy, boolean authoredDetails,
+                 List<Part> parts, Map<Item, Integer> bill, Part table,
                  List<Part> chests, List<BlockPos> beds, BlockPos entry) {
     static final int LAST = 16;
+    private static final int LAST_LEGACY = 11;
+    private static final String CATALOG = "woodCatalog";
+    private static final String TARGET_CATALOG = "woodTargetCatalog";
+    private static final String DETAILS = "authoredDetails";
+    private static final String TARGET_DETAILS = "targetAuthoredDetails";
     private static final int SURFACE = 20;
     private static final Set<String> ALLOWED = Set.of("air", "oak_planks", "oak_log", "oak_slab",
         "oak_stairs", "oak_fence", "oak_door", "oak_trapdoor", "oak_leaves", "oak_wall_sign",
@@ -23,13 +29,17 @@ record Blueprint(Trade trade, int tier, Wood wood, Rotation rotation, List<Part>
         "white_carpet", "ladder", "potted_dandelion", "glass_pane", "stone_brick_stairs",
         "bookshelf", "chiseled_bookshelf", "hay_block", "stripped_oak_log", "white_terracotta",
         "cyan_terracotta", "chiseled_deepslate", "chiseled_stone_bricks", "deepslate_tiles",
-        "furnace", "composter", "dirt_path", "oak_fence_gate", "cobblestone_slab", "white_banner", "white_wall_banner");
+        "furnace", "composter", "dirt_path", "dirt", "grass_block", "straw_bed", "oak_fence_gate",
+        "cobblestone_slab", "white_banner", "white_wall_banner");
 
     record Part(BlockPos offset, BlockState state) {
         boolean matches(BlockState actual) {
             return state.getBlock() instanceof GuardPost ? actual == state
-                : actual.is(state.getBlock()) || Furnishings.matches(state, actual)
-                    || actual.is(Blocks.COMPOSTER) && state.is(LivingVillages.fieldComposter());
+                : actual.is(state.getBlock()) || Furnishings.matches(state, actual);
+        }
+
+        boolean matchesExisting(BlockState actual) {
+            return matches(actual) || Groundwork.soil(state) && Groundwork.soil(actual);
         }
 
         boolean upper() {
@@ -37,11 +47,12 @@ record Blueprint(Trade trade, int tier, Wood wood, Rotation rotation, List<Part>
         }
 
         boolean head() {
-            return state.getBlock() instanceof BedBlock && state.getValue(BedBlock.PART) == BedPart.HEAD;
+            return state.getBlock() instanceof AbstractBedBlock && state.getValue(AbstractBedBlock.PART) == BedPart.HEAD;
         }
 
         List<ItemStack> materials() {
             if (upper() || head() || state.isAir() || state.is(Blocks.DIRT_PATH)) return List.of();
+            if (Groundwork.soil(state)) return List.of(new ItemStack(Blocks.DIRT));
             if (state.getBlock() instanceof FlowerPotBlock pot) {
                 return List.of(new ItemStack(Items.FLOWER_POT), new ItemStack(pot.getPotted()));
             }
@@ -56,15 +67,11 @@ record Blueprint(Trade trade, int tier, Wood wood, Rotation rotation, List<Part>
             if (state.isAir()) return 0;
             if (upper() || head()) return 4;
             if (block instanceof SignBlock) return 5;
-            if (block instanceof BedBlock || block instanceof DoorBlock || block instanceof LadderBlock
+            if (block instanceof AbstractBedBlock || block instanceof DoorBlock || block instanceof LadderBlock
                 || block instanceof TorchBlock || block instanceof LanternBlock || block instanceof CarpetBlock
                 || block instanceof FlowerPotBlock) return 3;
             return 1;
         }
-    }
-
-    Blueprint previous() {
-        return get(trade, trade == null ? tier - 1 : trade.previous(tier), wood, rotation.ordinal());
     }
 
     List<Part> footprint() {
@@ -74,30 +81,73 @@ record Blueprint(Trade trade, int tier, Wood wood, Rotation rotation, List<Part>
         return all;
     }
 
-    private record Key(Trade trade, int tier, Wood wood, Rotation rotation, boolean masonry) {}
+    private record Key(Trade trade, int tier, Wood wood, Rotation rotation, boolean masonry, boolean legacy,
+                       boolean authoredDetails, boolean woodenStation) {}
     private static final Map<Key, Blueprint> CACHE = new HashMap<>();
 
     static Blueprint get(int tier, Wood wood, int rotation) {
-        return get(null, tier, wood, rotation);
+        return get(null, tier, wood, rotation, false, false, true, true);
     }
 
-    static Blueprint get(Trade trade, int tier, Wood wood, int rotation) {
-        return get(trade, tier, wood, rotation, false);
-    }
-
-    private static Blueprint get(Trade trade, int tier, Wood wood, int rotation, boolean masonry) {
+    private static Blueprint get(Trade trade, int tier, Wood wood, int rotation, boolean masonry, boolean legacy,
+            boolean authoredDetails, boolean woodenStation) {
         if (tier < 1 || tier > LAST) throw new IllegalArgumentException("Invalid tier " + tier);
-        return CACHE.computeIfAbsent(new Key(trade, tier, wood, Rotation.values()[rotation], masonry), Blueprint::load);
+        boolean useLegacy = trade == null && tier <= LAST_LEGACY && legacy;
+        return CACHE.computeIfAbsent(new Key(trade, tier, wood, Rotation.values()[rotation], masonry, useLegacy,
+            authoredDetails, woodenStation), Blueprint::load);
     }
 
-    record Series(Trade trade, Wood wood, int rotation, boolean masonry) {
+    record Series(Trade trade, Wood wood, int rotation, boolean masonry, int current, boolean legacy, boolean legacyTarget,
+                  boolean authoredDetails, boolean targetAuthoredDetails, boolean woodenStation) {
         Blueprint at(int tier) {
-            return get(trade, tier, wood, rotation, masonry);
+            return get(trade, tier, wood, rotation, masonry, tier == current ? legacy : legacyTarget,
+                tier == current ? authoredDetails : targetAuthoredDetails, trade == null || tier != current || woodenStation);
+        }
+
+        Blueprint tradeTarget(int tier) {
+            return get(trade, tier, wood, rotation, masonry, false,
+                tier == current ? authoredDetails : targetAuthoredDetails, true);
+        }
+
+        Upgrade upgrade(int next) {
+            return Upgrade.between(current == 0 ? null : at(current), at(next));
         }
     }
 
     static Series series(CompoundTag data) {
-        return new Series(Trade.of(data), Wood.of(data), data.getIntOr("rotation", 0), data.getBooleanOr("masonry", false));
+        return new Series(Trade.of(data), Wood.of(data), data.getIntOr("rotation", 0), data.getBooleanOr("masonry", false),
+            data.getIntOr("tier", 0), data.getIntOr(CATALOG, 1) == 0, data.getIntOr(TARGET_CATALOG, 1) == 0,
+            data.getBooleanOr(DETAILS, true), data.getBooleanOr(TARGET_DETAILS, true), Workstations.woodenTrade(data));
+    }
+
+    static void migrateCatalog(CompoundTag data) {
+        boolean working = data.contains("building") || data.contains("target")
+            || data.getCompoundOrEmpty("tradeProject").contains("phase");
+        if (!data.contains(CATALOG)) {
+            data.putInt(CATALOG, data.getIntOr("tier", 0) > 0 ? 0 : 1);
+            if (working) data.putInt(TARGET_CATALOG, 0);
+        }
+        if (!data.contains(DETAILS)) {
+            data.putBoolean(DETAILS, data.getIntOr("tier", 0) == 0);
+            if (working) data.putBoolean(TARGET_DETAILS, false);
+        }
+    }
+
+    void rememberCatalog(CompoundTag data) {
+        data.putInt(CATALOG, legacy ? 0 : 1);
+        data.remove(TARGET_CATALOG);
+        data.putBoolean(DETAILS, authoredDetails);
+        data.remove(TARGET_DETAILS);
+    }
+
+    static void copyCatalog(CompoundTag source, CompoundTag destination) {
+        migrateCatalog(source);
+        destination.putInt(CATALOG, source.getIntOr(CATALOG, 1));
+        if (source.contains(TARGET_CATALOG)) destination.putInt(TARGET_CATALOG, source.getIntOr(TARGET_CATALOG, 1));
+        else destination.remove(TARGET_CATALOG);
+        destination.putBoolean(DETAILS, source.getBooleanOr(DETAILS, true));
+        if (source.contains(TARGET_DETAILS)) destination.putBoolean(TARGET_DETAILS, source.getBooleanOr(TARGET_DETAILS, true));
+        else destination.remove(TARGET_DETAILS);
     }
 
     static Blueprint current(CompoundTag data) {
@@ -111,8 +161,11 @@ record Blueprint(Trade trade, int tier, Wood wood, Rotation rotation, List<Part>
     private static Blueprint load(Key key) {
         String prefix = key.trade == null ? "wood_man" : key.trade.id();
         int width = key.trade == null ? 9 : key.trade.width();
-        var station = key.trade == null ? Blocks.CRAFTING_TABLE : key.trade.station();
-        String path = "/data/livingvillages/structure/" + prefix + "_house_level_" + key.tier + ".nbt";
+        var sourceStation = key.trade == null ? Blocks.CRAFTING_TABLE : key.trade.legacyStation();
+        var station = key.trade == null ? LivingVillages.WORKSTATIONS.chopping.get()
+            : key.woodenStation ? key.trade.station() : key.trade.legacyStation();
+        String catalog = key.legacy ? "legacy/" : "";
+        String path = "/data/livingvillages/structure/" + catalog + prefix + "_house_level_" + key.tier + ".nbt";
         try (var stream = Objects.requireNonNull(Blueprint.class.getResourceAsStream(path))) {
             var tag = NbtIo.readCompressed(stream, NbtAccounter.create(2 * 1024 * 1024));
             if (!vector(tag, "size").equals(new BlockPos(width, 40, width)) || tag.getIntOr("surface", -1) != SURFACE
@@ -124,8 +177,9 @@ record Blueprint(Trade trade, int tier, Wood wood, Rotation rotation, List<Part>
                 if (!id.equals("livingvillages:guard_post")
                     && (!id.startsWith("minecraft:") || !ALLOWED.contains(id.substring(10)))) throw new IOException(id);
                 var state = NbtUtils.readBlockState(BuiltInRegistries.BLOCK, raw);
-                if (key.trade != null && state.is(key.trade.templateStation()))
-                    state = station.withPropertiesOf(state);
+                if (state.is(sourceStation)) state = station.withPropertiesOf(state);
+                if (!key.authoredDetails && state.is(Blocks.STRAW_BED))
+                    state = Blocks.BED.pick(net.minecraft.world.item.DyeColor.WHITE).withPropertiesOf(state);
                 if (id.startsWith("minecraft:oak_")) {
                     var block = key.wood.block(id.substring(14));
                     if (block == null || block == Blocks.AIR) throw new IOException("Wood variant " + id);
@@ -159,6 +213,7 @@ record Blueprint(Trade trade, int tier, Wood wood, Rotation rotation, List<Part>
                 if (local.getX() < 0 || local.getY() < 0 || local.getZ() < 0 || local.getX() >= width
                     || local.getZ() >= width || local.getY() >= 40 || !seen.add(local)) throw new IOException("Position");
                 var state = palette.get(block.getIntOr("state", -1));
+                if (Groundwork.soil(state) && (!key.authoredDetails || local.getY() < SURFACE)) continue;
                 var offset = rotate(local.below(SURFACE), key.rotation, width);
                 if (state.isAir() && offset.getY() >= 0) throw new IOException("Outdoor air");
                 var part = new Part(offset, state);
@@ -181,7 +236,8 @@ record Blueprint(Trade trade, int tier, Wood wood, Rotation rotation, List<Part>
             HouseAllocation.orderBeds(beds, bench.offset(), parts);
             parts.sort(Comparator.comparingInt(Part::order).thenComparingInt(p ->
                 p.state().isAir() ? -p.offset().getY() : p.offset().getY()));
-            return new Blueprint(key.trade, key.tier, key.wood, key.rotation, List.copyOf(parts), Map.copyOf(bill), bench,
+            return new Blueprint(key.trade, key.tier, key.wood, key.rotation, key.legacy, key.authoredDetails,
+                List.copyOf(parts), Map.copyOf(bill), bench,
                 List.copyOf(chests), List.copyOf(beds), door);
         } catch (IOException ex) {
             throw new IllegalStateException(path + " " + ex.getMessage(), ex);

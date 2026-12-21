@@ -7,7 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.AbstractBedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import java.util.LinkedHashSet;
@@ -232,17 +232,17 @@ final class Resting {
     private static void addBed(ServerLevel level, BlockPos pos, Set<BlockPos> beds) {
         if (!level.isLoaded(pos)) return;
         var state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof BedBlock)) return;
-        var facing = state.getValue(BedBlock.FACING);
-        var head = state.getValue(BedBlock.PART) == BedPart.HEAD ? pos : pos.relative(facing);
+        if (!(state.getBlock() instanceof AbstractBedBlock)) return;
+        var facing = state.getValue(AbstractBedBlock.FACING);
+        var head = state.getValue(AbstractBedBlock.PART) == BedPart.HEAD ? pos : pos.relative(facing);
         var foot = head.relative(facing.getOpposite());
         if (!level.isLoaded(head) || !level.isLoaded(foot)) return;
         var pillow = level.getBlockState(head);
         var end = level.getBlockState(foot);
         if (pillow.is(state.getBlock()) && end.is(state.getBlock())
-            && pillow.getValue(BedBlock.PART) == BedPart.HEAD && end.getValue(BedBlock.PART) == BedPart.FOOT
-            && pillow.getValue(BedBlock.FACING) == facing && end.getValue(BedBlock.FACING) == facing
-            && !pillow.getValue(BedBlock.OCCUPIED) && !end.getValue(BedBlock.OCCUPIED)) beds.add(head);
+            && pillow.getValue(AbstractBedBlock.PART) == BedPart.HEAD && end.getValue(AbstractBedBlock.PART) == BedPart.FOOT
+            && pillow.getValue(AbstractBedBlock.FACING) == facing && end.getValue(AbstractBedBlock.FACING) == facing
+            && !pillow.getValue(AbstractBedBlock.OCCUPIED) && !end.getValue(AbstractBedBlock.OCCUPIED)) beds.add(head);
     }
 
     private static void sleepInBed(Villager worker, ServerLevel level, CompoundTag data, Set<BlockPos> beds) {
@@ -251,7 +251,7 @@ final class Resting {
         if (level.getGameTime() < data.getLongOr("bedRetry", 0)) return;
         var goals = new LinkedHashSet<BlockPos>();
         for (var head : beds) {
-            var foot = head.relative(level.getBlockState(head).getValue(BedBlock.FACING).getOpposite());
+            var foot = head.relative(level.getBlockState(head).getValue(AbstractBedBlock.FACING).getOpposite());
             for (var half : java.util.List.of(head, foot)) {
                 if (half.closerToCenterThan(worker.position(), 1.8) && Access.visible(worker, worker.getEyePosition(), half)) {
                     worker.getNavigation().stop();

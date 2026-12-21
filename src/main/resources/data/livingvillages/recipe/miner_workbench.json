@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    " P ",
+    "BBB"
+  ],
+  "key": {
+    "P": "minecraft:wooden_pickaxe",
+    "B": "#minecraft:planks"
+  },
+  "result": {
+    "id": "livingvillages:miner_workbench",
+    "count": 1
+  }
+}

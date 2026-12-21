@@ -151,7 +151,9 @@ final class HouseScreen extends Screen {
         var id = Identifier.withDefaultNamespace("container/creative_inventory/tab_top_"
             + (active ? "selected_" : "unselected_") + (index + 1));
         g.blitSprite(RenderPipelines.GUI_TEXTURED, id, x, y, 26, 32);
-        g.item(new ItemStack(index == 0 ? Items.CRAFTING_TABLE : Items.VILLAGER_SPAWN_EGG), x + 5, y + 7);
+        var trade = Trade.of(info);
+        var workstation = trade == null ? LivingVillages.WORKSTATIONS.chopping.get() : trade.station();
+        g.item(new ItemStack(index == 0 ? workstation.asItem() : Items.VILLAGER_SPAWN_EGG), x + 5, y + 7);
         if (mx >= x && mx < x + 26 && my >= y && my < y + 28)
             g.setTooltipForNextFrame(index == 0 ? title : label("residents"), mx, my);
     }

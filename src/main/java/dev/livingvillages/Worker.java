@@ -48,6 +48,27 @@ public final class Worker {
         return LivingVillages.isWorker(worker) || LivingVillages.archer(worker) || LivingVillages.trade(worker) != null;
     }
 
+    /** Проверяет, сохранена ли у жителя старая привязка заказа на дом.
+     * @param worker проверяемый житель
+     * @return истина, если за жителем закреплён заказ или поиск участка
+     */
+    public static boolean awaitingWheatHome(Villager worker) {
+        return TradeHousing.awaitingWheatHome(worker);
+    }
+
+    /** Выбирает серверное поведение жителя и освобождает устаревшие рабочие места безработных.
+     * @param worker проверяемый житель
+     * @param level его серверный мир
+     * @return истина, если тактом управляет мод
+     */
+    public static boolean handles(Villager worker, ServerLevel level) {
+        if (awaitingWheatHome(worker)) TradeHousing.detachOldOrder(worker, level);
+        if (matches(worker)) return true;
+        Workplace.releaseOldCandidate(worker, level);
+        return (worker.tickCount + worker.getId()) % 10 == 0
+            && (recruitArcher(worker, level) || TradeHousing.recruit(worker, level));
+    }
+
     /** Проверяет, мешает ли вертикальный люк шагу или попытке встать на его ребро.
      * @param level серверное измерение
      * @param feet предполагаемая позиция ног
@@ -71,7 +92,17 @@ public final class Worker {
      */
     public static float walkingCost(ServerLevel level, net.minecraft.core.BlockPos feet) {
         var map = WalkingMap.existing(level);
-        return map == null ? 0 : map.cost(feet);
+        return map == null ? 0 : map.cost(level, feet);
+    }
+
+    /**
+     * Возвращает стоимость шага для узлов ходьбы, дверей и мест рядом с водой или огнём.
+     * @param level серверное измерение
+     * @param node проверяемый узел маршрута
+     * @return дополнительная стоимость шага от нуля до десяти
+     */
+    public static float walkingCost(ServerLevel level, net.minecraft.world.level.pathfinder.Node node) {
+        return WalkingMap.scored(node.type) ? walkingCost(level, node.asBlockPos()) : 0;
     }
 
     /** Помечает устаревшие клетки уже обследованной местности без загрузки чанков.
@@ -113,7 +144,9 @@ public final class Worker {
             Workplace.remember(worker, level, data);
             root.put("livingvillages", data);
         }
-        return root.getCompoundOrEmpty("livingvillages");
+        var data = root.getCompoundOrEmpty("livingvillages");
+        Blueprint.migrateCatalog(data);
+        return data;
     }
 
     /** Освобождает место жителя, сохраняет хозяйство лесоруба и оставляет рабочий топор.
@@ -132,6 +165,10 @@ public final class Worker {
         if (LivingVillages.archer(worker)) {
             Plots.of(level).posts().release(worker.getStringUUID(), data);
             Plots.of(level).villages().release(worker.getUUID(), data);
+            return;
+        }
+        if (awaitingWheatHome(worker)) {
+            TradeHousing.detachOldOrder(worker, level);
             return;
         }
         if (LivingVillages.trade(worker) != null) {
@@ -227,6 +264,8 @@ public final class Worker {
                 return;
             }
             if (!data.contains("recovering") && DoorTraffic.waitForPassage(worker, level, data)) return;
+            plots.walking().observe(level, worker, data);
+            if (ResidentOrders.tick(worker, level, data)) return;
             if (data.contains("adultAt") && Childhood.waiting(worker, level, data, plots)) return;
             GroundItems.nearby(worker, level, data);
             if (LivingVillages.archer(worker)) {
@@ -251,7 +290,6 @@ public final class Worker {
             if (inheritance == Plots.Inheritance.WAITING) return;
             plots.villages().synchronize(level, worker.getUUID(), data);
             Resting.syncBed(worker, level, data);
-            plots.walking().observe(level, worker, data);
             prepareMovement(worker, level, data);
             CatchUp.snapshot(data, level.getGameTime(), level.getOverworldClockTime(), Routine.profile(worker, data),
                 level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.RANDOM_TICK_SPEED));

@@ -56,6 +56,17 @@ final class Stock {
         return stack.getCount() - buffer.addItem(stack.copy()).getCount();
     }
 
+    boolean takeMatching(java.util.function.Predicate<ItemStack> matching, int count) {
+        for (int i = 0; i < buffer.getContainerSize() && count > 0; i++) {
+            if (matching.test(buffer.getItem(i))) count -= buffer.removeItem(i, count).getCount();
+        }
+        return count == 0;
+    }
+
+    ItemStack takeOne(int slot) {
+        return buffer.removeItem(slot, 1);
+    }
+
     void deposit(SimpleContainer bag, java.util.function.ToIntFunction<ItemStack> reserve) {
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.getItem(i);

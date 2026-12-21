@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-21
+
+- Let lumberjacks craft missing materials for village house orders, including chests and trapdoors. Craft intermediate supplies when the workshop has the ingredients.
+- Keep dirt and grass at the first above-ground layer in house plans. Leave space between wheat farmer and lumberjack homes, reserve a field, and show a planned right-angle road in the village overlay.
+- Add wooden work blocks for the lumberjack, wheat farmer, and miner. Give each a crafting recipe and let the lumberjack make all three.
+- Recruit these professions only at their new work blocks. Require those blocks in house orders and replace older work blocks with supplied materials.
+- Show house text on both sides of hanging signs and refresh translated text when the client loads a language.
+- Limit normal slab and stair stock to one stack of each per chest block.
+- Mark edges by drops over two blocks, water, and lava in red on the path map. Make residents favor safer steps.
+- Move builders clear of the block above a dirt source so they can start digging without getting in their own way.
+- Make builders step off blocks they need to excavate for a house foundation.
+- Plan village roads in 3 × 3 sectors on the same grid as new house plots. Replan older one-block routes when the terrain is loaded.
+- Fix flickering faces on the chopping block's axe and the miner's workbench. Turn the pickaxe tips toward the handle.
+- Give miners seven biome outfits. Each has a headlamp and uses the miner's saved villager type.
+
 ## 2026-12-20
 
 - Plan the path from 0.2.3 to 0.3.0 and document the new homes, jobs, and tool requirements.
@@ -9,6 +24,19 @@
 - Update the import tool, player guide, release version, and manual check list for 0.3.0.
 - Assign miners at furnaces and wheat farmers at field composters. Keep the regular composter for vanilla farmers and let miners craft their first pickaxe.
 - Share work site binding, movement routines and route checks across professions.
+- Update all lumberjack house plans for 0.3.1. Preserve existing houses and finish work already started with the original plans.
+- Let any builder make dirt paths from suitable ground with any tool or empty hands.
+- Add shared resident commands for looking, moving, following, returning home, holding items, guarding, attacking and playing gestures.
+- Keep straw beds in imported plans and preserve them when a resident wakes. Regular beds no longer meet a straw bed requirement.
+- Keep authored dirt and grass walls and roofs. Builders gather the required dirt after taking an order and use it for both kinds of building block.
+- Keep dirt and grass only above local Y 20 in house plans. Allow builders to clear natural trees on the site and up to two blocks beyond it.
+- Let miners and wheat farmers choose home sites on grass blocks. Keep their scouting status visible between site checks.
+- Assign wheat farmers from the composter in a completed wheat farmer's house. Use regular composters for new work and keep old field composters working in existing houses. Stop composters from assigning the vanilla farmer profession.
+- Let lumberjacks craft one spare composter and one spare crafting table for village stock.
+- Remove the field composter block and recipe. Load the old saved ID as a regular composter.
+- Let villages order first miner and wheat farmer houses before a resident can move in. Save these orders and keep completed work sites free until a resident claims them.
+- Add explicit resident commands for breaking blocks, picking up items, felling a tree and placing a block.
+- Add explicit resident commands to return to work, clear vegetation, level terrain and guide a player in short steps.
 
 ## 2026-12-18
 

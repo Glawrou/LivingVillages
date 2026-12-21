@@ -35,8 +35,10 @@ final class LumberjackProduction implements Production {
     }
 
     private int targetStock(Item item, int boxes) {
-        if (item == wood.block("planks").asItem() || item == wood.block("log").asItem()
-            || item == wood.block("slab").asItem() || item == wood.block("stairs").asItem()) {
+        if (item == wood.block("slab").asItem() || item == wood.block("stairs").asItem()) {
+            return 64 * Math.max(1, boxes);
+        }
+        if (item == wood.block("planks").asItem() || item == wood.block("log").asItem()) {
             return 64 * Math.max(1, 2 * boxes);
         }
         return Integer.getInteger("livingvillages.stock", 8);
@@ -52,7 +54,7 @@ final class LumberjackProduction implements Production {
         int next = Equipment.nextTier(data);
         int leaves = Integer.getInteger("livingvillages.stock", 8);
         if (next > 0) {
-            var bill = Upgrade.to(plans.at(next)).needed();
+            var bill = plans.upgrade(next).needed();
             reserve = Math.max(reserve, bill.getOrDefault(wood.block("log").asItem(), 0) + 1);
             leaves = Math.max(leaves, bill.getOrDefault(wood.block("leaves").asItem(), 0));
         }
@@ -78,13 +80,24 @@ final class LumberjackProduction implements Production {
             if (chest.countItem(Items.STICK) < 2 && recipes.get(1).ready(chest)) return recipes.get(1);
             return recipes.getFirst().ready(chest) ? recipes.getFirst() : null;
         }
+        var ordered = OrderSupplies.choose(data, chest, wood, recipes);
+        if (ordered != null) return ordered;
         int next = Equipment.nextTier(data);
-        if (next > 0 && !externalsReady(chest, plans.at(next), recipes)) next = 0;
-        var bill = next == 0 ? currentBill : Upgrade.to(plans.at(next)).needed();
+        var bill = next == 0 ? currentBill : plans.upgrade(next).needed();
+        if (next > 0 && !externalsReady(chest, bill, recipes)) next = 0;
         if (tier > 0 && next == 0) {
             for (var tool : Equipment.tools(wood)) {
                 if (tool.output() != Items.WOODEN_AXE && chest.countItem(tool.output().asItem()) == 0
                     && tool.ready(chest)) return tool;
+            }
+            for (var station : Recipe.spareWorkstations(wood)) {
+                if (chest.countItem(station.output().asItem()) == 0 && station.ready(chest)) return station;
+            }
+            var available = OrderSupplies.recipes(wood, recipes);
+            for (var station : Recipe.professionStations(wood)) {
+                if (chest.countItem(station.output().asItem()) != 0) continue;
+                var nextRecipe = OrderSupplies.available(chest, available, station);
+                if (nextRecipe != null) return nextRecipe;
             }
         }
         for (var recipe : recipes) {
@@ -100,13 +113,15 @@ final class LumberjackProduction implements Production {
                 if (item == Items.STICK) target = 8;
                 if (item == Items.CHEST && tier > 0) target = plans.at(next).chests().size() - plans.at(tier).chests().size();
             } else if (item == Items.CHEST) target = 0;
-            if (chest.countItem(item) < target && recipe.ready(chest)) return recipe;
+            int stored = chest.countItem(item);
+            boolean capped = next == 0 && (item == wood.block("slab").asItem() || item == wood.block("stairs").asItem());
+            if (stored < target && (!capped || stored + recipe.amount() <= target) && recipe.ready(chest)) return recipe;
         }
         return null;
     }
 
-    private boolean externalsReady(Container chest, Blueprint target, java.util.List<Recipe> recipes) {
-        for (var e : Upgrade.to(target).needed().entrySet()) {
+    private boolean externalsReady(Container chest, Map<Item, Integer> bill, java.util.List<Recipe> recipes) {
+        for (var e : bill.entrySet()) {
             var item = e.getKey();
             if (item == wood.block("log").asItem() || item == wood.block("leaves").asItem()
                 || recipes.stream().anyMatch(r -> r.output().asItem() == item)) continue;

@@ -18,6 +18,12 @@ record PlotLayout(BlockPos origin, int turn) {
         return Math.floorDiv(coordinate, CELL) * CELL;
     }
 
+    static BlockPos sectorCorner(BlockPos pos) {
+        return new BlockPos(align(pos.getX()), pos.getY(), align(pos.getZ()));
+    }
+
+    static BlockPos sectorEnd(BlockPos corner) { return corner.offset(CELL - 1, 0, CELL - 1); }
+
     static BlockPos rotate(BlockPos local, Rotation rotation) {
         return local.offset(-CENTER, 0, -CENTER).rotate(rotation).offset(CENTER, 0, CENTER);
     }

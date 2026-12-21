@@ -121,12 +121,13 @@ final class SiteSurvey {
         }
         Check.SOIL.reached(data);
         if (!ForestrySite.preparable(level, lot.bench(), localWood(level, source, lot))) return;
-        var area = Territory.around(source);
         Check.OUTBOUND.reached(data);
-        if (DryRoute.to(worker, level, area, lot.bench()) == null) return;
+        var target = ForestrySite.scoutTarget(worker, level, lot, source, localWood(level, source, lot), null);
+        if (target == null) return;
         var visit = new CompoundTag();
         visit.putLong("plot", lot.origin().asLong());
         visit.putInt("rotation", lot.turn());
+        visit.putLong("scoutTarget", target.asLong());
         survey.put("visit", visit);
         survey.putInt("remaining", 400);
         worker.getNavigation().stop();
@@ -159,7 +160,8 @@ final class SiteSurvey {
         }
         survey.putInt("remaining", remaining - 1);
         var area = Territory.around(source);
-        if (!DryRoute.approach(worker, level, area, lot.bench())) return;
+        var target = BlockPos.of(visit.getLongOr("scoutTarget", lot.bench().asLong()));
+        if (!DryRoute.approach(worker, level, area, target)) return;
         WorkAction.look(worker, survey, lot.at(4, 0, 4));
         int pause = visit.getIntOr("pause", 0);
         if (pause < 15) {
@@ -173,7 +175,7 @@ final class SiteSurvey {
         var plan = inspect(worker, level, source, lot);
         if (plan == null) return;
         var wood = localWood(level, source, lot);
-        if (!ForestrySite.reachable(worker, level, lot, source, wood)) return;
+        if (ForestrySite.scoutTarget(worker, level, lot, source, wood, plan) == null) return;
         Check.RETURN.reached(data);
         if (DryRoute.to(worker, level, area, source) == null) return;
         Check.PLANTING.reached(data);
@@ -191,7 +193,9 @@ final class SiteSurvey {
     private static Groundwork inspect(Villager worker, ServerLevel level, BlockPos source, PlotLayout lot) {
         if (!level.hasChunkAt(lot.minX(), lot.minZ()) || !level.hasChunkAt(lot.maxX(), lot.maxZ())
             || !level.hasChunkAt(lot.maxX(), lot.minZ()) || !level.hasChunkAt(lot.minX(), lot.maxZ())) return null;
-        return Groundwork.survey(level, lot, source);
+        var plan = Groundwork.survey(level, lot, source);
+        if (plan != null) plan.addTrees(SiteTrees.roots(level, SiteTrees.Bounds.of(lot), lot.origin(), worker.getUUID()));
+        return plan;
     }
 
     private static boolean settle(Villager worker, ServerLevel level, CompoundTag data, BlockPos source, CompoundTag best) {
@@ -201,7 +205,7 @@ final class SiteSurvey {
         var wood = localWood(level, source, lot);
         if (!Plots.of(level).villages().lumberjackSite(source, lot)
             || !Plots.of(level).available(worker.getUUID(), lot)
-            || !ForestrySite.reachable(worker, level, lot, source, wood)
+            || ForestrySite.scoutTarget(worker, level, lot, source, wood, plan) == null
             || ForestrySite.plantingSpots(worker, level, lot, wood, plan) == 0) return false;
         if (plan.queueTrees(data, lot, wood)) return false;
         if (!Plots.of(level).reserve(worker.getUUID(), lot)) return false;

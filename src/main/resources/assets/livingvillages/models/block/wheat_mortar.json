@@ -1,0 +1,41 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#wood",
+    "wood": "minecraft:block/spruce_planks",
+    "bark": "minecraft:block/stripped_spruce_log",
+    "grain": "minecraft:block/stripped_oak_log_top",
+    "end": "minecraft:block/spruce_log_top",
+    "rim": "minecraft:block/stripped_oak_log",
+    "dark": "minecraft:block/dark_oak_planks",
+    "tool": "minecraft:block/oak_planks",
+    "details": "minecraft:block/birch_planks"
+  },
+  "elements": [
+    {"from": [2, 0, 2], "to": [14, 2, 14], "faces": {"north": {"texture": "#wood"}, "south": {"texture": "#wood"}, "east": {"texture": "#wood"}, "west": {"texture": "#wood"}, "up": {"texture": "#wood"}, "down": {"texture": "#wood"}}},
+    {"from": [3, 2, 3], "to": [13, 4, 13], "faces": {"north": {"texture": "#dark"}, "south": {"texture": "#dark"}, "east": {"texture": "#dark"}, "west": {"texture": "#dark"}, "up": {"texture": "#dark"}, "down": {"texture": "#dark"}}},
+    {"from": [1, 2, 1], "to": [15, 12, 4], "faces": {"north": {"texture": "#bark"}, "south": {"texture": "#bark"}, "east": {"texture": "#bark"}, "west": {"texture": "#bark"}, "up": {"texture": "#bark"}, "down": {"texture": "#bark"}}},
+    {"from": [1, 2, 12], "to": [15, 12, 15], "faces": {"north": {"texture": "#bark"}, "south": {"texture": "#bark"}, "east": {"texture": "#bark"}, "west": {"texture": "#bark"}, "up": {"texture": "#bark"}, "down": {"texture": "#bark"}}},
+    {"from": [1, 2, 4], "to": [4, 12, 12], "faces": {"north": {"texture": "#bark"}, "south": {"texture": "#bark"}, "east": {"texture": "#bark"}, "west": {"texture": "#bark"}, "up": {"texture": "#bark"}, "down": {"texture": "#bark"}}},
+    {"from": [12, 2, 4], "to": [15, 12, 12], "faces": {"north": {"texture": "#bark"}, "south": {"texture": "#bark"}, "east": {"texture": "#bark"}, "west": {"texture": "#bark"}, "up": {"texture": "#bark"}, "down": {"texture": "#bark"}}},
+    {"from": [0, 11, 0], "to": [16, 14, 3], "faces": {"north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#rim"}, "down": {"texture": "#rim"}}},
+    {"from": [0, 11, 13], "to": [16, 14, 16], "faces": {"north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#rim"}, "down": {"texture": "#rim"}}},
+    {"from": [0, 11, 3], "to": [3, 14, 13], "faces": {"north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#rim"}, "down": {"texture": "#rim"}}},
+    {"from": [13, 11, 3], "to": [16, 14, 13], "faces": {"north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#rim"}, "down": {"texture": "#rim"}}},
+    {"from": [8, 5, 7], "to": [10.5, 20, 9.5], "rotation": {"origin": [9, 7, 8], "axis": "z", "angle": -22.5}, "faces": {"north": {"texture": "#wood"}, "south": {"texture": "#wood"}, "east": {"texture": "#wood"}, "west": {"texture": "#wood"}, "up": {"texture": "#wood"}, "down": {"texture": "#wood"}}},
+    {"from": [7.8, 18, 6.8], "to": [10.7, 21, 9.7], "rotation": {"origin": [9, 7, 8], "axis": "z", "angle": -22.5}, "faces": {"north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#rim"}, "down": {"texture": "#rim"}}},
+    {"from": [7, 3, 0.8], "to": [8, 4, 1], "faces": {"north": {"texture": "#details"}, "south": {"texture": "#details"}, "east": {"texture": "#details"}, "west": {"texture": "#details"}, "up": {"texture": "#details"}, "down": {"texture": "#details"}}},
+    {"from": [7, 4, 0.8], "to": [8, 5, 1], "faces": {"north": {"texture": "#details"}, "south": {"texture": "#details"}, "east": {"texture": "#details"}, "west": {"texture": "#details"}, "up": {"texture": "#details"}, "down": {"texture": "#details"}}},
+    {"from": [7, 5, 0.8], "to": [8, 6, 1], "faces": {"north": {"texture": "#details"}, "south": {"texture": "#details"}, "east": {"texture": "#details"}, "west": {"texture": "#details"}, "up": {"texture": "#details"}, "down": {"texture": "#details"}}},
+    {"from": [7, 6, 0.8], "to": [8, 7, 1], "faces": {"north": {"texture": "#details"}, "south": {"texture": "#details"}, "east": {"texture": "#details"}, "west": {"texture": "#details"}, "up": {"texture": "#details"}, "down": {"texture": "#details"}}},
+    {"from": [7, 7, 0.8], "to": [8, 8, 1], "faces": {"north": {"texture": "#details"}, "south": {"texture": "#details"}, "east": {"texture": "#details"}, "west": {"texture": "#details"}, "up": {"texture": "#details"}, "down": {"texture": "#details"}}},
+    {"from": [7, 8, 0.8], "to": [8, 9, 1], "faces": {"north": {"texture": "#details"}, "south": {"texture": "#details"}, "east": {"texture": "#details"}, "west": {"texture": "#details"}, "up": {"texture": "#details"}, "down": {"texture": "#details"}}},
+    {"from": [6, 5, 0.8], "to": [7, 6, 1], "faces": {"north": {"texture": "#details"}, "south": {"texture": "#details"}, "east": {"texture": "#details"}, "west": {"texture": "#details"}, "up": {"texture": "#details"}, "down": {"texture": "#details"}}},
+    {"from": [5, 6, 0.8], "to": [6, 7, 1], "faces": {"north": {"texture": "#details"}, "south": {"texture": "#details"}, "east": {"texture": "#details"}, "west": {"texture": "#details"}, "up": {"texture": "#details"}, "down": {"texture": "#details"}}},
+    {"from": [8, 6, 0.8], "to": [9, 7, 1], "faces": {"north": {"texture": "#details"}, "south": {"texture": "#details"}, "east": {"texture": "#details"}, "west": {"texture": "#details"}, "up": {"texture": "#details"}, "down": {"texture": "#details"}}},
+    {"from": [9, 7, 0.8], "to": [10, 8, 1], "faces": {"north": {"texture": "#details"}, "south": {"texture": "#details"}, "east": {"texture": "#details"}, "west": {"texture": "#details"}, "up": {"texture": "#details"}, "down": {"texture": "#details"}}},
+    {"from": [6, 7, 0.8], "to": [7, 8, 1], "faces": {"north": {"texture": "#details"}, "south": {"texture": "#details"}, "east": {"texture": "#details"}, "west": {"texture": "#details"}, "up": {"texture": "#details"}, "down": {"texture": "#details"}}},
+    {"from": [8, 8, 0.8], "to": [9, 9, 1], "faces": {"north": {"texture": "#details"}, "south": {"texture": "#details"}, "east": {"texture": "#details"}, "west": {"texture": "#details"}, "up": {"texture": "#details"}, "down": {"texture": "#details"}}},
+    {"from": [7, 9, 0.8], "to": [8, 10, 1], "faces": {"north": {"texture": "#details"}, "south": {"texture": "#details"}, "east": {"texture": "#details"}, "west": {"texture": "#details"}, "up": {"texture": "#details"}, "down": {"texture": "#details"}}}
+  ]
+}

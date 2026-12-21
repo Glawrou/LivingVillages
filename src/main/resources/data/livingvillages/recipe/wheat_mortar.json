@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "H",
+    "C"
+  ],
+  "key": {
+    "H": "minecraft:wooden_hoe",
+    "C": "minecraft:composter"
+  },
+  "result": {
+    "id": "livingvillages:wheat_mortar",
+    "count": 1
+  }
+}

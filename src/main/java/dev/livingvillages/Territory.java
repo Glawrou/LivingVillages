@@ -38,6 +38,10 @@ record Territory(int x, int z) {
     }
 
     static boolean enter(Villager worker, ServerLevel level, BlockPos destination) {
+        return enter(worker, level, destination, 1);
+    }
+
+    static boolean enter(Villager worker, ServerLevel level, BlockPos destination, double speedFactor) {
         var area = around(destination);
         if (area.contains(worker.blockPosition())) return true;
         var nav = worker.getNavigation();
@@ -54,7 +58,7 @@ record Territory(int x, int z) {
         if (goals.isEmpty()) return false;
         nav.setRequiredPathLength(80);
         var path = nav.createPath(goals, 1);
-        if (DryRoute.safe(level, path)) nav.moveTo(path, speed(1));
+        if (DryRoute.safe(level, path)) nav.moveTo(path, speed(speedFactor));
         return false;
     }
 
@@ -136,14 +140,29 @@ record Territory(int x, int z) {
     }
 
     boolean approachBlock(Villager worker, BlockPos origin, BlockPos target) {
+        return approachBlock(worker, origin, target, null);
+    }
+
+    boolean approachBlock(Villager worker, BlockPos origin, BlockPos target, AABB clearance) {
         if (worker.getPersistentData().getCompoundOrEmpty("livingvillages").getBooleanOr("replay", false)) return true;
         var nav = worker.getNavigation();
-        if (!new AABB(target).intersects(worker.getBoundingBox()) && inReach(worker, target, 6.5)) {
-            nav.stop();
-            return true;
+        var bounds = worker.getBoundingBox();
+        var targetBox = new AABB(target);
+        var level = (ServerLevel)worker.level();
+        var position = worker.blockPosition();
+        if (!targetBox.intersects(bounds) && inReach(worker, target, 6.5)) {
+            if (clearance == null || !clearance.intersects(bounds)) {
+                nav.stop();
+                return true;
+            }
+            if (DryRoute.clearAtCenter(worker, position, clearance)
+                && DryRoute.clearAtCenter(worker, position, targetBox) && Access.stand(level, position)) {
+                nav.stop();
+                DryRoute.center(worker, position);
+                return false;
+            }
         }
         if (worker.tickCount % 10 != 0 && !nav.isDone()) return false;
-        var level = (ServerLevel)worker.level();
         var options = new java.util.HashSet<BlockPos>();
         // Ищем опору на уровне строителя и у основания дома, даже если цель на крыше или в подвале.
         int y = worker.getBlockY();
@@ -155,7 +174,8 @@ record Territory(int x, int z) {
                 if (!contains(column)) continue;
                 for (int height : heights) {
                     var feet = column.atY(height);
-                    if (!feet.equals(worker.blockPosition()) && Access.stand(level, feet)) options.add(feet);
+                    if (!feet.equals(position) && Access.stand(level, feet) && DryRoute.clearAtCenter(worker, feet, clearance))
+                        options.add(feet);
                 }
             }
         }
@@ -197,7 +217,7 @@ record Territory(int x, int z) {
         Workplace.remember(worker, level, data);
         if (!data.contains("bench")) return false;
         var bench = BlockPos.of(data.getLongOr("bench", 0));
-        if (!level.isLoaded(bench) || !level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) return false;
+        if (!level.isLoaded(bench) || !Workstations.lumberjack(level.getBlockState(bench))) return false;
         return SiteSurvey.advance(worker, level, data, bench);
     }
 
@@ -244,7 +264,7 @@ record Territory(int x, int z) {
         var dest = PlotLayout.of(data).bench();
         if (bench.equals(dest)) return true;
         if (!level.isLoaded(bench)) return false;
-        if (!level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) {
+        if (!Workstations.lumberjack(level.getBlockState(bench))) {
             data.remove("surveyResume");
             return true;
         }

@@ -33,13 +33,13 @@ final class Rebuild {
     private boolean begin(int next) {
         if (next <= 1 || new HouseSites(level, worker, data).busy()) return false;
         var target = plans.at(next);
-        var previous = target.previous();
+        var previous = Blueprint.current(data);
         int count = TemporaryStorage.required(chest, previous);
         int extra = target.chests().size() - previous.chests().size();
         if (chest.countItem(Blocks.CHEST.asItem()) < extra) return false;
         var stock = new Stock(chest);
         if (!stock.take(wood.block("planks"), 8 * count)) return false;
-        for (var e : Upgrade.to(target).needed().entrySet()) {
+        for (var e : Upgrade.between(previous, target).needed().entrySet()) {
             int reserve = e.getKey() == wood.block("planks").asItem() ? 8 * count : 0;
             if (Furnishings.count(chest, e.getKey()) < e.getValue() + reserve) return false;
         }
@@ -93,7 +93,7 @@ final class Rebuild {
         }
         var part = plans.at(data.getIntOr("tier", 1)).parts().get(index);
         if (data.getBooleanOr("differential", false) && (part.state().isAir()
-                || !Upgrade.to(plans.at(data.getIntOr("target", 2))).remove().contains(part.offset()))) {
+                || !plans.upgrade(data.getIntOr("target", 2)).remove().contains(part.offset()))) {
             data.putInt("remove", index - 1);
             return;
         }
@@ -104,7 +104,7 @@ final class Rebuild {
             data.putInt("remove", index - 1);
             return;
         }
-        if (!part.matches(state)) {
+        if (!part.matchesExisting(state)) {
             data.putString("blocked", "unexpected block " + part.offset());
             return;
         }

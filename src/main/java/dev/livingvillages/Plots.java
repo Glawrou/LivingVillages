@@ -24,6 +24,7 @@ final class Plots extends SavedData {
         if (villages == null) return;
         villages.stock().refreshPending(level);
         villages.meetings().finishTick(level);
+        if (level.getGameTime() % 40 == 0) villages.replanOldRoads(level, of(level));
     }
 
     static void invalidateStore(ServerLevel level, BlockPos pos) {
@@ -102,9 +103,11 @@ final class Plots extends SavedData {
         var estate = new CompoundTag();
         for (String key : List.of("plot", "bench", "tier", "wood", "village", "rotation", "building", "target", "moving", "remove",
             "grade", "gradeSeed", "cutCount", "earthIndex", "earthTime", "boxes", "temporaryLeft", "fitted", "yardCargo",
-            "stationCargo", "cargoTable", "expand", "packed", "differential", "dig", "benchTarget", "carryingBench", "benchTicks", "haul")) {
+            "stationCargo", "cargoTable", "expand", "packed", "differential", "dig", "benchTarget", "carryingBench", "benchTicks",
+            "woodenBench", "benchFacing", "haul")) {
             if (data.contains(key)) estate.put(key, data.get(key).copy());
         }
+        Blueprint.copyCatalog(data, estate);
         estate.putString("owner", owner.toString());
         records.put("vacant:" + data.getLongOr("bench", 0), estate);
         setDirty();
@@ -140,6 +143,7 @@ final class Plots extends SavedData {
 
     private Inheritance transfer(UUID owner, CompoundTag data, ServerLevel level, String key) {
         var estate = records.getCompoundOrEmpty(key);
+        Blueprint.migrateCatalog(estate);
         String previous = estate.getStringOr("owner", "");
         var plot = BlockPos.of(estate.getLongOr("plot", 0));
         if (!villages.canInherit(plot, owner)) return Inheritance.WAITING;
@@ -157,6 +161,7 @@ final class Plots extends SavedData {
         records.putLong(owner.toString(), plot.asLong());
         estate.remove("owner");
         data.merge(estate);
+        Blueprint.copyCatalog(estate, data);
         setDirty();
         return Inheritance.READY;
     }
@@ -190,6 +195,7 @@ final class Plots extends SavedData {
     boolean available(UUID owner, PlotLayout lot) {
         if (records.contains(owner.toString())) return false;
         return !hasHouseIn(lot.minX(), lot.minZ(), lot.maxX(), lot.maxZ())
+            && !villages.roads().intersects(lot.minX(), lot.minZ(), lot.maxX(), lot.maxZ())
             && !tradePlots.intersects(lot.minX(), lot.minZ(), lot.maxX(), lot.maxZ());
     }
 
@@ -220,7 +226,7 @@ final class Plots extends SavedData {
             if (key.startsWith("vacant:") || key.equals("turns")) continue;
             if (layout(key).contains(pos)) return clearingOwner != null && key.equals(clearingOwner.toString());
         }
-        return !tradePlots.covers(pos);
+        return tradePlots.allowsHarvest(pos, clearingOwner);
     }
 
     UUID ownerAt(BlockPos pos) {
@@ -232,7 +238,7 @@ final class Plots extends SavedData {
     }
 
     boolean plantingSpace(BlockPos pos) {
-        if (tradePlots.covers(pos)) return false;
+        if (tradePlots.covers(pos) || villages.roads().near(pos, 5)) return false;
         for (String key : records.keySet()) {
             if (key.startsWith("vacant:") || key.equals("turns")) continue;
             var lot = layout(key);

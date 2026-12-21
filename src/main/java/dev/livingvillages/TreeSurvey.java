@@ -44,26 +44,45 @@ final class TreeSurvey {
         logs.addAll(roots);
     }
 
-    private static boolean soil(BlockState state) {
-        return state.is(BlockTags.DIRT) || state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT);
-    }
-
     // Для расчистки участка требуем вертикальный ствол на почве и естественную крону.
     static boolean standingTree(ServerLevel level, BlockPos base) {
         var state = level.getBlockState(base);
-        if (!state.is(BlockTags.LOGS) || !soil(level.getBlockState(base.below()))) return false;
+        if (!state.is(BlockTags.LOGS) || !Groundwork.dirtLike(level.getBlockState(base.below()))) return false;
         var block = state.getBlock();
-        for (int height = 0; height < 48; height++) {
+        int height = 0;
+        for (; height < 48; height++) {
             var log = base.above(height);
             var part = level.getBlockState(log);
             if (!part.is(block) || part.getValueOrElse(net.minecraft.world.level.block.RotatedPillarBlock.AXIS,
-                    Direction.Axis.Y) != Direction.Axis.Y) return false;
-            if (height < 2) continue;
-            for (var direction : Direction.values()) {
-                var neighbor = log.relative(direction);
-                if (!level.isLoaded(neighbor)) continue;
-                var leaf = level.getBlockState(neighbor);
-                if (naturalLeaf(leaf) && leaf.getValueOrElse(LeavesBlock.DISTANCE, 7) == 1) return true;
+                    Direction.Axis.Y) != Direction.Axis.Y) break;
+            if (height >= 2 && touchesCrown(level, log)) return true;
+        }
+        return height >= 2 && branchTouchesCrown(level, base, base.above(height - 1), block);
+    }
+
+    private static boolean touchesCrown(ServerLevel level, BlockPos log) {
+        for (var direction : Direction.values()) {
+            var neighbor = log.relative(direction);
+            if (!level.isLoaded(neighbor)) continue;
+            var leaf = level.getBlockState(neighbor);
+            if (naturalLeaf(leaf) && leaf.getValueOrElse(LeavesBlock.DISTANCE, 7) == 1) return true;
+        }
+        return false;
+    }
+
+    private static boolean branchTouchesCrown(ServerLevel level, BlockPos base, BlockPos top, Block trunk) {
+        var pending = new ArrayDeque<BlockPos>();
+        var visited = new HashSet<BlockPos>();
+        pending.add(top);
+        visited.add(top);
+        while (!pending.isEmpty() && visited.size() <= 96) {
+            var log = pending.removeFirst();
+            if (log.getY() - base.getY() >= 2 && touchesCrown(level, log)) return true;
+            for (var p : BlockPos.betweenClosed(log.offset(-1, 0, -1), log.offset(1, 1, 1))) {
+                if (!level.isLoaded(p) || Math.abs(p.getX() - base.getX()) > 7 || Math.abs(p.getZ() - base.getZ()) > 7
+                    || p.getY() - base.getY() >= 48 || !level.getBlockState(p).is(trunk)) continue;
+                var next = p.immutable();
+                if (visited.add(next)) pending.addLast(next);
             }
         }
         return false;
@@ -74,7 +93,7 @@ final class TreeSurvey {
             for (int z : new int[]{-1, 1}) {
                 var rest = List.of(base.offset(x, 0, 0), base.offset(0, 0, z), base.offset(x, 0, z));
                 if (rest.stream().allMatch(p -> accessible(level, p) && level.getBlockState(p).is(trunk)
-                    && level.getBlockState(p.above()).is(trunk) && soil(level.getBlockState(p.below())))) {
+                    && level.getBlockState(p.above()).is(trunk) && Groundwork.dirtLike(level.getBlockState(p.below())))) {
                     roots.addAll(rest);
                     return;
                 }
@@ -90,7 +109,7 @@ final class TreeSurvey {
         if (roots.contains(p.atY(base.getY()))) return false;
         BlockPos q = p;
         while (q.getY() >= base.getY() - 3 && level.getBlockState(q.below()).is(trunk)) q = q.below();
-        return soil(level.getBlockState(q.below()));
+        return Groundwork.dirtLike(level.getBlockState(q.below()));
     }
 
     private void branches(ServerLevel level, BlockPos log) {
@@ -153,6 +172,10 @@ final class TreeSurvey {
 
     boolean includes(BlockPos obstruction) {
         return logs.contains(obstruction);
+    }
+
+    boolean within(java.util.function.Predicate<BlockPos> bounds) {
+        return logs.stream().allMatch(bounds);
     }
 
     boolean reserve(ServerLevel level, UUID owner, CompoundTag data) {

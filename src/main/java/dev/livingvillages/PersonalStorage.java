@@ -1,5 +1,6 @@
 package dev.livingvillages;
 
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.CompoundContainer;
@@ -21,6 +22,12 @@ final class PersonalStorage {
         owner = worker.getStringUUID();
     }
 
+    PersonalStorage(ServerLevel level, UUID owner) {
+        this.level = level;
+        worker = null;
+        this.owner = owner.toString();
+    }
+
     private static ChestBlockEntity owned(ServerLevel level, BlockPos pos, String owner) {
         if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof ChestBlockEntity chest
             && owner.equals(chest.getPersistentData().getStringOr(OWNER, ""))) return chest;
@@ -29,7 +36,7 @@ final class PersonalStorage {
 
     ChestBlockEntity at(BlockPos pos) {
         // Метка блока хранит владельца участка для наследования и перестройки дома.
-        if (LivingVillages.archer(worker)) {
+        if (worker != null && LivingVillages.archer(worker)) {
             var data = Worker.state(worker, level);
             if (!data.getBooleanOr("archerStores", false) || !HouseSites.stores(data).contains(pos)) return null;
             var builder = Plots.of(level).ownerAt(pos);

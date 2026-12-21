@@ -3,7 +3,7 @@ package dev.livingvillages;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.AbstractBedBlock;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.UUID;
@@ -13,13 +13,14 @@ final class VillageHouse {
     enum Role { LUMBERJACK, ARCHER }
     record Vacancy(BlockPos plot, Role role, BlockPos bed, BlockPos station) {
         boolean present(ServerLevel level) {
-            return level.isLoaded(bed) && level.getBlockState(bed).getBlock() instanceof BedBlock
+            return level.isLoaded(bed) && level.getBlockState(bed).getBlock() instanceof AbstractBedBlock
                 && stationPresent(level);
         }
 
         boolean stationPresent(ServerLevel level) {
-            return level.isLoaded(station) && level.getBlockState(station).is(role == Role.ARCHER
-                    ? Blocks.FLETCHING_TABLE : Blocks.CRAFTING_TABLE);
+            if (!level.isLoaded(station)) return false;
+            var state = level.getBlockState(station);
+            return role == Role.ARCHER ? state.is(Blocks.FLETCHING_TABLE) : state.is(LivingVillages.WORKSTATIONS.chopping.get());
         }
     }
 
@@ -46,6 +47,7 @@ final class VillageHouse {
 
     void update(Blueprint plan, int rotation, UUID owner) {
         house.putInt("tier", plan.tier());
+        plan.rememberCatalog(house);
         house.putInt("rotation", rotation);
         house.putLong("entry", plot.offset(plan.entry()).asLong());
         var seat = seat(Role.LUMBERJACK);

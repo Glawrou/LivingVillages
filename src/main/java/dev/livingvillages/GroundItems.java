@@ -45,8 +45,17 @@ final class GroundItems {
     }
 
     static boolean collect(Villager worker, ServerLevel level, CompoundTag data, Territory area, int radius) {
+        return collect(worker, level, data, area, radius, true);
+    }
+
+    static boolean collectNow(Villager worker, ServerLevel level, CompoundTag data, Territory area, int radius) {
+        return collect(worker, level, data, area, radius, false);
+    }
+
+    private static boolean collect(Villager worker, ServerLevel level, CompoundTag data, Territory area, int radius,
+            boolean staggered) {
         long now = level.getGameTime();
-        if (!data.contains("pickupId") && (worker.tickCount + worker.getId()) % 10 != 0) return false;
+        if (staggered && !data.contains("pickupId") && (worker.tickCount + worker.getId()) % 10 != 0) return false;
         ItemEntity item;
         if (data.contains("pickupId")) {
             var entity = level.getEntity(data.getIntOr("pickupId", -1));

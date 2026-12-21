@@ -10,7 +10,7 @@ import java.util.function.Supplier;
 /** Синхронизирует только видимое состояние работника и координаты его хозяйства. */
 final class Activity {
     private static final Supplier<AttachmentType<CompoundTag>> VIEW =
-        WorkDisplay.registerView(() -> AttachmentType.builder(() -> new CompoundTag())
+        WorkDisplay.registerView("activity", () -> AttachmentType.builder(() -> new CompoundTag())
             .sync(ByteBufCodecs.COMPOUND_TAG).build());
 
     static void init() {}
@@ -35,6 +35,7 @@ final class Activity {
         for (String key : new String[]{"activity", "plot", "rotation", "bench", "tier", "wood", "sleep", "facing", "packed", "boxes", "blocked", "villageColor", "trade", "masonry"}) {
             if (data.contains(key)) next.put(key, data.get(key).copy());
         }
+        Blueprint.copyCatalog(data, next);
         if (data.contains("carryingBench")) next.remove("bench");
         if (data.contains("plot")) {
             if (data.contains("yardCargo")) next.putLongArray("stores", new long[0]);

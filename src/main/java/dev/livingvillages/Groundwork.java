@@ -23,6 +23,10 @@ final class Groundwork {
         return state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK);
     }
 
+    static boolean dirtLike(BlockState state) {
+        return soil(state) || state.is(BlockTags.DIRT);
+    }
+
     static Groundwork inspect(ServerLevel level, BlockPos plot, BlockPos bench, int available) {
         return inspect(level, new PlotLayout(plot, 0), bench, available);
     }
@@ -54,8 +58,12 @@ final class Groundwork {
     static BlockPos ground(ServerLevel level, BlockPos column, BlockPos source) {
         var pos = Territory.surface(level, column.getX(), column.getZ());
         if (pos.below().equals(source)) return source;
-        for (int i = 0; i < 48 && level.getBlockState(pos.below()).is(BlockTags.LOGS); i++)
+        if (!level.getBlockState(pos.below()).is(BlockTags.LOGS)) return pos;
+        for (int i = 0; i < 48 && !level.isOutsideBuildHeight(pos.below()); i++) {
+            var state = level.getBlockState(pos.below());
+            if (!state.is(BlockTags.LOGS) && !state.isAir() && !TreeSurvey.naturalLeaf(state)) break;
             pos = pos.below();
+        }
         return pos;
     }
 
@@ -153,6 +161,12 @@ final class Groundwork {
         PlotClearing.queue(data, lot, wood, trees.stream().mapToLong(BlockPos::asLong).toArray());
         return true;
     }
+
+    void addTrees(List<BlockPos> nearby) {
+        for (var root : nearby) if (!trees.contains(root)) trees.add(root);
+    }
+
+    List<BlockPos> trees() { return List.copyOf(trees); }
 
     int cost() {
         return cuts.size() + fills.size();

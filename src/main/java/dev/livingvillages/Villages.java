@@ -1,9 +1,11 @@
 package dev.livingvillages;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Rotation;
 
 import java.util.*;
 
@@ -13,10 +15,13 @@ final class Villages {
     private final Runnable changed;
     private final VillageStock stock;
     private final Meetings meetings = new Meetings(this);
+    private final VillageRoads roads = new VillageRoads();
+    private int roadMigrationCursor;
 
     Meetings meetings() { return meetings; }
 
     VillageStock stock() { return stock; }
+    VillageRoads roads() { return roads; }
     private final Map<BlockPos, String> membership = new HashMap<>();
     private final Map<String, PopulationDensity> densities = new TreeMap<>();
 
@@ -31,7 +36,7 @@ final class Villages {
                 changed.run();
             }
             var density = new PopulationDensity(BlockPos.of(village.getLongOr("center", 0)));
-            for (String key : keys) density.add(BlockPos.of(Long.parseLong(key)));
+            for (String key : keys) density.add(BlockPos.of(Long.parseLong(key)), width(houses(id).getCompoundOrEmpty(key)));
             densities.put(id, density);
         }
     }
@@ -92,6 +97,7 @@ final class Villages {
         this.changed = changed;
         stock = new VillageStock(changed);
         for (String id : villages.keySet()) {
+            roads.index(villages.getCompoundOrEmpty(id).getCompoundOrEmpty("roadSectors"));
             for (String key : houses(id).keySet()) {
                 var plot = BlockPos.of(Long.parseLong(key));
                 var home = houses(id).getCompoundOrEmpty(key);
@@ -109,7 +115,7 @@ final class Villages {
     private void index(BlockPos plot, String id) {
         pending.clear();
         membership.put(plot, id);
-        if (densities.containsKey(id)) densities.get(id).add(plot);
+        if (densities.containsKey(id)) densities.get(id).add(plot, width(home(plot)));
         neighborhoods.computeIfAbsent(Territory.around(plot), ignored -> new ArrayList<>()).add(plot);
     }
 
@@ -121,17 +127,106 @@ final class Villages {
 
     boolean hasHouses(String id) { return !houses(id).isEmpty(); }
 
+    boolean hasTradeHouse(String id, Trade trade) {
+        var homes = houses(id);
+        return homes.keySet().stream().anyMatch(key -> Trade.of(homes.getCompoundOrEmpty(key)) == trade);
+    }
+
+    boolean tradeOutskirts(String id, BlockPos center) {
+        var density = densities.get(id);
+        return density != null && density.outskirts(center) && id.equals(covering(center));
+    }
+
+    boolean roomForWheatHouse(String id, TradePlots.Home site) {
+        var origin = site.origin();
+        int margin = 10;
+        int span = site.width() - 1;
+        var homes = houses(id);
+        for (var key : homes.keySet()) {
+            if (!homes.getCompoundOrEmpty(key).contains(VillageHouse.Role.LUMBERJACK.name())) continue;
+            var neighbor = new TradePlots.Home(BlockPos.of(Long.parseLong(key)), PlotLayout.SIZE);
+            if (neighbor.overlaps(origin.getX() - margin, origin.getZ() - margin,
+                    origin.getX() + span + margin, origin.getZ() + span + margin)) return false;
+        }
+        return true;
+    }
+
+    record LumberjackAccess(PlotLayout lot, BlockPos exit) {}
+
+    LumberjackAccess lumberjackAccess(String id, BlockPos destination) {
+        var homes = houses(id);
+        return homes.keySet().stream().filter(key -> homes.getCompoundOrEmpty(key).contains(VillageHouse.Role.LUMBERJACK.name()))
+            .map(key -> new PlotLayout(BlockPos.of(Long.parseLong(key)), homes.getCompoundOrEmpty(key).getIntOr("rotation", 0)))
+            .min(Comparator.comparingDouble(lot -> lot.origin().distSqr(destination)))
+            .map(lot -> {
+                var entry = home(lot.origin()).getLongOr("entry", lot.at(4, 0, 0).asLong());
+                var direction = Rotation.values()[lot.turn()].rotate(Direction.NORTH);
+                var exit = BlockPos.of(entry);
+                while (overlapsSector(lot, PlotLayout.sectorCorner(exit))) exit = exit.relative(direction);
+                return new LumberjackAccess(lot, exit);
+            }).orElse(null);
+    }
+
+    private static boolean overlapsSector(PlotLayout lot, BlockPos corner) {
+        var end = PlotLayout.sectorEnd(corner);
+        return lot.minX() <= end.getX() && lot.maxX() >= corner.getX()
+            && lot.minZ() <= end.getZ() && lot.maxZ() >= corner.getZ();
+    }
+
+    void planRoad(String id, BlockPos house, List<BlockPos> path) {
+        roads.save(villages.getCompoundOrEmpty(id), house, path);
+        changed.run();
+    }
+
+    private record OldRoad(String village, BlockPos destination, BlockPos last) {}
+
+    void replanOldRoads(ServerLevel level, Plots plots) {
+        var pending = new ArrayList<OldRoad>();
+        for (var id : villages.keySet()) {
+            var old = villages.getCompoundOrEmpty(id).getCompoundOrEmpty("roads");
+            for (var key : old.keySet()) {
+                var cells = old.getLongArray(key).orElseGet(() -> new long[0]);
+                if (cells.length == 0) continue;
+                pending.add(new OldRoad(id, BlockPos.of(Long.parseLong(key)), BlockPos.of(cells[cells.length - 1])));
+            }
+        }
+        if (pending.isEmpty()) return;
+        var road = pending.get(Math.floorMod(roadMigrationCursor++, pending.size()));
+        var house = new TradePlots.Home(road.destination(), Trade.WHEAT_FARMER.width());
+        var source = lumberjackAccess(road.village(), road.destination());
+        if (source == null || !house.loaded(level)) return;
+        var exit = TradeHousing.roadExit(house, road.last(), exitDirection(house, road.last()));
+        var route = RoadPlanner.connect(level, plots, house, source.exit(), exit);
+        if (!route.isEmpty()) planRoad(road.village(), road.destination(), route);
+    }
+
+    private static Direction exitDirection(TradePlots.Home house, BlockPos pos) {
+        var corner = house.origin();
+        if (pos.getX() < corner.getX()) return Direction.WEST;
+        if (pos.getX() >= corner.getX() + house.width()) return Direction.EAST;
+        return pos.getZ() < corner.getZ() ? Direction.NORTH : Direction.SOUTH;
+    }
+
+    private static int width(CompoundTag house) {
+        var trade = Trade.of(house);
+        return trade == null ? PlotLayout.SIZE : trade.width();
+    }
+
     String joinTrade(ServerLevel level, BlockPos source, CompoundTag data) {
         String id = data.getStringOr("village", "");
         if (villages.contains(id)) return id;
         id = nearest(source);
         if (id == null) id = found(level, source);
+        prepareTrade(id, data);
+        return id;
+    }
+
+    void prepareTrade(String id, CompoundTag data) {
         var village = villages.getCompoundOrEmpty(id);
         data.putString("village", id);
         data.putString("wood", Wood.of(village).type());
         data.putString("villageColor", flag(id).getStringOr("base", "white"));
         data.putBoolean("masonry", VillageStyle.of(village.getStringOr("biome", "")) == VillageStyle.DESERT);
-        return id;
     }
 
     BlockPos outskirts(String id, BlockPos near, int distance) {
@@ -155,14 +250,18 @@ final class Villages {
         var homes = houses(id);
         String key = Long.toString(plot.asLong());
         if (!homes.contains(key)) {
-            homes.put(key, new CompoundTag());
+            var entry = new CompoundTag();
+            entry.putString("trade", data.getStringOr("trade", ""));
+            homes.put(key, entry);
             index(plot, id);
         }
         var tag = homes.getCompoundOrEmpty(key);
         tag.putInt("tier", data.getIntOr("tier", 1));
         tag.putInt("rotation", data.getIntOr("rotation", 0));
         tag.putString("trade", data.getStringOr("trade", ""));
-        tag.putString("owner", owner.toString());
+        if (owner == null) tag.remove("owner");
+        else tag.putString("owner", owner.toString());
+        tag.putLong("station", data.getLongOr("bench", 0));
         stock.relocate(id, tag, new LinkedHashSet<>(HouseSites.allStores(data)));
     }
 
@@ -185,13 +284,17 @@ final class Villages {
         if (geometry) {
             tag.putLong("center", densities.get(id).center().asLong());
             var homes = houses(id);
-            long[] lots = new long[homes.keySet().size() * 2];
+            long[] lots = new long[homes.keySet().size() * 4];
             int i = 0;
             for (String key : homes.keySet()) {
+                var home = homes.getCompoundOrEmpty(key);
                 lots[i++] = Long.parseLong(key);
-                lots[i++] = homes.getCompoundOrEmpty(key).getIntOr("rotation", 0);
+                lots[i++] = home.getIntOr("rotation", 0);
+                lots[i++] = width(home);
+                lots[i++] = home.contains(VillageHouse.Role.LUMBERJACK.name()) ? 1 : 0;
             }
             tag.putLongArray("lots", lots);
+            tag.putLongArray("roadSectors", VillageRoads.sectors(villages.getCompoundOrEmpty(id).getCompoundOrEmpty("roadSectors")));
         }
         return tag;
     }
@@ -430,6 +533,7 @@ final class Villages {
         data.putLong("plot", plot.asLong());
         data.putInt("rotation", house.getIntOr("rotation", 0));
         data.putInt("tier", house.getIntOr("tier", 0));
+        Blueprint.copyCatalog(house, data);
         data.putLong("assignedBed", seat.getLongOr("bed", 0));
         data.putLong("bench", seat.getLongOr("station", 0));
     }

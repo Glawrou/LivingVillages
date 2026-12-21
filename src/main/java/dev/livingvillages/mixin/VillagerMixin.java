@@ -18,7 +18,7 @@ abstract class VillagerMixin {
     @Inject(method = "customServerAiStep", at = @At("HEAD"), cancellable = true)
     private void runWorker(ServerLevel level, CallbackInfo ci) {
         Villager worker = (Villager)(Object)this;
-        if (Worker.matches(worker) || (worker.tickCount + worker.getId()) % 10 == 0 && Worker.recruitArcher(worker, level)) {
+        if (Worker.handles(worker, level)) {
             ci.cancel();
             Worker.tick(worker, level);
         } else if (dev.livingvillages.ConstructionSite.leave(worker, level, null)) {
@@ -29,7 +29,8 @@ abstract class VillagerMixin {
     @Inject(method = "die", at = @At("TAIL"))
     private void leaveEstate(net.minecraft.world.damagesource.DamageSource source, CallbackInfo ci) {
         Villager worker = (Villager)(Object)this;
-        if (Worker.matches(worker) && worker.isDeadOrDying() && worker.level() instanceof ServerLevel level) {
+        if ((Worker.matches(worker) || Worker.awaitingWheatHome(worker))
+            && worker.isDeadOrDying() && worker.level() instanceof ServerLevel level) {
             Worker.died(worker, level);
         }
     }

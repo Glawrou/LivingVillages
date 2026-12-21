@@ -8,7 +8,7 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.SwingAnimation;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 
 /** Переносит один рабочий блок. Между разборкой и установкой груз хранится в данных жителя. */
 final class BenchMove {
@@ -25,7 +25,7 @@ final class BenchMove {
         boolean carrying = data.contains("carryingBench");
         var target = carrying ? dest : source;
         Activity.set(data, carrying ? "carrying_bench" : "walking");
-        if (carrying) WorkDisplay.show(worker, new ItemStack(Blocks.CRAFTING_TABLE));
+        if (carrying) WorkDisplay.show(worker, new ItemStack(Workstations.lumberjack(data)));
         if (!level.isLoaded(target) || !level.isLoaded(dest)) return;
         if (carrying && HomeEntry.enter(worker, data, dest, 1)) return;
         if (!DryRoute.approach(worker, level, area, target)) {
@@ -33,7 +33,7 @@ final class BenchMove {
             return;
         }
         WorkAction.look(worker, data, target);
-        if (!carrying && !level.getBlockState(source).is(Blocks.CRAFTING_TABLE)) {
+        if (!carrying && !Workstations.lumberjack(level.getBlockState(source))) {
             data.remove("surveyResume");
             data.remove("benchTarget");
             data.remove("benchTicks");
@@ -48,9 +48,15 @@ final class BenchMove {
             return;
         }
         if (carrying) {
-            if (BlockPlacement.station(worker, data, dest, Blocks.CRAFTING_TABLE.defaultBlockState(), 100)) {
+            var state = Workstations.lumberjack(data).defaultBlockState();
+            if (state.hasProperty(HorizontalDirectionalBlock.FACING)) {
+                state = state.setValue(HorizontalDirectionalBlock.FACING,
+                    net.minecraft.core.Direction.from2DDataValue(data.getIntOr("benchFacing", 2)));
+            }
+            if (BlockPlacement.station(worker, data, dest, state, 100)) {
                 data.remove("benchTarget");
                 data.remove("carryingBench");
+                data.remove("benchFacing");
                 data.remove("surveyResume");
             }
             return;
@@ -73,10 +79,13 @@ final class BenchMove {
         data.remove("benchTicks");
         var state = level.getBlockState(source);
         if (!new BlockRemoval(worker, data, source, state).remove(net.minecraft.world.level.block.Block.UPDATE_ALL)) return;
+        Workstations.remember(data, state);
+        if (state.hasProperty(HorizontalDirectionalBlock.FACING))
+            data.putInt("benchFacing", state.getValue(HorizontalDirectionalBlock.FACING).get2DDataValue());
         worker.getBrain().eraseMemory(MemoryModuleType.JOB_SITE);
         data.putBoolean("carryingBench", true);
         data.remove("blocked");
-        WorkDisplay.show(worker, new ItemStack(Blocks.CRAFTING_TABLE));
+        WorkDisplay.show(worker, new ItemStack(state.getBlock()));
         if (route != null) worker.getNavigation().moveTo(route, Territory.speed(1));
     }
 }

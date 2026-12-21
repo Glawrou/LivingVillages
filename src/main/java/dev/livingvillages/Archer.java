@@ -24,7 +24,6 @@ record Archer(Villager resident, ServerLevel level, CompoundTag data) {
             data.remove("checkSeat");
             initialize();
         }
-        plots.walking().observe(level, resident, data);
         Worker.prepareMovement(resident, level, data);
         int start = (data.getIntOr("shift", 0) + 2) * SHIFT;
         int elapsed = Math.floorMod(level.getOverworldClockTime() - start, 24000);

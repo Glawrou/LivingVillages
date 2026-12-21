@@ -9,11 +9,10 @@ import nbtlib as nbt
 
 _SURFACE = 20
 _GROUND = {"stone", "grass_block", "dirt", "tuff", "deepslate", "granite",
-           "andesite", "diorite", "gravel", "sand", "clay", "bedrock", "water", "lava",
-           "dirt_path"}
+           "andesite", "diorite", "gravel", "sand", "clay", "bedrock", "water", "lava"}
 
 
-def _convert(source, tier, width, profession):
+def _convert(source, tier, width):
     original = nbt.load(source)
     if tuple(original["size"]) != (width, 40, width):
         raise ValueError(f"Unexpected size in {source}")
@@ -24,14 +23,14 @@ def _convert(source, tier, width, profession):
         state = original["palette"][index]
         name = str(state["id"]).removeprefix("minecraft:")
         y = int(block["pos"][1])
-        if (name in _GROUND and (name != "dirt_path" or profession == "wood_man")
+        if (name in _GROUND and not (y >= _SURFACE and name in {"dirt", "grass_block"})
                 or name.endswith("_ore") or name in {"cave_air", "void_air"}):
             continue
         if name == "air" and y >= _SURFACE:
             continue
-        if name == "straw_bed":
-            state = nbt.Compound({"id": nbt.String("minecraft:white_bed"),
-                                  "properties": nbt.Compound(state["properties"])})
+        if name in {"straw_bed", "white_bed"}:
+            state = nbt.Compound(state)
+            state["properties"] = nbt.Compound(state["properties"])
             state["properties"]["occupied"] = nbt.String("false")
         elif name == "chiseled_bookshelf":
             state = nbt.Compound(state)
@@ -73,7 +72,7 @@ def _main():
         if tier < args.from_level:
             continue
         name = f"{args.profession}_house_level_{tier}.nbt"
-        plans[name] = _convert(source / name, tier, 18 if args.profession == "miner" else 9, args.profession)
+        plans[name] = _convert(source / name, tier, 18 if args.profession == "miner" else 9)
     encoded = {}
     for name, plan in plans.items():
         buffer = io.BytesIO()

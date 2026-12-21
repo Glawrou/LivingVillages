@@ -1,13 +1,45 @@
 package dev.livingvillages;
 
 import net.minecraft.world.Container;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
 import java.util.List;
 
-record Recipe(ItemLike output, int amount, ItemLike material, int cost, int sticks) {
+record Recipe(ItemLike output, int amount, List<Supply> ingredients) {
     static final long DURATION = 1000L;
+
+    record Supply(ItemLike preferred, TagKey<Item> alternatives, int count) {
+        Supply(ItemLike item, int count) { this(item, null, count); }
+
+        int available(Container source) {
+            if (alternatives == null) return Furnishings.count(source, preferred.asItem());
+            int total = 0;
+            for (int i = 0; i < source.getContainerSize(); i++) {
+                var stack = source.getItem(i);
+                if (stack.is(alternatives)) total += stack.getCount();
+            }
+            return total;
+        }
+
+        boolean take(Stock stock) {
+            return alternatives == null ? stock.take(preferred, count) : stock.takeMatching(stack -> stack.is(alternatives), count);
+        }
+    }
+
+    Recipe(ItemLike output, int amount, ItemLike material, int cost, int sticks) {
+        this(output, amount, supplies(material, cost, sticks));
+    }
+
+    private static List<Supply> supplies(ItemLike material, int cost, int sticks) {
+        var inputs = new java.util.ArrayList<Supply>(2);
+        if (cost > 0) inputs.add(new Supply(material, cost));
+        if (sticks > 0) inputs.add(new Supply(Items.STICK, sticks));
+        return List.copyOf(inputs);
+    }
 
     static boolean advance(net.minecraft.nbt.CompoundTag data, String task, long ticks) {
         Activity.set(data, "crafting");
@@ -29,8 +61,23 @@ record Recipe(ItemLike output, int amount, ItemLike material, int cost, int stic
         return new Recipe(Items.STICK, 4, wood.block("planks"), 2, 0);
     }
 
+    static List<Recipe> spareWorkstations(Wood wood) {
+        return List.of(new Recipe(Items.COMPOSTER, 1, wood.block("slab"), 7, 0),
+            new Recipe(Items.CRAFTING_TABLE, 1, wood.block("planks"), 4, 0));
+    }
+
+    static List<Recipe> professionStations(Wood wood) {
+        var stations = LivingVillages.WORKSTATIONS;
+        return List.of(
+            new Recipe(stations.chopping.get(), 1, List.of(
+                new Supply(wood.block("log"), ItemTags.LOGS, 1), new Supply(Items.WOODEN_AXE, 1))),
+            new Recipe(stations.wheat.get(), 1, List.of(new Supply(Items.COMPOSTER, 1), new Supply(Items.WOODEN_HOE, 1))),
+            new Recipe(stations.miner.get(), 1, List.of(
+                new Supply(wood.block("planks"), ItemTags.PLANKS, 3), new Supply(Items.WOODEN_PICKAXE, 1))));
+    }
+
     private boolean enoughAfterCrafting(Container source, int needed) {
-        return source.countItem(output.asItem()) + amount * source.countItem(material.asItem()) >= needed;
+        return source.countItem(output.asItem()) + amount * ingredients.getFirst().available(source) >= needed;
     }
 
     static Recipe stationPlanks(Wood local, Container source, int needed, boolean initial) {
@@ -58,14 +105,22 @@ record Recipe(ItemLike output, int amount, ItemLike material, int cost, int stic
     }
 
     boolean ready(Container source) {
-        return source.countItem(material.asItem()) >= cost && source.countItem(Items.STICK) >= sticks;
+        return ingredients.stream().allMatch(input -> input.available(source) >= input.count());
+    }
+
+    private Stock prepared(Container source) {
+        Stock stock = new Stock(source);
+        for (var input : ingredients) if (!input.take(stock)) return null;
+        return stock.add(List.of(new ItemStack(output, amount))) ? stock : null;
+    }
+
+    boolean canCraft(Container source) {
+        return prepared(source) != null;
     }
 
     boolean craft(Container source) {
-        Stock stock = new Stock(source);
-        if (cost > 0 && !stock.take(material, cost)) return false;
-        if (sticks > 0 && !stock.take(Items.STICK, sticks)) return false;
-        if (!stock.add(List.of(new ItemStack(output, amount)))) return false;
+        var stock = prepared(source);
+        if (stock == null) return false;
         stock.commit();
         return true;
     }

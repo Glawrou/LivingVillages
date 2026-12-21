@@ -158,7 +158,7 @@ final class VillageStock {
             int remaining = entry.getValue();
             for (String id : List.copyOf(index.keySet())) {
                 var variant = BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(id));
-                if (!variant.builtInRegistryHolder().is(tag)) continue;
+                if (!Furnishings.accepts(item, new ItemStack(variant))) continue;
                 var sources = find(level, village, variant, remaining, allowed);
                 matches.addAll(sources);
                 remaining -= sources.stream().mapToInt(Source::count).sum();

@@ -24,13 +24,15 @@ import java.util.Map;
 final class VillageOverlay {
     private static final int BUILDING = 0xff5ebaff, ROAD = 0xffffb647, LAND = 0xff65e59d, CENTER = 0xffff70d5;
     private static final JsonObject ENGLISH = translations();
-    private static final List<PlotLayout> plots = new ArrayList<>();
+    private record Building(PlotLayout lot, int width, boolean apron) {}
+    private static final List<Building> plots = new ArrayList<>();
     private static final Map<Territory, Integer> areas = new LinkedHashMap<>();
     private static String name = "";
     private static Vec3 center;
     private static PopulationDensity field;
     private static DensityMap map;
     private static long[] previous;
+    private static long[] roads = new long[0];
 
     private static JsonObject translations() {
         try (var stream = VillageOverlay.class.getResourceAsStream("/assets/livingvillages/lang/en_us.json")) {
@@ -49,25 +51,29 @@ final class VillageOverlay {
         field = null;
         map = null;
         previous = null;
+        roads = new long[0];
     }
 
     static void update(CompoundTag info) {
         long[] lots = info.getLongArray("lots").orElseGet(() -> new long[0]);
+        long[] plannedRoads = info.getLongArray("roadSectors").orElseGet(() -> new long[0]);
         if (field != null && info.contains("center") && field.center().asLong() == info.getLongOr("center", 0)
-            && java.util.Arrays.equals(previous, lots)) return;
+            && java.util.Arrays.equals(previous, lots) && java.util.Arrays.equals(roads, plannedRoads)) return;
         clear();
         String key = info.getStringOr("name", "");
         if (ENGLISH.has(key)) name = ENGLISH.get(key).getAsString();
         if (!info.contains("center")) return;
         previous = lots;
+        roads = plannedRoads;
         field = new PopulationDensity(BlockPos.of(info.getLongOr("center", 0)));
         center = Vec3.atBottomCenterOf(field.center());
-        for (int i = 0; i + 1 < lots.length; i += 2) {
+        for (int i = 0; i + 3 < lots.length; i += 4) {
             var origin = BlockPos.of(lots[i]);
             var lot = new PlotLayout(origin, (int)lots[i + 1]);
-            plots.add(lot);
+            int width = (int)lots[i + 2];
+            plots.add(new Building(lot, width, lots[i + 3] != 0));
             areas.putIfAbsent(Territory.around(origin), origin.getY());
-            field.add(origin);
+            field.add(origin, width);
         }
     }
 
@@ -103,9 +109,14 @@ final class VillageOverlay {
             var max = min.add(Territory.SIZE, 0, Territory.SIZE);
             Gizmos.rect(min, max, Direction.UP, GizmoStyle.strokeAndFill(LAND, 1.5f, 0x1065e59d)).setAlwaysOnTop();
         });
-        for (var lot : plots) {
-            rectangle(lot, 0, PlotLayout.SIZE - 1, BUILDING);
-            rectangle(lot, -PlotLayout.CELL, -1, ROAD);
+        for (var building : plots) {
+            var lot = building.lot();
+            drawRectangle(lot.origin(), lot.origin().offset(building.width() - 1, 0, building.width() - 1), BUILDING);
+            if (building.apron()) rectangle(lot, -PlotLayout.CELL, -1, ROAD);
+        }
+        for (long sector : roads) {
+            var corner = BlockPos.of(sector);
+            drawRectangle(corner, PlotLayout.sectorEnd(corner), ROAD);
         }
         if (center != null) {
             Gizmos.cuboid(new AABB(center.add(-.45, 0, -.45), center.add(.45, 5, .45)),
@@ -116,6 +127,10 @@ final class VillageOverlay {
     private static void rectangle(PlotLayout lot, int start, int end, int color) {
         var a = lot.at(0, 0, start);
         var b = lot.at(PlotLayout.SIZE - 1, 0, end);
+        drawRectangle(a, b, color);
+    }
+
+    private static void drawRectangle(BlockPos a, BlockPos b, int color) {
         var min = new Vec3(Math.min(a.getX(), b.getX()), a.getY() + .06, Math.min(a.getZ(), b.getZ()));
         var max = new Vec3(Math.max(a.getX(), b.getX()) + 1, min.y, Math.max(a.getZ(), b.getZ()) + 1);
         Gizmos.rect(min, max, Direction.UP, GizmoStyle.strokeAndFill(color, 2, color & 0x55ffffff)).setAlwaysOnTop();

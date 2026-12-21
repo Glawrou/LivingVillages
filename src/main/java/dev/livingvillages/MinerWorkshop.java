@@ -8,7 +8,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 
-/** Готовит начальное хозяйство шахтёра и перерабатывает добычу у печи. */
+/** Готовит начальное хозяйство шахтёра, крафтит у рабочего блока и пользуется печью, если она есть. */
 record MinerWorkshop(Villager worker, ServerLevel level, CompoundTag data) {
     boolean bootstrap() {
         var wood = Wood.of(data);
@@ -24,7 +24,12 @@ record MinerWorkshop(Villager worker, ServerLevel level, CompoundTag data) {
         if (bag.countItem(Items.CHEST) < plan.chests().size()
             && bag.countItem(wood.block("log").asItem()) > logs && craft(Recipe.planks(wood))) return true;
         if (bag.countItem(Items.CHEST) < plan.chests().size() && craft(new Recipe(Items.CHEST, 1, planks, 8, 0))) return true;
-        if (bag.countItem(Items.FURNACE) == 0 && craft(new Recipe(Items.FURNACE, 1, Items.COBBLESTONE, 8, 0))) return true;
+        var station = plan.table().state().getBlock().asItem();
+        if (bag.countItem(station) == 0) {
+            var stationRecipe = Recipe.professionStations(wood).getLast();
+            var next = OrderSupplies.available(bag, OrderSupplies.recipes(wood, Recipe.supplies(wood)), stationRecipe);
+            if (next != null && craft(next)) return true;
+        }
         if (stonework()) return true;
         if (bag.countItem(wood.block("log").asItem()) < logs + 5 || Forestry.unfinishedTrunk(data))
             return new Forestry(worker, level, data).advance(Needs.speed(data)) || Forestry.unfinishedTrunk(data);
@@ -33,7 +38,7 @@ record MinerWorkshop(Villager worker, ServerLevel level, CompoundTag data) {
 
     boolean produce() {
         var pos = BlockPos.of(data.getLongOr("bench", 0));
-        if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof FurnaceBlockEntity furnace)) return false;
+        if (!level.isLoaded(pos) || !Trade.MINER.matchesStation(level.getBlockState(pos))) return false;
         var bag = worker.getInventory();
         var wood = Wood.of(data);
         var plank = wood.block("planks");
@@ -72,7 +77,15 @@ record MinerWorkshop(Villager worker, ServerLevel level, CompoundTag data) {
             if (Access.beside(worker, data, pos, Territory.around(pos))) stonework();
             return !data.contains("unreachable");
         }
-        return smelt(pos, furnace);
+        if (level.getBlockEntity(pos) instanceof FurnaceBlockEntity furnace) return smelt(pos, furnace);
+        var plot = PlotLayout.of(data).origin();
+        var house = new TradePlots.Home(plot, Trade.MINER.width());
+        for (var neighbor : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            var beside = pos.relative(neighbor);
+            if (house.overlaps(beside.getX(), beside.getZ(), beside.getX(), beside.getZ()) && level.isLoaded(beside)
+                && level.getBlockEntity(beside) instanceof FurnaceBlockEntity furnace) return smelt(beside, furnace);
+        }
+        return false;
     }
 
     private Recipe pickPreparation(Wood wood) {

@@ -9,16 +9,18 @@ The prototype targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25
 ## Installation
 
 1. Install Java 25 and NeoForge 26.3.0.88 for Minecraft 26.3.
-2. Put `build/libs/livingvillages-0.3.0.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
-3. Start a test world. Place a crafting table near an unemployed adult villager in a flat area with oak trees. Leave space for the plot and its entrance. Wait for work hours.
+2. Put `build/libs/livingvillages-0.3.1.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
+3. Start a test world. Place a lumberjack's chopping block near an unemployed adult villager in a flat area with oak trees. Leave space for the plot and its entrance. Wait for work hours.
 4. The worker makes a wooden axe for levels 1–3. Put a stone axe in the personal chest for level 4, a copper axe for level 7, an iron axe for level 10 and a diamond axe for level 13. A better axe works at any level. Use new, unnamed and unenchanted axes.
-5. Supply [materials from outside the workshop](docs/BLUEPRINTS.md) starting at level 4. Shears help gather leaves. The last lumberjack house is level 16.
+5. Supply a straw bed for level 2 and torches for level 3. See the [house supplies](docs/BLUEPRINTS.md#lumberjack-supplies) for later levels. Shears help gather leaves. The last lumberjack house is level 16.
 
 ## Miners and wheat farmers
 
-Place a furnace near an unemployed adult to recruit a miner. Place a field composter to recruit a wheat farmer. Craft it with one composter and one wheat. A regular composter remains the work site of the vanilla farmer. Leave flat space and an open route on the village outskirts. The mining house needs 18 by 18 blocks, the farming house needs 9 by 9, and each worker needs a separate work chunk.
+Place a miner's workbench or a wheat farmer's mortar near an unemployed adult to recruit the matching profession. A village builder can build the first miner and wheat farmer houses before anyone is available to move in. New orders require the matching work block. Workers replace legacy work blocks in older homes when materials are available. Leave flat space and an open route on the village outskirts. The mining house needs 18 by 18 blocks, the farming house needs 9 by 9, and each worker needs a separate work chunk.
 
-Put house materials in village chests. A free lumberjack or miner takes the order when supplies are available. A founding miner can gather wood and craft a first pickaxe before building a house. Give a miner a stone pickaxe to reach level 5. Miners work in an open quarry, use a furnace and can make sandstone for desert homes. Wheat farmers irrigate and sow a nearby field, then put harvested crops in their chests.
+The lumberjack can craft all three work blocks. Put a wooden axe above any log for the chopping block, a wooden hoe above a composter for the mortar, or a wooden pickaxe above a row of three planks for the miner's workbench.
+
+Put house materials in village chests. Lumberjacks use their workshop recipes to make missing parts for open house orders. A free lumberjack or miner takes the order when the supplies are available, then gathers any dirt the plan calls for. A founding miner can gather wood and craft a first pickaxe before building a house. Give a miner a stone pickaxe to reach level 5. Miners work in an open quarry, use a furnace and can make sandstone for desert homes. Wheat farmers irrigate and sow a nearby field, then put harvested crops in their chests.
 
 ## Villages and guards
 
@@ -35,11 +37,13 @@ Craft a post with seven planks, black wool in the center and an iron ingot below
 - A wall at eye level blocks a watch direction. A solid surface or a partial block with a collision shape counts as a wall.
 - A threat, restart or an absent partner cancels an unfinished meeting. The adults keep their food. A child's age follows the world clock even when the home chunk is unloaded.
 
-See the [roadmap](docs/ROADMAP.md) and [manual checks](docs/TESTING.md#manual-checks-for-030) for the 0.3.0 acceptance scenarios.
+See the [roadmap](docs/ROADMAP.md) and [manual checks](docs/TESTING.md#manual-checks-for-031) for the 0.3.1 acceptance scenarios.
 
 Residents wear an armband in the village color. Beds and seat carpets use the same color. Any bed or wool carpet works without extra dye. Spawn eggs use the local biome appearance. Find the guard post under Functional Blocks in Creative mode.
 
 Adult lumberjacks wear a checked shirt, leather straps and a plain stitched apron. Their saved villager type selects one of seven outfits. Walking into a different biome keeps the same clothes. To rebuild the 64 × 64 texture layers, run `java tools/LumberjackSkins.java` from the project root using JDK 25.
+
+Adult miners have seven biome outfits with a headlamp. Their saved villager type selects the outfit. Run `java tools/MinerSkins.java` to rebuild the miner textures.
 
 Residents stand next to a chest to open it. At a workbench they use personal storage directly. The base crafting time is ten ticks per recipe before efficiency and hunger adjustments.
 
@@ -57,7 +61,7 @@ Hold **F6** and press **1** to toggle the walking map. Press F6 alone to hide al
 
 Workers collect loose items within three blocks. During leisure walks they search up to nine blocks away, stop to look around for two to six seconds, then explore another sector. Items with a pickup delay or another owner's restriction stay on the ground.
 
-The worker aims for 128 each of logs, planks, slabs and stairs per chest block. Two double chests give a target of eight stacks of each. Building supplies take priority.
+The lumberjack keeps up to one stack each of wooden slabs and stairs per chest block. Logs and planks still use two stacks each per chest block. Building supplies take priority.
 
 Lumberjacks and archers retreat at half health or below. They resume their duties only at full health. An archer can leave a guard post to recover and return during the same shift.
 
