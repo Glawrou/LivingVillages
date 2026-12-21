@@ -1,4 +1,4 @@
-package dev.livingvillages;
+package dev.livingvillages.client;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.context.ContextKey;

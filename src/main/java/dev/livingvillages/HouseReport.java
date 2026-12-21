@@ -26,9 +26,11 @@ import java.util.*;
 
 /** Передаёт только сводку запасов дома, к табличке которого подошёл игрок. */
 @EventBusSubscriber(modid = "livingvillages")
-final class HouseReport {
-    record Message(CompoundTag info) implements CustomPacketPayload {
-        static final Type<Message> ID = new Type<>(Identifier.parse("livingvillages:house"));
+public final class HouseReport {
+    /** Снимок сведений о доме. Пустой снимок от клиента закрывает просмотр. */
+    public record Message(CompoundTag info) implements CustomPacketPayload {
+        /** Идентификатор пакета со сведениями о доме. */
+        public static final Type<Message> ID = new Type<>(Identifier.parse("livingvillages:house"));
         /** Возвращает идентификатор пакета сведений о доме. */
         @Override
         public Type<Message> type() { return ID; }

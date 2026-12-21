@@ -15,28 +15,33 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /** Передаёт включившему отладку игроку оценки ближайших поверхностей из серверного кеша. */
 @EventBusSubscriber(modid = "livingvillages")
-final class WalkingReport {
-    static final int RADIUS = 12;
+public final class WalkingReport {
+    /** Радиус снимка поверхности вокруг игрока в блоках. */
+    public static final int RADIUS = 12;
     private record View(WalkingMap map, BlockPos center, long revision, byte[] cells) {}
     private static final WeakHashMap<ServerPlayer, View> VIEWERS = new WeakHashMap<>();
     private static final WeakHashMap<ServerPlayer, Boolean> VILLAGE = new WeakHashMap<>();
 
-    record Inspect(int mode) implements CustomPacketPayload {
+    /** Запрос слоя деревни. Режим 0 выключает слой, 1 запрашивает название, 2 также запрашивает геометрию. */
+    public record Inspect(int mode) implements CustomPacketPayload {
         static final Type<Inspect> ID = new Type<>(Identifier.parse("livingvillages:inspect"));
         /** Возвращает тип запроса сведений о деревне. */
         @Override
         public Type<Inspect> type() { return ID; }
     }
 
-    record Toggle(boolean enabled) implements CustomPacketPayload {
+    /** Запрос переключения карты предпочтений пути. */
+    public record Toggle(boolean enabled) implements CustomPacketPayload {
         static final Type<Toggle> ID = new Type<>(Identifier.parse("livingvillages:walk_toggle"));
         /** Возвращает тип запроса на включение или выключение карты. */
         @Override
         public Type<Toggle> type() { return ID; }
     }
 
-    record Grid(CompoundTag data) implements CustomPacketPayload {
-        static final Type<Grid> ID = new Type<>(Identifier.parse("livingvillages:walk_grid"));
+    /** Снимок сетки поверхности или геометрии деревни. */
+    public record Grid(CompoundTag data) implements CustomPacketPayload {
+        /** Идентификатор пакета снимка на клиенте и сервере. */
+        public static final Type<Grid> ID = new Type<>(Identifier.parse("livingvillages:walk_grid"));
         /** Возвращает тип снимка окрестностей игрока. */
         @Override
         public Type<Grid> type() { return ID; }

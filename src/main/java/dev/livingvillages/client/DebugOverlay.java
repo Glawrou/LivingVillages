@@ -1,4 +1,8 @@
-package dev.livingvillages;
+package dev.livingvillages.client;
+
+import dev.livingvillages.ResidentPresentation;
+import dev.livingvillages.WalkingReport;
+import dev.livingvillages.Worker;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -131,7 +135,7 @@ final class DebugOverlay {
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         for (var e : mc.level.entitiesForRendering()) {
             if (!(e instanceof Villager v) || !Worker.matches(v) || v.distanceToSqr(mc.player) > 96 * 96) continue;
-            var data = Activity.view(v);
+            var data = ResidentPresentation.view(v);
             int rgb = net.minecraft.util.Mth.hsvToRgb((v.getUUID().hashCode() & 65535) / 65536f, .68f, 1f) & 0xffffff;
             int color = 0xff000000 | rgb;
             var style = GizmoStyle.strokeAndFill(color, 2f, 0x26000000 | rgb);
@@ -142,7 +146,7 @@ final class DebugOverlay {
                 if (data.contains(key)) mark(BlockPos.of(data.getLongOr(key, 0)), style, color, key.equals("bench") ? "Workstation" : "Sleeping spot");
             }
             for (long store : data.getLongArray("stores").orElseGet(() -> new long[0])) mark(BlockPos.of(store), style, color, data.contains("boxes") ? "Temporary chest" : "Personal chest");
-            String task = Activity.action(data).replace('_' , ' ');
+            String task = ResidentPresentation.activity(data).replace('_' , ' ');
             String why = data.getStringOr("blocked", "").replace('_', ' ');
             if (!why.isEmpty() && (task.equals("resting") || task.equals("building") || task.equals("moving")
                 || task.equals("collecting") || task.equals("dismantling") || task.equals("waiting storage") || task.equals("searching") || task.equals("grading") || task.equals("carrying chest")

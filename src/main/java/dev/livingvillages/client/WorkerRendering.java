@@ -1,4 +1,8 @@
-package dev.livingvillages;
+package dev.livingvillages.client;
+
+import dev.livingvillages.ResidentPresentation;
+import dev.livingvillages.WorkDisplay;
+import dev.livingvillages.Worker;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.VillagerRenderer;
@@ -22,20 +26,12 @@ final class WorkerRendering {
 
     private static void capture(Villager entity, VillagerRenderState state) {
         if (!Worker.matches(entity)) return;
-        var gesture = ResidentGestures.angles(entity, state.partialTick);
-        state.xRot += gesture.pitch();
-        state.yRot += gesture.yaw();
-        if (LivingVillages.archer(entity)) {
-            state.villagerData = entity.getVillagerData().withProfession(entity.registryAccess(),
-                net.minecraft.world.entity.npc.villager.VillagerProfession.FLETCHER);
-        }
-        var trade = LivingVillages.trade(entity);
-        if (trade != null) {
-            state.villagerData = entity.getVillagerData().withProfession(entity.registryAccess(),
-                trade == Trade.MINER ? net.minecraft.world.entity.npc.villager.VillagerProfession.MASON
-                    : net.minecraft.world.entity.npc.villager.VillagerProfession.FARMER);
-        }
-        var view = Activity.view(entity);
+        var gesture = ResidentPresentation.gesture(entity, state.partialTick);
+        state.xRot += gesture.x;
+        state.yRot += gesture.y;
+        var profession = ResidentPresentation.modelProfession(entity);
+        if (profession != null) state.villagerData = entity.getVillagerData().withProfession(entity.registryAccess(), profession);
+        var view = ResidentPresentation.view(entity);
         if (view.contains("villageColor")) {
             var dye = net.minecraft.world.item.DyeColor.byName(view.getStringOr("villageColor", ""), net.minecraft.world.item.DyeColor.WHITE);
             state.setRenderData(ArmbandLayer.COLOR, dye.getTextureDiffuseColor() | 0xff000000);
@@ -43,9 +39,9 @@ final class WorkerRendering {
         var player = Minecraft.getInstance().player;
         if (DebugOverlay.enabled() || player == null || entity.distanceToSqr(player) > NAME_RANGE * NAME_RANGE)
             state.nameTag = null;
-        var activity = Activity.action(Activity.view(entity));
+        var activity = ResidentPresentation.activity(view);
         if (state.hasPose(net.minecraft.world.entity.Pose.SLEEPING)) {
-            state.bedOrientation = Resting.facing(entity, Activity.view(entity));
+            state.bedOrientation = ResidentPresentation.sleepFacing(entity, view);
             state.eyeHeight = entity.getEyeHeight(net.minecraft.world.entity.Pose.STANDING);
             state.nameTagAttachment = new net.minecraft.world.phys.Vec3(0, .56, 0);
             if (!activity.equals("relaxing")) {

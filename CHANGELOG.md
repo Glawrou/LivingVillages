@@ -3,6 +3,7 @@
 ## 2026-12-22
 
 - Connect village roads to the existing lumberjack frontage instead of laying a second strip beside it. Give safe cells along the full planned road priority in pathfinding and in the path overlay.
+- Move client screens, overlays and rendering into the client package, and move shared route helpers into the navigation package.
 
 ## 2026-12-21
 

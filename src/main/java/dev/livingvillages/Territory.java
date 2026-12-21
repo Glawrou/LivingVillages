@@ -12,14 +12,20 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-record Territory(int x, int z) {
-    static final int SIZE = 3 * 16;
+/** Рабочая зона из трёх на три чанков.
+ * @param x минимальная координата X в блоках
+ * @param z минимальная координата Z в блоках
+ */
+public record Territory(int x, int z) {
+    /** Ширина рабочей зоны в блоках. */
+    public static final int SIZE = 3 * 16;
 
     static double speed(double factor) {
         return factor * 1.3 / 3;
     }
 
-    static Territory around(BlockPos center) {
+    /** Возвращает зону из чанка указанной точки и восьми соседних чанков. */
+    public static Territory around(BlockPos center) {
         return new Territory((center.getX() & ~15) - 16, (center.getZ() & ~15) - 16);
     }
 

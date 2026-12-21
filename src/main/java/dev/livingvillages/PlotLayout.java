@@ -5,10 +5,15 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.Rotation;
 
-/** Девять ячеек дома, передняя полоса дороги и задняя площадка на время стройки. */
-record PlotLayout(BlockPos origin, int turn) {
-    static final int CELL = 3;
-    static final int SIZE = 3 * CELL;
+/** Геометрия дома с передней полосой дороги и задней площадкой.
+ * @param origin начало плана в координатах мира
+ * @param turn индекс поворота от 0 до 3
+ */
+public record PlotLayout(BlockPos origin, int turn) {
+    /** Ширина дорожного сектора в блоках. */
+    public static final int CELL = 3;
+    /** Ширина дома лесоруба в блоках. */
+    public static final int SIZE = 3 * CELL;
     static final int CENTER = SIZE / 2;
 
     static PlotLayout of(CompoundTag data) {
@@ -19,17 +24,20 @@ record PlotLayout(BlockPos origin, int turn) {
         return Math.floorDiv(coordinate, CELL) * CELL;
     }
 
-    static BlockPos sectorCorner(BlockPos pos) {
+    /** Возвращает начало сектора, содержащего указанную точку. */
+    public static BlockPos sectorCorner(BlockPos pos) {
         return new BlockPos(align(pos.getX()), pos.getY(), align(pos.getZ()));
     }
 
-    static BlockPos sectorEnd(BlockPos corner) { return corner.offset(CELL - 1, 0, CELL - 1); }
+    /** Возвращает последнюю клетку сектора с указанным началом. */
+    public static BlockPos sectorEnd(BlockPos corner) { return corner.offset(CELL - 1, 0, CELL - 1); }
 
     static BlockPos rotate(BlockPos local, Rotation rotation) {
         return local.offset(-CENTER, 0, -CENTER).rotate(rotation).offset(CENTER, 0, CENTER);
     }
 
-    BlockPos at(int x, int y, int z) {
+    /** Преобразует локальные координаты в блоки мира с учётом поворота дома. */
+    public BlockPos at(int x, int y, int z) {
         return origin.offset(rotate(new BlockPos(x, y, z), Rotation.values()[turn]));
     }
 

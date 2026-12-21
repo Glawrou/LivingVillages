@@ -5,16 +5,17 @@ Java sources live in [dev.livingvillages](../src/main/java/dev/livingvillages). 
 | Area | Entry points |
 | --- | --- |
 | Registration, recruitment and server tick | LivingVillages, Workstations, mixin/VillagerMixin, Worker, Workplace, TradeHousing |
-| Shared worker state and visuals | Activity, WorkAction, BlockRemoval, BlockPlacement, WorkDisplay, WorkerRendering, DebugOverlay, WalkingReport, ArmPose, mixin/VillagerModelMixin |
+| Shared worker state and visuals | Activity, WorkAction, BlockRemoval, BlockPlacement, WorkDisplay, ResidentPresentation, WalkingReport, mixin/VillagerModelMixin |
+| Client screens and rendering | [client](../src/main/java/dev/livingvillages/client) contains DebugOverlay, VillageOverlay, DensityMap, HouseScreen, HouseSignLanguage, WorkerRendering, ArmPose and ArmbandLayer. |
 | Daily life | Schedule, Routine, Stroll, GroundItems, Resting, mixin/SleepCollisionMixin, Needs, Safety, FireWatch, FireResponse. Worker and TradeResident share work shifts, night rest and recovery. Archer has a guard schedule. |
 | Explicit resident commands | ResidentActions, ResidentOrders, ResidentTask, ResidentMovement, ResidentCombat, ResidentGestures, ResidentWork, ResidentTerrain |
-| Land and short-range movement | Access, DryRoute, RouteProgress, SiteSurvey, PlotClearing, SiteTrees, ForestrySite, BenchMove, HomeEntry, Territory, PlotLayout, Groundwork, DirtGathering, SiteClearance |
+| Land and short-range movement | Access, DryRoute, navigation/RouteProgress, navigation/RouteCooldown, SiteSurvey, PlotClearing, SiteTrees, ForestrySite, BenchMove, HomeEntry, Territory, PlotLayout, Groundwork, DirtGathering, SiteClearance |
 | Walking preferences and climbing | WalkingMap (per-dimension SavedData `livingvillages:walking_map`), HousePassage, Plots, Territory, mixin/WorkerPathMixin, mixin/ClimbingMixin, mixin/TerrainChangeMixin |
 | Forestry | Forestry, TreeSearch, TreeApproach, LeafPassage, TreeSurvey, LeafHarvest, Wood, Seedlings |
 | Stock, visits and tools | Stock, PersonalStorage, VillageStock, SupplyRun, SupplyVisits, Workshop, Production, LumberjackProduction, Recipe, Equipment |
-| Houses | Blueprint, HouseSites, HouseSign, HouseSignLanguage, HouseReport, HouseScreen, Construction, Roadwork, Upgrade, Rebuild, TemporaryStorage |
+| Houses | Blueprint, HouseSites, HouseSign, HouseReport, Construction, Roadwork, Upgrade, Rebuild, TemporaryStorage |
 | Miner and wheat farmer homes | TradePlots, TradeOrders, TradeHousing, TradeHouseWork, TradeCargo, OrderSupplies |
-| Road planning and long trips | RoadPlanner finds 3 × 3 corridors. VillageRoads indexes and saves them. RoadRoutes finds connections. VillageTravel follows them before local navigation takes over. VillageOverlay shows the plan. |
+| Road planning and long trips | RoadPlanner finds 3 × 3 corridors. VillageRoads indexes and saves them. [navigation](../src/main/java/dev/livingvillages/navigation) contains RoadRoutes, which finds connections. VillageTravel follows them before local navigation takes over. client/VillageOverlay shows the plan. |
 | Miner work | Trade, TradeResident, Quarry, MinerWorkshop, MinerStock |
 | Wheat farmer work | Trade, TradeResident, WheatFields, WheatField, WheatFence, WheatWorkshop |
 | Village registry and saves | Plots saves villages, plots, roads and work claims per dimension under `livingvillages:plots`. Villages and TradePlots manage village and trade records. Worker state is stored with the villager. |

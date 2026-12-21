@@ -1,5 +1,6 @@
 package dev.livingvillages;
 
+import dev.livingvillages.navigation.RouteCooldown;
 import java.util.UUID;
 import java.util.List;
 import java.util.LinkedHashMap;

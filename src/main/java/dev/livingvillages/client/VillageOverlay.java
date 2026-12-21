@@ -1,4 +1,8 @@
-package dev.livingvillages;
+package dev.livingvillages.client;
+
+import dev.livingvillages.PlotLayout;
+import dev.livingvillages.PopulationDensity;
+import dev.livingvillages.Territory;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;

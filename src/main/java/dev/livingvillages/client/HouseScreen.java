@@ -1,4 +1,7 @@
-package dev.livingvillages;
+package dev.livingvillages.client;
+
+import dev.livingvillages.HouseReport;
+import dev.livingvillages.ResidentPresentation;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
@@ -151,9 +154,7 @@ final class HouseScreen extends Screen {
         var id = Identifier.withDefaultNamespace("container/creative_inventory/tab_top_"
             + (active ? "selected_" : "unselected_") + (index + 1));
         g.blitSprite(RenderPipelines.GUI_TEXTURED, id, x, y, 26, 32);
-        var trade = Trade.of(info);
-        var workstation = trade == null ? LivingVillages.WORKSTATIONS.chopping.get() : trade.station();
-        g.item(new ItemStack(index == 0 ? workstation.asItem() : Items.VILLAGER_SPAWN_EGG), x + 5, y + 7);
+        g.item(new ItemStack(index == 0 ? ResidentPresentation.station(info) : Items.VILLAGER_SPAWN_EGG), x + 5, y + 7);
         if (mx >= x && mx < x + 26 && my >= y && my < y + 28)
             g.setTooltipForNextFrame(index == 0 ? title : label("residents"), mx, my);
     }
@@ -193,7 +194,7 @@ final class HouseScreen extends Screen {
         var level = Minecraft.getInstance().level;
         if (level == null || !flag.contains("base")) return ItemStack.EMPTY;
         var stack = stack("minecraft:" + flag.getStringOr("base", "white") + "_banner");
-        stack.set(DataComponents.BANNER_PATTERNS, VillageStyle.bannerPatterns(level.registryAccess(), flag));
+        stack.set(DataComponents.BANNER_PATTERNS, ResidentPresentation.banner(level.registryAccess(), flag));
         return stack;
     }
 
@@ -214,9 +215,9 @@ final class HouseScreen extends Screen {
         g.item(icon, x + 2, y + 2);
         var title = Component.translatable("profession.livingvillages." + job);
         if (person.contains("first")) title.append(" · ").append(
-            Routine.name(person.getIntOr("first", 0), person.getIntOr("last", 0)));
+            ResidentPresentation.name(person.getIntOr("first", 0), person.getIntOr("last", 0)));
         g.text(font, title, x + 25, y + 1, INK, false);
-        g.text(font, label("action." + Activity.action(person)), x + 25, y + 11, 0xff275522, false);
+        g.text(font, label("action." + ResidentPresentation.activity(person)), x + 25, y + 11, 0xff275522, false);
     }
 
     private void row(GuiGraphicsExtractor g, String key, int x, int y, int mx, int my) {

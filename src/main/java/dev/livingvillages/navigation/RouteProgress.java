@@ -1,4 +1,4 @@
-package dev.livingvillages;
+package dev.livingvillages.navigation;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -6,30 +6,35 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.pathfinder.Path;
 
 /** Запоминает выбранную точку подхода и лучший результат, чтобы отличать обход от хождения по кругу. */
-final class RouteProgress {
+public final class RouteProgress {
     private static final int STALL_TICKS = 50;
     private static final int RETRY_TICKS = 120;
     private final CompoundTag state;
     private final long now;
 
-    RouteProgress(CompoundTag state, long now) {
+    /** Использует переданное состояние маршрута и текущий игровой тик. */
+    public RouteProgress(CompoundTag state, long now) {
         this.state = state;
         this.now = now;
     }
 
-    BlockPos target() {
+    /** Возвращает выбранную позицию подхода или null. */
+    public BlockPos target() {
         return state.contains("stand") ? BlockPos.of(state.getLongOr("stand", 0)) : null;
     }
 
-    boolean hasFailures() {
+    /** Проверяет, действует ли задержка после недавней неудачи. */
+    public boolean hasFailures() {
         return now < state.getLongOr("retry", 0);
     }
 
-    boolean coolingDown(BlockPos pos) {
+    /** Проверяет срок задержки для указанной позиции. */
+    public boolean coolingDown(BlockPos pos) {
         return now < state.getLongOr(Long.toString(pos.asLong()), 0);
     }
 
-    void select(BlockPos pos) {
+    /** Запоминает позицию и сбрасывает прогресс для новой цели. */
+    public void select(BlockPos pos) {
         if (pos.equals(target())) return;
         state.putLong("stand", pos.asLong());
         state.putLong("since", now);
@@ -37,7 +42,8 @@ final class RouteProgress {
         state.remove("remaining");
     }
 
-    boolean stalled(Villager worker, Path path) {
+    /** Проверяет прогресс жителя по пути, который может отсутствовать. Откладывает цель при остановке. */
+    public boolean stalled(Villager worker, Path path) {
         var goal = target();
         if (goal == null) return false;
         var feet = worker.blockPosition();

@@ -1,6 +1,6 @@
 package dev.livingvillages.mixin;
 
-import dev.livingvillages.HouseSignLanguage;
+import dev.livingvillages.client.HouseSignLanguage;
 import java.util.function.Function;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;

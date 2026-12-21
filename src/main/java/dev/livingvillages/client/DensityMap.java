@@ -1,4 +1,6 @@
-package dev.livingvillages;
+package dev.livingvillages.client;
+
+import dev.livingvillages.PopulationDensity;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;

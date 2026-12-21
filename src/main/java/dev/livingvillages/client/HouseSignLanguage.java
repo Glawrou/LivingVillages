@@ -1,4 +1,4 @@
-package dev.livingvillages;
+package dev.livingvillages.client;
 
 import java.util.List;
 import java.util.Map;

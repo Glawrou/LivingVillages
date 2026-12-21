@@ -5,22 +5,26 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Горизонтальное поле плотности одного поселения. Дороги и двор в площадь здания не входят. */
-final class PopulationDensity {
+public final class PopulationDensity {
     static final int MAX = 64;
     private final BlockPos center;
     private final BlockPos corner;
     private record Building(BlockPos origin, int width) {}
     private final List<Building> buildings = new ArrayList<>();
 
-    PopulationDensity(BlockPos center) {
+    /** Создаёт поле плотности с указанным центром деревни. */
+    public PopulationDensity(BlockPos center) {
         this.center = center;
         corner = new BlockPos(center.getX() & ~15, center.getY(), center.getZ() & ~15);
     }
 
-    BlockPos center() { return center; }
-    BlockPos corner() { return corner; }
+    /** Возвращает сохранённые координаты центра деревни. */
+    public BlockPos center() { return center; }
+    /** Возвращает начало центрального чанка. */
+    public BlockPos corner() { return corner; }
 
-    void add(BlockPos origin, int width) { buildings.add(new Building(origin, width)); }
+    /** Добавляет вклад дома по его началу и ширине в блоках. */
+    public void add(BlockPos origin, int width) { buildings.add(new Building(origin, width)); }
 
     static BlockPos midpoint(BlockPos origin) {
         return origin.offset(PlotLayout.CENTER, 0, PlotLayout.CENTER);
@@ -31,7 +35,8 @@ final class PopulationDensity {
         return density >= 1 && density <= 16;
     }
 
-    int at(int x, int z) {
+    /** Возвращает плотность от 0 до 64 в указанных горизонтальных координатах мира. */
+    public int at(int x, int z) {
         int value = contribution(corner, 16, MAX, x, z);
         if (value == MAX) return MAX;
         for (var building : buildings) {

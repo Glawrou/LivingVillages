@@ -1,6 +1,6 @@
 package dev.livingvillages.mixin;
 
-import dev.livingvillages.ArmPose;
+import dev.livingvillages.client.ArmPose;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.MeshDefinition;

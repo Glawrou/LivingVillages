@@ -1,5 +1,6 @@
 package dev.livingvillages;
 
+import dev.livingvillages.client.ArmPose;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.TitleScreen;

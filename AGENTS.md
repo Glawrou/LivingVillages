@@ -10,6 +10,7 @@ Minecraft Java mod for Minecraft 26.3, NeoForge 26.3.0.88 and JDK 25. [build.gra
 ## Project layout
 
 - `src/main/java/dev/livingvillages/` holds the mod. Start at `LivingVillages` for registration and `Worker` for server AI. `Routine`, `Access` and `SupplyVisits` share resident behavior. `TradeResident` dispatches miner and farmer work.
+- `client/` holds screens, overlays and rendering. `navigation/` holds route helpers. `mixin/` holds Minecraft hooks. `ResidentPresentation` provides the server-side data that the client displays.
 - `Plots`, `Villages`, `TradePlots` and `WalkingMap` hold world state. `VillageTravel`, `VillageRoads` and `RoadRoutes` handle road travel. `Blueprint`, `Construction` and `TradeHouseWork` handle houses.
 - `src/main/resources/` holds assets, translations, recipes, structures and mixin config. `tools/` holds import and asset scripts. See [house blueprints](docs/BLUEPRINTS.md) before editing NBT.
 - `src/clientCheck/` and `src/pairCheck/` hold opt-in client fixtures. `WorkerTests` and `Scenarios` are the server fixtures. Build output is in `build/`, local worlds and logs are in `run/`.

@@ -1,4 +1,4 @@
-package dev.livingvillages;
+package dev.livingvillages.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.geom.ModelPart;
