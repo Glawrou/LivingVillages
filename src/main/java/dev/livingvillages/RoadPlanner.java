@@ -11,7 +11,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.level.block.Blocks;
 
 /** Ищет проходимый дорожный коридор из секторов 3 × 3 с поворотами на 90 градусов. */
 final class RoadPlanner {
@@ -140,7 +139,7 @@ final class RoadPlanner {
             return null;
         var pos = Territory.surface(level, column.getX(), column.getZ());
         var ground = level.getBlockState(pos.below());
-        if (ground.is(BlockTags.LOGS) || !(ground.is(Blocks.DIRT_PATH) || Access.supported(level, pos))
+        if (ground.is(BlockTags.LOGS) || !Access.supported(level, pos)
             || !clearForRoad(level, pos) || !clearForRoad(level, pos.above())) return null;
         return pos;
     }

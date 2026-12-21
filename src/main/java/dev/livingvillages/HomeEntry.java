@@ -36,6 +36,48 @@ final class HomeEntry {
             && !Territory.doorway(origin.offset(Blueprint.current(data).entry())).intersects(worker.getBoundingBox());
     }
 
+    static boolean leave(Villager worker, ServerLevel level, CompoundTag data) {
+        if (!data.contains("plot") || data.getIntOr("tier", 0) < 1 || data.contains("packed")
+            || data.getBooleanOr("replay", false)) return false;
+        var origin = PlotLayout.of(data).origin();
+        var plan = Blueprint.current(data);
+        var doorway = origin.offset(plan.entry());
+        var feet = worker.blockPosition();
+        var inside = doorway.relative(plan.front().getOpposite());
+        if (!feet.equals(inside) && !Territory.doorway(doorway).intersects(worker.getBoundingBox())
+            && !indoors(level, data, feet)) return false;
+        var outside = doorway.relative(plan.front());
+        if (!level.isLoaded(doorway) || !Access.stand(level, outside)) return false;
+        var state = level.getBlockState(doorway);
+        if (state.getBlock() instanceof DoorBlock door) {
+            if (!door.type().canOpenByHand()) return false;
+            if (feet.equals(inside) || Territory.doorway(doorway).intersects(worker.getBoundingBox())) {
+                openDoor(worker, level, data, doorway, state, door);
+                cross(worker, outside, 1);
+                return true;
+            }
+        }
+        var nav = worker.getNavigation();
+        if (!nav.isDone() && inside.equals(nav.getTargetPos())) return true;
+        if (worker.tickCount % 10 != 0) return true;
+        nav.setRequiredPathLength(48);
+        var path = nav.createPath(java.util.Set.of(inside), 0);
+        return DryRoute.safe(level, path) && nav.moveTo(path, Territory.speed(1));
+    }
+
+    private static void openDoor(Villager worker, ServerLevel level, CompoundTag data, BlockPos pos,
+            net.minecraft.world.level.block.state.BlockState state, DoorBlock door) {
+        if (!door.isOpen(state)) door.setOpen(worker, level, state, pos, true);
+        data.putLong("opened", pos.asLong());
+        data.putLong("doorGrace", level.getGameTime() + 10);
+    }
+
+    private static void cross(Villager worker, BlockPos destination, double speed) {
+        worker.getNavigation().stop();
+        var center = Vec3.atBottomCenterOf(destination);
+        worker.getMoveControl().setWantedPosition(center.x, center.y, center.z, Territory.speed(speed));
+    }
+
     static boolean enter(Villager worker, CompoundTag data, BlockPos target, double speed) {
         return enter(worker, data, data, target, speed);
     }
@@ -66,9 +108,7 @@ final class HomeEntry {
         var feet = worker.blockPosition();
         if (feet.equals(inside) && Territory.doorway(doorPos).intersects(worker.getBoundingBox())) {
             // Координаты ног уже в комнате, но спина ещё в проёме. Дойти до центра клетки.
-            worker.getNavigation().stop();
-            var center = Vec3.atBottomCenterOf(inside);
-            worker.getMoveControl().setWantedPosition(center.x, center.y, center.z, Territory.speed(speed));
+            cross(worker, inside, speed);
             return true;
         }
         if (feet.equals(inside) || indoors(level, house, feet)) {
@@ -91,17 +131,11 @@ final class HomeEntry {
         }
         var nav = worker.getNavigation();
         boolean near = feet.equals(doorPos) || outside.closerToCenterThan(worker.position(), 1.05);
-        if (near && door != null) {
-            if (!door.isOpen(state)) door.setOpen(worker, level, state, doorPos, true);
-            data.putLong("opened", doorPos.asLong());
-            data.putLong("doorGrace", now + 10);
-        }
+        if (near && door != null) openDoor(worker, level, data, doorPos, state, door);
         var destination = near ? inside : outside;
         if (near && Access.stand(level, inside)) {
             // На пороге не ждём полного пути до сундука. Движение сохраняет обычную коллизию.
-            nav.stop();
-            var center = Vec3.atBottomCenterOf(inside);
-            worker.getMoveControl().setWantedPosition(center.x, center.y, center.z, Territory.speed(speed));
+            cross(worker, inside, speed);
         } else if (nav.isDone() || !destination.equals(nav.getTargetPos())) {
             nav.setRequiredPathLength(80);
             var path = nav.createPath(java.util.Set.of(destination), 0);

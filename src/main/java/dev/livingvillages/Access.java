@@ -32,7 +32,8 @@ final class Access {
         if (!level.isLoaded(pos)) return false;
         var floor = pos.below();
         var state = level.getBlockState(floor);
-        return !WalkingMap.furniture(state) && state.isFaceSturdy(level, floor, net.minecraft.core.Direction.UP);
+        return !WalkingMap.furniture(state)
+            && (state.is(Blocks.DIRT_PATH) || state.isFaceSturdy(level, floor, net.minecraft.core.Direction.UP));
     }
 
     static boolean stand(ServerLevel level, BlockPos pos) {

@@ -50,6 +50,11 @@ final class DirtGathering {
             return false;
         }
         data.remove("blocked");
+        if (HomeEntry.leave(worker, level, data)) {
+            data.remove("dirtScan");
+            Activity.set(data, "walking");
+            return false;
+        }
         Activity.set(data, "finding_dirt");
         if (!Territory.enter(worker, level, center)) return false;
         if (!data.contains("dirtSource")) {
@@ -98,10 +103,11 @@ final class DirtGathering {
             var seed = BlockPos.of(data.getLongOr("gradeSeed", 0));
             if (seed.atY(pos.getY()).distSqr(pos) <= 2) return false;
         }
+        var plots = Plots.of(level);
         if (!level.isLoaded(pos) || !Groundwork.soil(level.getBlockState(pos))
             || !level.getBlockState(pos.below()).isSolidRender()
             || !SiteClearance.vegetation(level.getBlockState(pos.above()))
-            || Plots.of(level).protectedAt(pos)
+            || plots.protectedAt(pos) || plots.villages().roads().near(pos, 0)
             || !Territory.surface(level, pos.getX(), pos.getZ()).below().equals(pos)) return false;
         for (var side : Direction.Plane.HORIZONTAL) {
             var neighbor = pos.relative(side);
@@ -115,6 +121,7 @@ final class DirtGathering {
         boolean flat = data.getBooleanOr("dirtFlat", false);
         long[] dug = data.getLongArray("dugDirtColumns").orElseGet(() -> new long[0]);
         var pit = data.contains("dirtPit") ? BlockPos.of(data.getLongOr("dirtPit", 0)) : null;
+        int routes = 0;
         for (int n = 0; n < 32 && cursor < SIDE * SIDE; n++) {
             var column = Territory.spiral(pit == null ? center : pit, cursor++);
             if (!area.contains(column) || !level.isLoaded(column)) continue;
@@ -126,8 +133,9 @@ final class DirtGathering {
                 data.putLong("dirtSource", pos.asLong());
                 data.putLong("dirtUntil", level.getGameTime() + 600);
                 worker.getNavigation().moveTo(path, Territory.speed(1));
+                break;
             }
-            break;
+            if (++routes == 3) break;
         }
         if (cursor >= SIDE * SIDE) {
             data.remove("dirtScan");
