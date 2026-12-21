@@ -1,38 +1,22 @@
-# Working on Living Villages
+# Living Villages
 
-- Read the relevant parts of the [game design document](docs/GDD.md) and [roadmap](docs/ROADMAP.md) before you change the project.
-- Use the roadmap to understand the plan. Work only on the task the user asked for.
-- Keep open questions and proposed choices separate from agreed rules.
-- Write the README, these instructions, and the changelog in simple English. Keep the two design files in Russian.
-- Check your changes before you finish. For documentation, check links, lists, and tables. For code, run the relevant tests when available.
+Minecraft Java mod for Minecraft 26.3, NeoForge 26.3.0.88 and JDK 25. [build.gradle](build.gradle) sets the mod version and run tasks.
 
-## Write clear code
+## Start here
 
-- Use clear names and keep functions short and focused.
-- Follow object-oriented programming (OOP). Keep related data and behavior together. Keep internal state private and let the object check changes to it.
-- Prefer composition when sharing behavior. Use inheritance only when the new class can take the place of its parent.
-- Use a design pattern only when it solves a specific problem and makes the code easier to understand, change, or test. Keep the simpler solution if the pattern adds no clear benefit.
+- Read the task and the relevant sections of the Russian [GDD](docs/GDD.md) and [roadmap](docs/ROADMAP.md) before editing. The GDD records agreed rules. The roadmap records planned work and acceptance checks. Keep open choices separate from agreed rules.
+- Use Serena MCP for Java symbol and reference searches when available. Use the [source map](docs/PROJECT.md) to find the feature. Work within the user's scope and preserve existing changes.
 
-### Follow SOLID
+## Project layout
 
-- **Single responsibility** — Give each class one main job and one reason to change.
-- **Open/closed** — Make it easy to add new behavior without rewriting existing logic.
-- **Liskov substitution** — A subclass must keep the promises of its parent. Code that uses the parent must also work with the subclass.
-- **Interface segregation** — Keep interfaces small so callers depend only on the methods they use.
-- **Dependency inversion** — Keep game rules independent of technical details. For example, let game rules use a storage interface and pass in the storage implementation.
+- `src/main/java/dev/livingvillages/` holds the mod. Start at `LivingVillages` for registration and `Worker` for server AI. `Routine`, `Access` and `SupplyVisits` share resident behavior. `TradeResident` dispatches miner and farmer work.
+- `Plots`, `Villages`, `TradePlots` and `WalkingMap` hold world state. `VillageTravel`, `VillageRoads` and `RoadRoutes` handle road travel. `Blueprint`, `Construction` and `TradeHouseWork` handle houses.
+- `src/main/resources/` holds assets, translations, recipes, structures and mixin config. `tools/` holds import and asset scripts. See [house blueprints](docs/BLUEPRINTS.md) before editing NBT.
+- `src/clientCheck/` and `src/pairCheck/` hold opt-in client fixtures. `WorkerTests` and `Scenarios` are the server fixtures. Build output is in `build/`, local worlds and logs are in `run/`.
 
-### Document public code in Russian
+## Changes and checks
 
-Write a documentation comment in Russian directly above every public declaration listed below. Use Javadoc for Java code.
-
-- For every public class and interface, explain its purpose and responsibilities.
-- For every public function, method, and constructor, explain what it does. Describe parameters, return values, side effects, and errors when they apply.
-- For every public variable, field, and constant, explain what it represents. Include units and valid ranges when they apply.
-
-Keep comments up to date when the code changes.
-
-## Record every change
-
-Update [CHANGELOG.md](CHANGELOG.md) in the same set of changes as every project edit. Include code, tests, settings, and documentation, even for small fixes.
-
-Use the current date in YYYY-MM-DD format. Put the newest date first. If the date already exists, add bullets under it. Describe what changed and how it affects the project. Keep earlier entries and list only work that is complete.
+- Use clear names, small classes and focused methods. Keep state private with its behavior. Follow SOLID and prefer composition. Share common behavior through existing code and add patterns only when they simplify the job.
+- Write Russian Javadoc directly above public classes, interfaces, constructors, methods and fields. Cover purpose, parameters, returns, side effects, errors, units and ranges where relevant.
+- Use simple English in `AGENTS.md`, `README.md` and `CHANGELOG.md`. Keep the GDD and roadmap in Russian. Add a current `YYYY-MM-DD` entry or bullet to the changelog for every project edit.
+- Build with `.\gradlew.bat --offline jar` on Windows once dependencies are cached. Find the versioned JAR in `build/libs/`. Check documentation links, lists and tables. For code, use the relevant [checks](docs/TESTING.md) unless the user has reserved testing for themselves. Report what was verified.

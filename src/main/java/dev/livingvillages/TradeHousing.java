@@ -1,7 +1,5 @@
 package dev.livingvillages;
 
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -21,6 +19,7 @@ final class TradeHousing {
     static void plan(Villager builder, ServerLevel level, CompoundTag action, Set<Trade> residentOrders) {
         var plots = Plots.of(level);
         var village = action.getStringOr("village", "");
+        plots.villages().planNetwork(level, plots, village);
         var orders = plots.tradePlots().projects(village);
         var anchor = BlockPos.of(action.getLongOr("plot", builder.blockPosition().asLong()));
         for (var trade : Trade.values()) {
@@ -28,7 +27,7 @@ final class TradeHousing {
                 || orders.stream().anyMatch(order -> Trade.of(order.data()) == trade)) continue;
             var key = "tradeSite_" + trade.id();
             var id = UUID.randomUUID();
-            int attempts = trade == Trade.WHEAT_FARMER ? 12 : 1;
+            int attempts = trade == Trade.WHEAT_FARMER ? 8 : 4;
             for (int i = 0; i < attempts; i++) {
                 int cursor = action.getIntOr(key, 0);
                 action.putInt(key, cursor + 1);
@@ -49,40 +48,58 @@ final class TradeHousing {
             BlockPos start, int cursor, UUID plotId) {
         boolean wheat = trade == Trade.WHEAT_FARMER;
         var preferred = village == null ? start : villages.outskirts(village, start, wheat ? 8 : 6);
-        var direction = Territory.spiral(BlockPos.ZERO, Math.floorMod(cursor, wheat ? 625 : 289));
         int offset = trade.width() / 2;
-        var column = preferred.offset(direction.getX() * PlotLayout.CELL - offset, 0, direction.getZ() * PlotLayout.CELL - offset);
-        var corner = PlotLayout.sectorCorner(column);
+        var roads = village == null ? List.<BlockPos>of() : villages.roadsNear(village, preferred);
+        BlockPos corner;
+        if (roads.isEmpty()) {
+            if (wheat || village != null && villages.hasHouses(village)) return null;
+            var direction = Territory.spiral(BlockPos.ZERO, Math.floorMod(cursor, 289));
+            corner = PlotLayout.sectorCorner(preferred.offset(direction.getX() * PlotLayout.CELL - offset, 0,
+                direction.getZ() * PlotLayout.CELL - offset));
+        } else {
+            corner = roadside(roads, trade.width(), cursor);
+        }
         var center = corner.offset(offset, 0, offset);
         if (!level.isLoaded(center)) return null;
         var floor = Groundwork.ground(level, center, start);
         var site = new TradePlots.Home(corner.atY(floor.getY()), trade.width());
-        if (wheat && (village == null || !villages.tradeOutskirts(village, center)
-            || !villages.roomForWheatHouse(village, site))) return null;
+        if (village != null && villages.hasHouses(village) && !villages.tradeOutskirts(village, center)
+            || wheat && !villages.roomForWheatHouse(village, site)) return null;
         return site.loaded(level) && flat(level, site, plotId) ? site : null;
+    }
+
+    private static BlockPos roadside(List<BlockPos> roads, int width, int cursor) {
+        int shifts = width / PlotLayout.CELL;
+        int candidate = Math.floorMod(cursor, roads.size() * 4 * shifts);
+        var road = roads.get(candidate / (4 * shifts));
+        int shift = candidate % shifts * PlotLayout.CELL;
+        return switch (candidate / shifts % 4) {
+            case 0 -> road.offset(-shift, 0, -width);
+            case 1 -> road.offset(-shift, 0, PlotLayout.CELL);
+            case 2 -> road.offset(-width, 0, -shift);
+            default -> road.offset(PlotLayout.CELL, 0, -shift);
+        };
     }
 
     static boolean reserveSite(ServerLevel level, Plots plots, Villager builder, UUID id, TradePlots.Home site,
             CompoundTag data, Trade trade, String village, boolean checkBlueprint) {
         data.putLong("plot", site.origin().asLong());
-        if (trade != Trade.WHEAT_FARMER) {
+        if (village == null || !plots.villages().hasHouses(village)) {
             return (!checkBlueprint || readySite(level, builder, id, data))
                 && plots.tradePlots().reserveHome(id, level, plots, site);
         }
-        var access = plots.villages().lumberjackAccess(village, site.origin());
-        if (access == null) return false;
-        var source = access.exit();
-        var turns = Arrays.stream(Rotation.values()).sorted(Comparator.comparingDouble(
-            rotation -> exit(site, PlotLayout.CENTER, rotation).distSqr(source))).toList();
-        for (var rotation : turns) {
+        var villages = plots.villages();
+        var access = villages.lumberjackAccess(village, site.origin());
+        for (var rotation : Rotation.values()) {
             data.putInt("rotation", rotation.ordinal());
-            if (checkBlueprint && !readySite(level, builder, id, data)) continue;
             var plan = Blueprint.series(data).at(1);
-            var road = RoadPlanner.connect(level, plots, site, source, frontExit(site, plan));
-            if (road.isEmpty()) continue;
-            var field = fieldSite(level, plots, id, site, access, road, Wood.of(data));
-            if (field == null || !plots.tradePlots().reserveHome(id, level, plots, site, field)) continue;
-            plots.villages().planRoad(village, site.origin(), road);
+            if (!villages.roadFrontage(village, frontExit(site, plan)) || checkBlueprint && !readySite(level, builder, id, data)) continue;
+            var fields = trade == Trade.WHEAT_FARMER ? WheatFields.around(level, plots, id, site, List.of(), field -> true) : List.<BlockPos>of();
+            if (trade == Trade.WHEAT_FARMER && (fields.size() < WheatFields.COUNT || access != null
+                && !ForestrySite.preservesPlanting(level, plots, access.lot(), Wood.of(data), pos ->
+                    covers(site, pos) || fields.stream().anyMatch(field -> covers(WheatFields.enclosure(field), pos))))) continue;
+            if (!plots.tradePlots().reserveHome(id, level, plots, site)) continue;
+            if (!fields.isEmpty()) plots.tradePlots().saveFields(id, fields);
             data.putBoolean("connectedSite", true);
             return true;
         }
@@ -93,8 +110,8 @@ final class TradeHousing {
         return new TradeHouseWork(level, new TradePlots.Project(id, data), builder).siteReady();
     }
 
-    private static BlockPos frontExit(TradePlots.Home site, Blueprint plan) {
-        return roadExit(site, site.origin().offset(plan.entry()), plan.rotation().rotate(Direction.NORTH));
+    static BlockPos frontExit(TradePlots.Home site, Blueprint plan) {
+        return roadExit(site, site.origin().offset(plan.entry()), plan.front());
     }
 
     static BlockPos roadExit(TradePlots.Home site, BlockPos pos, Direction direction) {
@@ -105,34 +122,6 @@ final class TradeHousing {
     private static boolean overlapsRoadSector(TradePlots.Home site, BlockPos corner) {
         var end = PlotLayout.sectorEnd(corner);
         return site.overlaps(corner.getX(), corner.getZ(), end.getX(), end.getZ());
-    }
-
-    private static BlockPos exit(TradePlots.Home site, int center, Rotation rotation) {
-        return site.origin().offset(PlotLayout.rotate(new BlockPos(center, 0, -1), rotation));
-    }
-
-    private static BlockPos fieldSite(ServerLevel level, Plots plots, UUID owner, TradePlots.Home site,
-            Villages.LumberjackAccess access, List<BlockPos> road, Wood wood) {
-        var source = access.exit();
-        var home = site.origin().offset(site.width() / 2, 0, site.width() / 2);
-        for (int i = 1; i < 25; i++) {
-            var step = Territory.spiral(BlockPos.ZERO, i);
-            int x = (home.getX() & ~15) + 16 * step.getX();
-            int z = (home.getZ() & ~15) + 16 * step.getZ();
-            if (!level.hasChunkAt(x, z) || site.overlaps(x, z, x + 15, z + 15)
-                || plots.hasHouseIn(x - 5, z - 5, x + 20, z + 20)) continue;
-            var center = new BlockPos(x + 7, source.getY(), z + 7);
-            if (center.distSqr(source) <= home.atY(source.getY()).distSqr(source)) continue;
-            int y = Territory.surface(level, center.getX(), center.getZ()).getY();
-            var corner = new BlockPos(x, y, z);
-            var field = new TradePlots.Home(corner, 16);
-            if (road.stream().anyMatch(sector -> overlapsRoadSector(field, sector))) continue;
-            if (!plots.tradePlots().availableWork(owner, level, plots, corner) || !WheatField.suitable(level, corner)) continue;
-            if (ForestrySite.preservesPlanting(level, plots, access.lot(), wood, pos ->
-                covers(site, pos) || covers(field, pos)
-                    || road.stream().anyMatch(sector -> VillageRoads.nearSector(sector, pos, 5)))) return corner;
-        }
-        return null;
     }
 
     private static boolean covers(TradePlots.Home site, BlockPos pos) {

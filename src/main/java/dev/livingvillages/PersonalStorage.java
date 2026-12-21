@@ -34,6 +34,16 @@ final class PersonalStorage {
         return null;
     }
 
+    static UUID owner(ServerLevel level, BlockPos pos) {
+        if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof ChestBlockEntity chest)) return null;
+        String owner = chest.getPersistentData().getStringOr(OWNER, "");
+        try {
+            return owner.isEmpty() ? null : UUID.fromString(owner);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
     ChestBlockEntity at(BlockPos pos) {
         // Метка блока хранит владельца участка для наследования и перестройки дома.
         if (worker != null && LivingVillages.archer(worker)) {

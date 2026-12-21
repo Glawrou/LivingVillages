@@ -82,14 +82,18 @@ final class LumberjackProduction implements Production {
         }
         var ordered = OrderSupplies.choose(data, chest, wood, recipes);
         if (ordered != null) return ordered;
+        if (tier > 0) {
+            var available = OrderSupplies.recipes(wood, recipes);
+            for (var tool : Equipment.tools(wood)) {
+                if (tool.output() == Items.WOODEN_AXE || chest.countItem(tool.output().asItem()) > 0) continue;
+                var replacement = OrderSupplies.available(chest, available, tool);
+                if (replacement != null) return replacement;
+            }
+        }
         int next = Equipment.nextTier(data);
         var bill = next == 0 ? currentBill : plans.upgrade(next).needed();
         if (next > 0 && !externalsReady(chest, bill, recipes)) next = 0;
         if (tier > 0 && next == 0) {
-            for (var tool : Equipment.tools(wood)) {
-                if (tool.output() != Items.WOODEN_AXE && chest.countItem(tool.output().asItem()) == 0
-                    && tool.ready(chest)) return tool;
-            }
             for (var station : Recipe.spareWorkstations(wood)) {
                 if (chest.countItem(station.output().asItem()) == 0 && station.ready(chest)) return station;
             }

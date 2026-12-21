@@ -12,6 +12,36 @@ final class Equipment {
     private static final List<Item> AXES = List.of(Items.WOODEN_AXE, Items.GOLDEN_AXE, Items.STONE_AXE,
         Items.COPPER_AXE, Items.IRON_AXE, Items.DIAMOND_AXE, Items.NETHERITE_AXE);
 
+    /** Порядок инструментов одной категории для отбора и проверки эпохи. */
+    enum HandTool {
+        PICK(List.of(Items.WOODEN_PICKAXE, Items.GOLDEN_PICKAXE, Items.STONE_PICKAXE, Items.COPPER_PICKAXE,
+            Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE, Items.NETHERITE_PICKAXE)),
+        SHOVEL(List.of(Items.WOODEN_SHOVEL, Items.GOLDEN_SHOVEL, Items.STONE_SHOVEL, Items.COPPER_SHOVEL,
+            Items.IRON_SHOVEL, Items.DIAMOND_SHOVEL, Items.NETHERITE_SHOVEL)),
+        HOE(List.of(Items.WOODEN_HOE, Items.GOLDEN_HOE, Items.STONE_HOE, Items.COPPER_HOE,
+            Items.IRON_HOE, Items.DIAMOND_HOE, Items.NETHERITE_HOE));
+
+        private final List<Item> items;
+
+        HandTool(List<Item> items) { this.items = items; }
+
+        List<Item> items() { return items; }
+
+        boolean accepts(ItemStack stack) { return items.contains(stack.getItem()); }
+
+        int rank(Container inventory) {
+            for (int i = items.size() - 1; i >= 0; i--) {
+                if (inventory.countItem(items.get(i)) > 0) return i;
+            }
+            return -1;
+        }
+
+        ItemStack held(Container inventory) {
+            int rank = rank(inventory);
+            return rank < 0 ? ItemStack.EMPTY : new ItemStack(items.get(rank));
+        }
+    }
+
     static boolean canShear(CompoundTag data) {
         return data.getIntOr("tier", 0) >= 3 && data.getBooleanOr("shears", false);
     }
@@ -82,6 +112,7 @@ final class Equipment {
         return List.of(new Recipe(Items.WOODEN_AXE, 1, plank, 3, 2),
             woodenPickaxe(wood),
             new Recipe(Items.WOODEN_HOE, 1, plank, 2, 2),
+            new Recipe(Items.WOODEN_SHOVEL, 1, plank, 1, 2),
             new Recipe(Items.WOODEN_SWORD, 1, plank, 2, 1),
             new Recipe(Items.WOODEN_SPEAR, 1, plank, 1, 2));
     }

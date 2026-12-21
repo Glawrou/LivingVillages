@@ -72,7 +72,7 @@ final class Routine {
         var origin = PlotLayout.of(data).origin();
         if (data.contains("nap")) Resting.wake(worker, data);
         boolean inside = HomeEntry.arrived(worker, level, data) || worker.isSleeping() && !data.contains("floorSleep");
-        if (inside && Safety.defendRoom(worker, level, data, origin)) return true;
+        if (inside && Safety.defendRoom(worker, level, data)) return true;
         boolean sleep = bedtime(worker, level, data);
         boolean eating = Needs.tick(worker, level, data, sleep || !inside, false);
         if (!inside) {
@@ -94,6 +94,11 @@ final class Routine {
     static boolean bedtime(Villager worker, ServerLevel level, CompoundTag data) {
         return profile(worker, data).at(level.getOverworldClockTime()) == Schedule.Activity.SLEEP
             || night(level) && (level.isRaining() || level.isThundering() || data.getBooleanOr("earlySleep", false));
+    }
+
+    static boolean workShift(Villager worker, ServerLevel level, CompoundTag data, Plots plots) {
+        boolean meeting = !bedtime(worker, level, data) && plots.villages().meetings().visit(worker, level, data);
+        return !meeting && working(worker, level, data);
     }
 
     static boolean working(Villager worker, ServerLevel level, CompoundTag data) {

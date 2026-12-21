@@ -1,8 +1,8 @@
 # Prototype checks
 
-Recorded results predate the December 17 changes to worker behavior, storage, building and rendering. These changes have only been compiled.
+Recorded results below are historical. The 0.3.2 gameplay checks are pending. The author handles the manual acceptance checks below.
 
-Use JDK 25 and run each command from the repository root. The GameTest server creates a test world under `run`. Only one scenario should use it at a time.
+Use JDK 25 and run each command from the repository root. The GameTest server creates a test world under `run`. Only one scenario should use it at a time. Some fixtures still use the legacy crafting table, so their results do not verify recruitment at the chopping block.
 
 | Command | Coverage |
 | --- | --- |
@@ -59,7 +59,7 @@ Use two clients with English and Russian selected. Compare names, arm movement, 
 
 ## Known limits
 
-- Storage moves from the yard to the house. The catalog test supplies all materials directly. Autonomous outdoor construction is tested through level 2. Grading supports one-block differences in soil height and up to 48 edits per site. The worker skips water, rock cuts, deeper holes and sites with too little dirt.
+- Storage moves from the yard to the house. The catalog test supplies all materials directly. The historical outdoor check reached level 2. Lumberjack plot surveys allow cuts or fills of up to two blocks per column and up to 96 changes across the site. Shallow water can be filled when the survey accepts it.
 - Tree surveys check up to eight positions per step and trace the leaf distance from connected logs. The test covers a 2 by 2 trunk, a branch, a neighboring trunk and player-placed leaves. Surveys skip oversized trees above 384 logs or 1,536 leaves.
 - The replay budget is saved with the worker. Replay checks the current blocks and containers and waits for the whole work area to load. Growth attempts use the random tick speed and saved planting positions. Replay visits one seedling per step and skips replaced blocks. It caps the backlog at 128 attempts per position. There is no cross-chunk transaction journal for crashes during a world save.
 - Temporary storage starts with at least two chests and can expand to 20 in the work yard. A full destination keeps remaining items in storage until space is available. Imported village houses are disabled.
@@ -76,13 +76,14 @@ Use two clients with English and Russian selected. Compare names, arm movement, 
 | Recruit and build | Let a founding miner gather wood and craft the first pickaxe. Two free builders take at most one order each. Remove a needed item, then return it and watch the builder resume. |
 | Shared paths | Give each profession a route to a chest through a doorway and around a blocked approach. Check that the resident walks to a valid spot beside the chest and can resume work after the route opens. |
 | Restart a building order | Save after supplies have left a chest and again halfway through placing blocks. Reload and verify the cursor, remaining materials, owner and chest contents. Check the same behavior if a builder dies and another continues. |
-| Work the quarry | A miner drops down the open steps, keeps the required digging tool in the bag, and adds real drops to the bag. Check that ore above the pickaxe's grade and a wet face stop digging. In a desert village, check sand collection, sandstone production and the sandstone parts of both new house types. |
-| Work the wheat field | With no seeds, the farmer starts with one seed. Check the water source, preparation, sowing, mature wheat drops and storage. Confirm that a farmer flees a monster and that a miner can defend with a wooden sword. |
+| Work the quarry | Put the miner above the next block to dig. It steps aside and collects the drops. Check that a blocked stair is retried after the approach opens, and that a shallow dirt quarry can use wooden stairs from the lumberjack. Save during excavation, reload, and check that digging and stair placement resume at their saved rows. Check that a wet face or ore above the pickaxe's grade stops digging. In a desert village, check sand collection, sandstone production and the sandstone parts of both new house types. |
+| Work the wheat fields | With no seeds in storage, watch the farmer sow all four nearby fields as the beds are prepared. Check water, harvest and storage. Confirm that a farmer flees a monster and that a miner can defend with a wooden sword. |
 | Change owners and load boundaries | A new worker of the same job takes over a vacant house. Existing goods remain in the chests. Unloading the work chunk pauses changes until that chunk is available again. |
 
 <a id="manual-checks-for-031"></a>
+<a id="manual-checks-for-032"></a>
 
-## Manual checks for 0.3.1
+## Manual checks for 0.3.2
 
 | Scenario | Expected result |
 | --- | --- |
@@ -93,7 +94,14 @@ Use two clients with English and Russian selected. Compare names, arm movement, 
 | Build without dirt in storage | Supply the other items for a miner or wheat farmer house and leave village chests without dirt. The builder takes the order, gathers dirt and places dirt or grass blocks as shown in the plan. Check a ledge and a flat site with a one-block-deep pit. If the builder stops at the block's edge, it should step back and dig. An entity standing above the block still prevents digging. |
 | Build the lowest dirt layer | Build miner and wheat farmer houses at level 1. Check that the dirt and grass at local Y 20 appear directly above ground. |
 | Excavate a house foundation | Load a builder standing above a block it needs to remove for the foundation. Check that it steps off the block and continues building. Another entity standing there should still hold up excavation. |
-| Save a planned wheat house road | Start a wheat farmer house order. Check the density, space between the houses and field reservation. Use F6 + 0 to check that the route uses 3 × 3 sectors aligned with the village grid and avoids existing plots and water. Reload and check the same route. Load an older one-block plan and verify that it is replanned without moving either house or changing any road blocks. |
+| Plan roads and frontages | Use F6 + 0 to check a main road and its branches around the first house before the next homes are reserved. Check that each new house faces the road, the 3 × 3 sectors follow the terrain, and no road blocks are changed. Reload an existing village with a detached miner house and low foliage at its front. Check the planned connection and the intact foliage. |
+| Visit the lumberjack | Leave a hoe, pickaxe and shovel in a chest with one standing spot. During leisure, the farmer and miner follow the lumberjack to the chest. The lumberjack opens it and hands over the tools while the visitor stands nearby. Check that both professions resume work on their next shift and try another chest if the first approach is blocked. |
+| Process wheat and use the new homes | Watch the farmer stock four straw beds, one stack of hay bales and bread per chest. Follow the farmer and miner after work and check that both can enter from outside their work area and sleep in their homes. |
+| Resume a field after an interruption | Unload the chunk containing an active field or close its approach. Check that the farmer works another available field, then resumes the interrupted field when it is accessible. Block the first chest and check that both professions unload into another available chest. |
+| Share village supplies | Put a bed and torches in the miner's chest and start a lumberjack upgrade. Put bread in the farmer's chest and a pickaxe in another resident's chest. Check that the requester visits the owner, receives supplies at the chest and resumes the original task. Give two residents simultaneous reasons to visit each other and check that they finish the first handoff before starting the second. |
+| Reuse routes | Follow a resident to one goal within 16 blocks and another beyond 16 blocks. Check the road segment, final local approach, blocked road fallback, and a trip across water outside the village. Reload and check the saved road routes and surface map. |
+| Fence the fields | Give the lumberjack fence stock. After the farmer completes the first pass, check the four sides, short fence sections, and one-block entrances. |
+| Stock the miner's chests | Check torch, cobblestone slab and stair production. At the stone-age house, check that the furnace is accessible and produces stone for slabs and stairs. Put a pickaxe that can mine the current quarry block in a neighbor's chest and check that the miner requests it when the current pickaxe cannot mine the block. |
 | Build on a wooded site | Put natural trees on the site, within two blocks beyond the site edge, and farther away. Verify that builders clear the first two groups before construction, and leave the farther tree and trees rooted on another reserved plot. Check a lumberjack home and a miner or wheat farmer order. |
 | Build before assigning a resident | Start a village with a lumberjack as its only resident and supply the house materials. Verify that the builder reserves sites and finishes both first houses. Save midway and reload. Check that each completed house keeps its free work site. |
 | Assign the wheat farmer | Place a regular composter near unemployed adults away from any wheat farmer's house. Check that the block does not assign a profession. Bring an unemployed adult to the village with a finished wheat farmer's house and check that the adult moves in and gets the job. |

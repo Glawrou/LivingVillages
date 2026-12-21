@@ -1,7 +1,6 @@
 package dev.livingvillages;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -17,8 +16,8 @@ record TradeResident(Villager worker, ServerLevel level, CompoundTag data, Trade
         Routine.profile(worker, data);
         Worker.prepareMovement(worker, level, data);
         Resting.syncBed(worker, level, data);
-        if (Worker.recovering(worker, level, data) || Worker.greeting(worker, level, data)
-            || Worker.dangerOrMeal(worker, level, data, plots)) return;
+        if (Worker.recovering(worker, level, data) || Worker.outsideWork(worker, level, data, plots)) return;
+        if (SupplyVisits.escort(worker, level, data)) return;
         if (!data.contains("plot") && !lookForHouse(plots)) return;
         var village = plots.villages();
         int tier = data.getIntOr("tier", 0);
@@ -32,14 +31,36 @@ record TradeResident(Villager worker, ServerLevel level, CompoundTag data, Trade
             stayOutside(plots);
             return;
         }
-        if (!Routine.working(worker, level, data)) return;
+        if (tier > 0 && requestSupplies(plots)) return;
+        if (!Routine.workShift(worker, level, data, plots)) return;
         if (tier == 0) {
             if (foundation && !new MinerWorkshop(worker, level, data).bootstrap()) work(plots);
             return;
         }
-        if (trade == Trade.MINER && new MinerWorkshop(worker, level, data).produce()) return;
         if (unload()) return;
+        if (trade == Trade.MINER ? new MinerWorkshop(worker, level, data).produce()
+            : new WheatWorkshop(worker, level, data).produce()) return;
         work(plots);
+    }
+
+    private boolean requestSupplies(Plots plots) {
+        if (Routine.bedtime(worker, level, data)) return false;
+        var bag = worker.getInventory();
+        if (trade == Trade.WHEAT_FARMER) {
+            if (Equipment.HandTool.HOE.rank(bag) < 0)
+                return SupplyVisits.requestTool(worker, level, data, Equipment.HandTool.HOE.items());
+            var fence = Wood.of(data).block("fence").asItem();
+            return bag.countItem(fence) == 0 && WheatFields.needsFences(plots, worker, data)
+                && SupplyVisits.requestFromLumberjack(worker, level, data, fence, 16);
+        }
+        if (Quarry.rank(worker) < 0 && SupplyVisits.requestTool(worker, level, data, Equipment.HandTool.PICK.items())) return true;
+        if (!bag.hasAnyMatching(Quarry::shovel)
+            && SupplyVisits.requestTool(worker, level, data, Equipment.HandTool.SHOVEL.items())) return true;
+        var quarry = plots.tradePlots().work(worker.getUUID());
+        if (quarry == null) return false;
+        var excavation = new Quarry(worker, level, data, quarry);
+        if (Quarry.rank(worker) >= 0 && SupplyVisits.requestTool(worker, level, data, excavation.suitablePicks())) return true;
+        return excavation.needsStairSupplies() && SupplyVisits.request(worker, level, data, Wood.of(data).block("stairs").asItem(), 4);
     }
 
     private void stayOutside(Plots plots) {
@@ -59,21 +80,25 @@ record TradeResident(Villager worker, ServerLevel level, CompoundTag data, Trade
             data.putLong("doorGrace", level.getGameTime() + 10);
         }
         Activity.set(data, "walking");
-        var direction = plan.rotation().rotate(trade == Trade.MINER ? Direction.SOUTH : Direction.NORTH);
-        var outside = entrance.relative(direction);
-        while (home.overlaps(outside.getX(), outside.getZ(), outside.getX(), outside.getZ())) outside = outside.relative(direction);
+        var outside = TradeHousing.frontExit(home, plan);
         if (level.isLoaded(outside)) Territory.around(origin).approach(worker, outside, .8);
     }
 
     private void work(Plots plots) {
+        if (trade == Trade.WHEAT_FARMER) {
+            new WheatFields(worker, level, data, plots).advance();
+            return;
+        }
         var area = plots.tradePlots().work(worker.getUUID());
         if (area == null) {
             lookForWork(plots);
             return;
         }
-        if (!Territory.enter(worker, level, area.offset(7, 0, 7))) return;
-        if (trade == Trade.MINER) new Quarry(worker, level, data, area).advance();
-        else new WheatField(worker, level, data, area).advance();
+        if (!Territory.enter(worker, level, area.offset(7, 0, 7))) {
+            Activity.set(data, "walking");
+            return;
+        }
+        new Quarry(worker, level, data, area).advance();
     }
 
     private boolean lookForHouse(Plots plots) {
@@ -112,8 +137,7 @@ record TradeResident(Villager worker, ServerLevel level, CompoundTag data, Trade
         if (!level.hasChunkAt(x, z)) return;
         int y = Territory.surface(level, x + 7, z + 7).getY();
         var corner = new BlockPos(x, y, z);
-        if (trade == Trade.WHEAT_FARMER && !WheatField.suitable(level, corner)) return;
-        if (trade == Trade.MINER && (y - 12 < level.getMinY() || !Access.stand(level, corner.offset(2, 0, 7)))) return;
+        if (!Quarry.suitable(level, corner)) return;
         plots.tradePlots().reserve(worker.getUUID(), level, plots, corner);
     }
 
@@ -121,20 +145,27 @@ record TradeResident(Villager worker, ServerLevel level, CompoundTag data, Trade
         var bag = worker.getInventory();
         var stores = HouseSites.stores(data);
         if (!bag.hasAnyMatching(stack -> !stack.isEmpty() && bag.countItem(stack.getItem()) > keep(stack))) return false;
+        if (!data.contains("tradeUnload") && !bag.hasAnyMatching(s -> s.getCount() >= 32)
+            && emptySlots() > 2 && bag.countItem(Items.WHEAT) < 16) return false;
         var storage = new PersonalStorage(level, worker);
+        var routes = new RouteCooldown(data, "tradeUnloadRoutes", level.getGameTime());
         for (var pos : stores) {
+            if (!routes.allows(pos) || storage.inUse(pos)) continue;
             var chest = storage.at(pos);
             if (chest == null || !Stock.canDeposit(chest, bag, this::keep)) continue;
-            if (!data.contains("tradeUnload") && !bag.hasAnyMatching(s -> s.getCount() >= 32)
-                && emptySlots() > 2 && bag.countItem(Items.WHEAT) < 16) return false;
             data.putBoolean("tradeUnload", true);
             Activity.set(data, "depositing");
             if (!Territory.enter(worker, level, pos)) return true;
-            if (!Access.chest(worker, data, pos, 1)) return !data.contains("unreachable");
+            if (!Access.chest(worker, data, pos, 1)) {
+                if (data.getLongOr("unreachable", Long.MIN_VALUE) != pos.asLong()) return true;
+                routes.defer(pos);
+                continue;
+            }
             new Stock(chest).deposit(bag, this::keep);
             data.remove("tradeUnload");
             return true;
         }
+        data.remove("tradeUnload");
         return false;
     }
 
@@ -148,12 +179,15 @@ record TradeResident(Villager worker, ServerLevel level, CompoundTag data, Trade
     private int keep(ItemStack stack) {
         if (stack.is(Items.APPLE)) return 3;
         if (trade == Trade.WHEAT_FARMER) {
-            if (stack.is(Items.WHEAT_SEEDS)) return 16;
             if (stack.is(Items.DIRT)) return 8;
-            return stack.is(Items.WOODEN_HOE) ? 1 : 0;
+            if (stack.is(Items.STRAW_BED)) return Integer.MAX_VALUE;
+            if (stack.is(Wood.of(data).block("fence").asItem())) return 32;
+            return Equipment.HandTool.HOE.accepts(stack) ? 1 : 0;
         }
-        if (Quarry.pick(stack) || stack.is(Items.WOODEN_SWORD)) return 1;
+        if (Quarry.pick(stack) || Quarry.shovel(stack) || stack.is(Items.WOODEN_SWORD)) return 1;
+        if (stack.is(Items.FURNACE)) return 1;
         if (stack.is(Items.COBBLESTONE)) return 16;
-        return stack.is(Items.COBBLESTONE_STAIRS) ? 8 : 0;
+        return stack.getItem() instanceof net.minecraft.world.item.BlockItem item
+            && item.getBlock().defaultBlockState().is(net.minecraft.tags.BlockTags.STAIRS) ? 8 : 0;
     }
 }

@@ -20,38 +20,45 @@ import net.neoforged.neoforge.common.Tags;
 
 /** Углубляет открытый забой по полосам, оставляя лестничный ход к поверхности. */
 record Quarry(Villager worker, ServerLevel level, CompoundTag data, BlockPos corner) {
-    private static final List<Item> PICKS = List.of(Items.WOODEN_PICKAXE, Items.GOLDEN_PICKAXE, Items.STONE_PICKAXE,
-        Items.COPPER_PICKAXE, Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE, Items.NETHERITE_PICKAXE);
     private static final Recipe STAIRS = new Recipe(Items.COBBLESTONE_STAIRS, 4, Items.COBBLESTONE, 6, 0);
+    private static final Recipe SANDSTONE_STAIRS = new Recipe(Items.SANDSTONE_STAIRS, 4, Items.SANDSTONE, 6, 0);
+    private static final Recipe RED_SANDSTONE_STAIRS = new Recipe(Items.RED_SANDSTONE_STAIRS, 4, Items.RED_SANDSTONE, 6, 0);
 
     static int rank(Villager worker) {
-        for (int i = PICKS.size() - 1; i >= 0; i--) {
-            if (worker.getInventory().countItem(PICKS.get(i)) > 0) return i;
-        }
-        return -1;
+        return Equipment.HandTool.PICK.rank(worker.getInventory());
     }
 
-    static boolean pick(ItemStack stack) { return PICKS.contains(stack.getItem()); }
-    static Item required(int tier) { return PICKS.get(Equipment.requiredRank(tier)); }
+    static boolean pick(ItemStack stack) { return Equipment.HandTool.PICK.accepts(stack); }
+    static boolean shovel(ItemStack stack) { return Equipment.HandTool.SHOVEL.accepts(stack); }
+    static Item required(int tier) { return Equipment.HandTool.PICK.items().get(Equipment.requiredRank(tier)); }
     static ItemStack tool(Villager worker) {
-        int rank = rank(worker);
-        return rank < 0 ? ItemStack.EMPTY : new ItemStack(PICKS.get(rank));
+        return Equipment.HandTool.PICK.held(worker.getInventory());
+    }
+
+    static boolean suitable(ServerLevel level, BlockPos corner) {
+        if (corner.getY() - 12 < level.getMinY() || !Access.stand(level, corner.offset(2, 0, 7))) return false;
+        for (int z = 6; z < 10; z++) {
+            var entry = corner.offset(3, 0, z);
+            var surface = Territory.surface(level, entry.getX(), entry.getZ());
+            if (Math.abs(surface.getY() - entry.getY()) > 1 || !dry(level, entry) || !dry(level, entry.below())) return false;
+        }
+        return true;
     }
 
     void advance() {
         var pick = tool(worker);
         if (pick.isEmpty()) return;
         int row = data.getIntOr("quarryRow", 0);
+        int step = data.getIntOr("quarryStairRow", 0);
+        if (step < row && advanceStairs(step)) return;
         if (row >= 10) return;
         int floor = corner.getY() - row - 2;
         int cursor = data.getIntOr("quarryCell", 0);
         int height = corner.getY() - floor;
-        var target = corner.offset(3 + row, 0, 6 + cursor % 4).atY(corner.getY() - cursor / 4);
+        var target = target(row, cursor);
         if (cursor >= height * 4) {
-            if (formStep(corner.offset(3 + row, 0, 7).atY(floor + 1))) {
-                data.putInt("quarryRow", row + 1);
-                data.putInt("quarryCell", 0);
-            }
+            data.putInt("quarryRow", row + 1);
+            data.putInt("quarryCell", 0);
             return;
         }
         if (!level.isLoaded(target) || level.isOutsideBuildHeight(target)) return;
@@ -60,38 +67,103 @@ record Quarry(Villager worker, ServerLevel level, CompoundTag data, BlockPos cor
             next(cursor);
             return;
         }
-        if (!natural(state) || state.requiresCorrectToolForDrops() && !pick.isCorrectToolForDrops(state)
-            || !dry(target) || !level.getEntitiesOfClass(LivingEntity.class, new AABB(target).expandTowards(0, 1, 0),
-                LivingEntity::isAlive).isEmpty()) return;
-        if (!Access.beside(worker, data, target, Territory.around(corner))) return;
+        boolean surfaceCover = target.getY() == corner.getY() && Territory.replaceable(level, target);
+        if ((!surfaceCover && !natural(state)) || state.requiresCorrectToolForDrops() && !pick.isCorrectToolForDrops(state)
+            || !dry(level, target)) return;
         Activity.set(data, "mining");
-        WorkDisplay.show(worker, pick);
+        if (!clearWorkspace(target, new AABB(target).expandTowards(0, 1, 0))) return;
+        var tool = digTool(state, pick);
+        WorkDisplay.show(worker, tool);
         var removal = new BlockRemoval(worker, data, target, state);
-        if (removal.ready("quarryTime", Needs.speed(data), removal.duration(pick))
-            && removal.collect(worker.getInventory(), Block.getDrops(state, level, target, null, worker, pick),
+        if (removal.ready("quarryTime", Needs.speed(data), removal.duration(tool))
+            && removal.collect(worker.getInventory(), Block.getDrops(state, level, target, null, worker, tool),
                 Block.UPDATE_ALL) == BlockRemoval.Result.REMOVED) next(cursor);
     }
 
-    private boolean formStep(BlockPos pos) {
-        var state = level.getBlockState(pos);
-        if (state.is(Blocks.COBBLESTONE_STAIRS)) return true;
-        if (!state.isAir() || !dry(pos)) return false;
-        var bag = worker.getInventory();
-        if (bag.countItem(Items.COBBLESTONE_STAIRS) == 0) {
-            if (!STAIRS.ready(bag)) return true;
-            if (Recipe.advance(data, "quarryStairs", 100)) STAIRS.craft(bag);
-            return false;
-        }
-        if (!Territory.around(corner).approachBlock(worker, corner, pos)
-            || !level.getEntitiesOfClass(LivingEntity.class, new AABB(pos), LivingEntity::isAlive).isEmpty()) return false;
-        Activity.set(data, "quarry_stairs");
-        var stock = new Stock(bag);
-        return stock.take(Items.COBBLESTONE_STAIRS, 1) && stock.commit(() -> level.getBlockState(pos) == state
-            && BlockPlacement.place(worker, data, pos, Blocks.COBBLESTONE_STAIRS.defaultBlockState()
-                .setValue(StairBlock.FACING, Direction.WEST), Block.UPDATE_ALL, 100));
+    private ItemStack digTool(BlockState state, ItemStack pick) {
+        return state.is(BlockTags.MINEABLE_WITH_SHOVEL) ? Equipment.HandTool.SHOVEL.held(worker.getInventory()) : pick;
     }
 
-    private boolean dry(BlockPos pos) {
+    private BlockPos target(int row, int cursor) {
+        return corner.offset(3 + row, -(cursor / 4), 6 + cursor % 4);
+    }
+
+    List<Item> suitablePicks() {
+        int row = data.getIntOr("quarryRow", 0);
+        int cell = data.getIntOr("quarryCell", 0);
+        if (row >= 10 || cell >= (row + 2) * 4) return List.of();
+        var pos = target(row, cell);
+        if (!level.isLoaded(pos)) return List.of();
+        var state = level.getBlockState(pos);
+        if (!natural(state) || !dry(level, pos) || !state.requiresCorrectToolForDrops()
+            || tool(worker).isCorrectToolForDrops(state)) return List.of();
+        return Equipment.HandTool.PICK.items().stream().filter(item -> new ItemStack(item).isCorrectToolForDrops(state)).toList();
+    }
+
+    private Recipe stairRecipe() {
+        var bag = worker.getInventory();
+        var wood = Wood.of(data);
+        var wooden = new Recipe(wood.block("stairs"), 4, wood.block("planks"), 6, 0);
+        return List.of(STAIRS, SANDSTONE_STAIRS, RED_SANDSTONE_STAIRS, wooden).stream()
+            .filter(recipe -> bag.countItem(recipe.output().asItem()) > 0 || recipe.ready(bag)).findFirst().orElse(null);
+    }
+
+    boolean needsStairSupplies() {
+        int step = data.getIntOr("quarryStairRow", 0);
+        var pos = stepPosition(step);
+        return step < data.getIntOr("quarryRow", 0) && level.isLoaded(pos) && level.getBlockState(pos).isAir()
+            && dry(level, pos) && stairRecipe() == null;
+    }
+
+    private BlockPos stepPosition(int row) {
+        return corner.offset(3 + row, -row - 1, 7);
+    }
+
+    private boolean advanceStairs(int row) {
+        var pos = stepPosition(row);
+        var retries = new RouteCooldown(data, "quarryStairRoutes", level.getGameTime());
+        if (!retries.allows(pos) || !level.isLoaded(pos)) return false;
+        var state = level.getBlockState(pos);
+        if (state.is(BlockTags.STAIRS)) {
+            data.putInt("quarryStairRow", row + 1);
+            return true;
+        }
+        if (!state.isAir() || !dry(level, pos)) {
+            retries.defer(pos);
+            return false;
+        }
+        var recipe = stairRecipe();
+        if (recipe == null) return false;
+        var bag = worker.getInventory();
+        if (bag.countItem(recipe.output().asItem()) == 0) {
+            if (Recipe.advance(data, "quarryStairs", Needs.speed(data))) recipe.craft(bag);
+            return true;
+        }
+        if (!clearWorkspace(pos, new AABB(pos))) {
+            if (data.getLongOr("unreachable", Long.MIN_VALUE) != pos.asLong()) return true;
+            retries.defer(pos);
+            return false;
+        }
+        Activity.set(data, "quarry_stairs");
+        var stock = new Stock(bag);
+        var stairs = (StairBlock)recipe.output();
+        if (stock.take(stairs, 1) && stock.commit(() -> level.getBlockState(pos) == state
+            && BlockPlacement.place(worker, data, pos, stairs.defaultBlockState()
+                .setValue(StairBlock.FACING, Direction.WEST), Block.UPDATE_ALL, 100))) data.putInt("quarryStairRow", row + 1);
+        return true;
+    }
+
+    private boolean clearWorkspace(BlockPos pos, AABB space) {
+        var area = Territory.around(corner);
+        if (worker.getBoundingBox().intersects(space)) {
+            DryRoute.approach(worker, level, area, pos, space);
+            return false;
+        }
+        return level.getEntitiesOfClass(LivingEntity.class, space, LivingEntity::isAlive).isEmpty()
+            && Access.reach(worker, data, pos, area, 1);
+    }
+
+    private static boolean dry(ServerLevel level, BlockPos pos) {
         if (!level.getFluidState(pos).isEmpty()) return false;
         for (var face : Direction.values()) {
             var adjacent = pos.relative(face);

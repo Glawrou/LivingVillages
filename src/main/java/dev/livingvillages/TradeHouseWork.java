@@ -114,11 +114,21 @@ final class TradeHouseWork {
             resident.putString("blocked", "site not ready");
             return false;
         }
+        if (phase.isEmpty() && project.getIntOr("from", 0) == 0) {
+            var plots = Plots.of(level);
+            var house = new TradePlots.Home(origin, plan.trade().width());
+            var village = resident.getStringOr("village", "");
+            plots.villages().planNetwork(level, plots, village);
+            if (!plots.villages().connectFront(level, plots, village, house, TradeHousing.frontExit(house, plan))) {
+                resident.putString("blocked", "road access");
+                return false;
+            }
+        }
         var needed = missing(phase.isEmpty() ? changes.cost() : currentPlacementCost(changes, phase));
         var bag = builder.getInventory();
         needed.replaceAll((item, count) -> count - Furnishings.count(bag, item));
         needed.values().removeIf(count -> count <= 0);
-        for (var source : sources(needed)) {
+        for (var source : sources(needed, false)) {
             var stack = new ItemStack(source.item());
             needed.replaceAll((item, count) -> Furnishings.accepts(item, stack) ? count - source.count() : count);
         }
@@ -146,11 +156,10 @@ final class TradeHouseWork {
         return canStart(changes(), true);
     }
 
-    private List<VillageStock.Source> sources(Map<Item, Integer> needed) {
+    private List<VillageStock.Source> sources(Map<Item, Integer> needed, boolean reachableOwner) {
         var stock = Plots.of(level).villages().stock();
-        var origin = builder.blockPosition();
         return stock.findMaterials(level, resident.getStringOr("village", ""), needed,
-            pos -> pos.distSqr(origin) <= 64 * 64);
+            pos -> reachableOwner ? SupplyVisits.available(builder, level, action, pos) : PersonalStorage.owner(level, pos) != null);
     }
 
     private boolean gather(Map<Item, Integer> cost) {
@@ -170,24 +179,14 @@ final class TradeHouseWork {
                 return false;
             }
         }
-        var sources = sources(needed);
+        var sources = sources(needed, true);
         if (sources.isEmpty()) {
             Activity.set(action, "waiting_storage");
             defer();
             return false;
         }
-        var skip = new RouteCooldown(action, "tradeStoreRetry", level.getGameTime());
         for (var source : sources) {
-            if (!skip.allows(source.pos())) continue;
-            Activity.set(action, "collecting");
-            if (!Territory.enter(builder, level, source.pos())) return false;
-            if (!Access.chest(builder, action, source.pos(), Territory.around(source.pos()), 1)) {
-                if (action.getLongOr("unreachable", Long.MIN_VALUE) == source.pos().asLong()) skip.defer(source.pos());
-                return false;
-            }
-            if (!Plots.of(level).villages().stock().transfer(level, resident.getStringOr("village", ""), source, cargo)
-                    .isEmpty()) cargo.save();
-            return false;
+            if (SupplyVisits.collect(builder, level, action, source, bag, 1)) return false;
         }
         defer();
         return false;

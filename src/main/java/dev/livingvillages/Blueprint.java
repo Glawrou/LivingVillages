@@ -154,6 +154,11 @@ record Blueprint(Trade trade, int tier, Wood wood, Rotation rotation, boolean le
         return series(data).at(data.getIntOr("tier", 1));
     }
 
+    net.minecraft.core.Direction front() {
+        var direction = trade == Trade.MINER ? net.minecraft.core.Direction.SOUTH : net.minecraft.core.Direction.NORTH;
+        return rotation.rotate(direction);
+    }
+
     static int constructionTier(CompoundTag data) {
         return data.getIntOr("target", Math.max(1, data.getIntOr("tier", 0)));
     }

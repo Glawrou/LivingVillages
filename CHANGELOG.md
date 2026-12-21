@@ -2,6 +2,25 @@
 
 ## 2026-12-21
 
+- Release 0.3.2 with village supply visits, road travel, four fenced wheat plots and expanded miner production.
+- Update the agent guide, source map, player instructions, blueprint guide, roadmap and check status for 0.3.2.
+- Let village residents request food, tools, and building supplies from the owners of personal chests across the village.
+- Finish an active supply visit before starting a trip for supplies. Retry another chest when a visitor stops making progress toward its owner.
+- Let farmers and miners request and use suitable tool variants. Let miners ask for a stronger pickaxe when the current quarry block requires it.
+- Use saved road routes for distant trips and local navigation for the final approach. Let residents cross water when traveling outside the village.
+- Reuse a villager's route while approaching a house and group straight road sectors to reduce path searches.
+- Reuse the road index when searching for house sites. Release replaced road reservations while keeping sectors shared by other routes.
+- Let miners stock torches and cobblestone parts and produce stone parts at a furnace in the stone age.
+- Let wheat farmers request wooden fences and enclose their fields in short sections with open gaps.
+- Let residents follow a safe route home when they start outside their work area.
+- Reserve four nearby irrigated plots for wheat farmers. Let them sow without seeds and make hay bales, straw beds and bread.
+- Keep a separate work cursor for each field. Skip fields with no route and try other chests when a villager cannot unload at the first one.
+- Plan main roads and branches in 3 × 3 sectors before choosing house sites. Make new houses face those roads and connect existing houses where the terrain allows it.
+- Let planned roads pass under low foliage so it can be cleared when the road is built.
+- Let farmers and miners visit the lumberjack together for tools. Add wooden shovels to lumberjack stock and use shovels and stairs in the quarry.
+- Have the lumberjack retrieve the requested tool from the chest and hand it to the visiting resident nearby. Let visitors try another chest when the approach is blocked.
+- Make miners move clear of blocks before digging. Retry blocked stair placements and use wooden stairs from the lumberjack when the quarry has no stair materials.
+- Share work shifts, night routines, room checks and access to work blocks across the three professions.
 - Let lumberjacks craft missing materials for village house orders, including chests and trapdoors. Craft intermediate supplies when the workshop has the ingredients.
 - Keep dirt and grass at the first above-ground layer in house plans. Leave space between wheat farmer and lumberjack homes, reserve a field, and show a planned right-angle road in the village overlay.
 - Add wooden work blocks for the lumberjack, wheat farmer, and miner. Give each a crafting recipe and let the lumberjack make all three.

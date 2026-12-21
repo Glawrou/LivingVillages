@@ -4,12 +4,16 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 
 /** Готовит начальное хозяйство шахтёра, крафтит у рабочего блока и пользуется печью, если она есть. */
 record MinerWorkshop(Villager worker, ServerLevel level, CompoundTag data) {
+    private static final Recipe FURNACE = new Recipe(Items.FURNACE, 1, Items.COBBLESTONE, 8, 0);
     boolean bootstrap() {
         var wood = Wood.of(data);
         var bag = worker.getInventory();
@@ -45,15 +49,15 @@ record MinerWorkshop(Villager worker, ServerLevel level, CompoundTag data) {
         if (Quarry.rank(worker) < 0) {
             var recipe = pickPreparation(wood);
             if (!recipe.ready(bag)) {
-                if (MinerRequests.boards(worker, level, data, plank.asItem(), bag.countItem(Items.STICK) < 2 ? 5 : 3))
+                if (SupplyVisits.request(worker, level, data, plank.asItem(), bag.countItem(Items.STICK) < 2 ? 5 : 3))
                     return true;
             } else {
-                if (Access.beside(worker, data, pos, Territory.around(pos))) craft(recipe);
+                if (Access.station(worker, data, pos)) craft(recipe);
                 return !data.contains("unreachable");
             }
         }
         if (Quarry.rank(worker) < 2 && bag.countItem(Items.COBBLESTONE) >= 3 && bag.countItem(Items.STICK) < 2
-            && bag.countItem(plank.asItem()) < 2 && MinerRequests.boards(worker, level, data, plank.asItem(), 2))
+            && bag.countItem(plank.asItem()) < 2 && SupplyVisits.request(worker, level, data, plank.asItem(), 2))
             return true;
         var recipes = List.of(
             new Recipe(Items.RED_SANDSTONE, 1, Items.RED_SAND, 4, 0),
@@ -69,23 +73,68 @@ record MinerWorkshop(Villager worker, ServerLevel level, CompoundTag data) {
                 || bag.countItem(recipe.output().asItem()) >= 1 && recipe.output() != Items.SANDSTONE
                     && recipe.output() != Items.RED_SANDSTONE) continue;
             if (!recipe.ready(bag)) continue;
-            if (Access.beside(worker, data, pos, Territory.around(pos))) craft(recipe);
+            if (Access.station(worker, data, pos)) craft(recipe);
             return !data.contains("unreachable");
         }
         if (data.getBooleanOr("masonry", false) && (bag.countItem(Items.SAND) >= 4
             || bag.countItem(Items.SANDSTONE) >= 6)) {
-            if (Access.beside(worker, data, pos, Territory.around(pos))) stonework();
+            if (Access.station(worker, data, pos)) stonework();
             return !data.contains("unreachable");
         }
+        boolean stoneAge = MinerStock.stoneAge(data);
+        if (new MinerStock(worker, level, data, pos).produce(stoneAge)) return true;
+        if (stoneAge && workFurnace(pos)) return true;
+        var stocks = new HouseSites(level, worker, data).inventory();
+        if (stocks != null && stocks.countItem(Items.TORCH) < 64 && bag.countItem(Items.STICK) == 0
+            && stocks.countItem(Items.STICK) == 0 && stocks.countItem(Items.COAL) + stocks.countItem(Items.CHARCOAL) > 0)
+            return SupplyVisits.request(worker, level, data, Items.STICK, 4);
+        return false;
+    }
+
+    private boolean workFurnace(BlockPos pos) {
         if (level.getBlockEntity(pos) instanceof FurnaceBlockEntity furnace) return smelt(pos, furnace);
         var plot = PlotLayout.of(data).origin();
-        var house = new TradePlots.Home(plot, Trade.MINER.width());
-        for (var neighbor : net.minecraft.core.Direction.Plane.HORIZONTAL) {
-            var beside = pos.relative(neighbor);
-            if (house.overlaps(beside.getX(), beside.getZ(), beside.getX(), beside.getZ()) && level.isLoaded(beside)
-                && level.getBlockEntity(beside) instanceof FurnaceBlockEntity furnace) return smelt(beside, furnace);
+        var cached = BlockPos.of(data.getLongOr("minerFurnace", pos.asLong()));
+        if (level.isLoaded(cached) && level.getBlockEntity(cached) instanceof FurnaceBlockEntity furnace) return smelt(cached, furnace);
+        var spot = furnaceSpot(pos);
+        if (spot == null) return false;
+        var bag = worker.getInventory();
+        if (bag.countItem(Items.FURNACE) == 0) {
+            if (!FURNACE.canCraft(bag)) return false;
+            if (Access.station(worker, data, pos)) craft(FURNACE);
+            return data.getLongOr("unreachable", Long.MIN_VALUE) != pos.asLong();
         }
-        return false;
+        var area = Territory.around(plot);
+        var space = new net.minecraft.world.phys.AABB(spot);
+        if (worker.getBoundingBox().intersects(space)) {
+            DryRoute.approach(worker, level, area, spot, space);
+            return true;
+        }
+        if (!Access.reach(worker, data, spot, area, 1)) return data.getLongOr("unreachable", Long.MIN_VALUE) != spot.asLong();
+        if (!level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, space,
+            net.minecraft.world.entity.LivingEntity::isAlive).isEmpty()) return false;
+        var stock = new Stock(bag);
+        if (stock.take(Items.FURNACE, 1) && stock.commit(() -> level.getBlockState(spot).isAir()
+            && BlockPlacement.place(worker, data, spot, Blocks.FURNACE.defaultBlockState(), Block.UPDATE_ALL, 100)))
+            data.putLong("minerFurnace", spot.asLong());
+        return true;
+    }
+
+    private BlockPos furnaceSpot(BlockPos station) {
+        var plan = Blueprint.current(data);
+        var door = PlotLayout.of(data).origin().offset(plan.entry());
+        var threshold = door.relative(plan.front().getOpposite());
+        for (var pos : BlockPos.betweenClosed(station.offset(-4, 0, -4), station.offset(4, 0, 4))) {
+            if (pos.equals(threshold) || !level.isLoaded(pos) || !level.getBlockState(pos).isAir()
+                || !Access.supported(level, pos) || !HomeEntry.indoors(level, data, pos)) continue;
+            int walls = 0;
+            for (var face : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                var side = pos.relative(face);
+                if (level.getBlockState(side).isFaceSturdy(level, side, face.getOpposite())) walls++;
+            }
+            if (walls >= 2) return pos.immutable();
+        }
+        return null;
     }
 
     private Recipe pickPreparation(Wood wood) {
@@ -112,11 +161,14 @@ record MinerWorkshop(Villager worker, ServerLevel level, CompoundTag data) {
 
     private boolean smelt(BlockPos pos, FurnaceBlockEntity furnace) {
         var bag = worker.getInventory();
+        var house = new HouseSites(level, worker, data);
+        var chest = house.busy() ? null : house.inventory();
+        Container supplies = chest == null ? bag : new net.minecraft.world.CompoundContainer(chest, bag);
         var output = furnace.getItem(2);
         boolean take = !output.isEmpty() && bag.canAddItem(output);
         boolean fill = furnace.getItem(0).isEmpty() && furnace.getItem(1).isEmpty()
-            && bag.countItem(Items.COBBLESTONE) >= 16
-            && (bag.countItem(Items.COAL) > 0 || bag.countItem(Items.CHARCOAL) > 0);
+            && supplies.countItem(Items.COBBLESTONE) >= 16
+            && (supplies.countItem(Items.COAL) > 0 || supplies.countItem(Items.CHARCOAL) > 0);
         if (!take && !fill) return false;
         if (!Access.beside(worker, data, pos, Territory.around(pos))) return !data.contains("unreachable");
         Activity.set(data, "smelting");
@@ -128,9 +180,13 @@ record MinerWorkshop(Villager worker, ServerLevel level, CompoundTag data) {
                 stock.commit();
             }
         } else {
-            furnace.setItem(0, bag.removeItemType(Items.COBBLESTONE, 8));
-            var fuel = bag.countItem(Items.COAL) > 0 ? Items.COAL : Items.CHARCOAL;
-            furnace.setItem(1, bag.removeItemType(fuel, 1));
+            var stock = new Stock(supplies);
+            var fuel = supplies.countItem(Items.COAL) > 0 ? Items.COAL : Items.CHARCOAL;
+            if (stock.take(Items.COBBLESTONE, 8) && stock.take(fuel, 1)) {
+                stock.commit();
+                furnace.setItem(0, new net.minecraft.world.item.ItemStack(Items.COBBLESTONE, 8));
+                furnace.setItem(1, new net.minecraft.world.item.ItemStack(fuel));
+            }
         }
         return true;
     }

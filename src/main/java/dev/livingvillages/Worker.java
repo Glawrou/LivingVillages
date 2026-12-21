@@ -225,8 +225,13 @@ public final class Worker {
             return true;
         }
         if (!Needs.tick(worker, level, data)) return false;
-        Activity.set(data, "eating");
+        if (data.contains("eating")) Activity.set(data, "eating");
         return true;
+    }
+
+    static boolean outsideWork(Villager worker, ServerLevel level, CompoundTag data, Plots plots) {
+        return greeting(worker, level, data) || Routine.nightRest(worker, level, data, plots)
+            || dangerOrMeal(worker, level, data, plots);
     }
 
     static Workshop workshop(Villager worker, ServerLevel level, CompoundTag data) {
@@ -305,17 +310,14 @@ public final class Worker {
                 return;
             }
             if (CatchUp.run(worker, level, data)) return;
-            if (greeting(worker, level, data)) return;
-            if (Routine.nightRest(worker, level, data, plots)) return;
-            if (dangerOrMeal(worker, level, data, plots)) return;
-            if (MinerRequests.escort(worker, level, data)) return;
+            if (outsideWork(worker, level, data, plots)) return;
+            if (SupplyVisits.escort(worker, level, data)) return;
             if (data.getIntOr("tier", 0) > 0 && !data.contains("grade") && !data.contains("building")
                 && !data.contains("moving") && TradeOrders.advance(worker, level, data)) return;
             if (data.contains("grade") || data.contains("building") || data.contains("moving")) {
                 if (GroundItems.collect(worker, level, data, Territory.around(PlotLayout.of(data).origin()), 3)) return;
             } else {
-                if (!Routine.bedtime(worker, level, data) && plots.villages().meetings().visit(worker, level, data)) return;
-                if (!Routine.working(worker, level, data)) return;
+                if (!Routine.workShift(worker, level, data, plots)) return;
             }
             Activity.set(data, "searching");
             if (!Territory.settle(worker, level, data)) return;

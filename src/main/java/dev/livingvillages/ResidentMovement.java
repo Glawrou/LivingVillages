@@ -2,7 +2,6 @@ package dev.livingvillages;
 
 import java.util.HashSet;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -79,16 +78,17 @@ final class ResidentMovement {
         var origin = PlotLayout.of(home).origin();
         var plan = Blueprint.current(home);
         var door = origin.offset(plan.entry());
-        var inside = door.relative(plan.rotation().rotate(Direction.SOUTH));
+        var inside = door.relative(plan.front().getOpposite());
         boolean atEntrance = worker.blockPosition().equals(inside)
             && !Territory.doorway(door).intersects(worker.getBoundingBox());
         if (atEntrance || HomeEntry.arrived(worker, level, home)) return false;
         Activity.set(home, "going_home");
-        if (Territory.enter(worker, level, door, 1.5)) HomeEntry.enter(worker, home, origin, 1.5);
+        HomeEntry.enter(worker, home, origin, 1.5);
         return true;
     }
 
     private static void move(Villager worker, ServerLevel level, CompoundTag route, BlockPos goal, int accuracy) {
+        if (VillageTravel.advance(worker, level, route, goal, 1)) return;
         long now = level.getGameTime();
         if (now < route.getLongOr("walkRetry", 0) || !level.isLoaded(goal)) return;
         var nav = worker.getNavigation();

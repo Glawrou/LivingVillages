@@ -16,6 +16,7 @@ final class Villages {
     private final VillageStock stock;
     private final Meetings meetings = new Meetings(this);
     private final VillageRoads roads = new VillageRoads();
+    private final Map<String, Long> roadRetry = new HashMap<>();
     private int roadMigrationCursor;
 
     Meetings meetings() { return meetings; }
@@ -63,6 +64,14 @@ final class Villages {
     boolean lumberjackSite(BlockPos source, PlotLayout lot) {
         String id = settlement(source, lot);
         return id == null || densities.get(id).outskirts(PopulationDensity.midpoint(lot.origin()));
+    }
+
+    boolean lumberjackFrontage(ServerLevel level, Plots plots, BlockPos source, PlotLayout lot) {
+        var id = settlement(source, lot);
+        if (id == null || !hasHouses(id)) return true;
+        planNetwork(level, plots, id);
+        var frontage = lot.at(5, 0, -PlotLayout.CELL - 1);
+        return roadFrontage(id, frontage);
     }
 
     void assign(ServerLevel level, BlockPos source, PlotLayout lot, CompoundTag data) {
@@ -173,38 +182,87 @@ final class Villages {
             && lot.minZ() <= end.getZ() && lot.maxZ() >= corner.getZ();
     }
 
-    void planRoad(String id, BlockPos house, List<BlockPos> path) {
-        roads.save(villages.getCompoundOrEmpty(id), house, path);
+    List<BlockPos> roadsNear(String id, BlockPos point) {
+        return villages.contains(id) ? roads.nearFirst(villages.getCompoundOrEmpty(id), point) : List.of();
+    }
+
+    boolean roadFrontage(String id, BlockPos exit) {
+        return roads.frontage(villages.getCompoundOrEmpty(id), exit);
+    }
+
+    boolean inside(BlockPos pos) {
+        return covering(pos) != null;
+    }
+
+    long[] roadPath(BlockPos from, BlockPos to) {
+        var id = covering(from);
+        if (id == null) id = nearestVillage(from);
+        if (id == null) return new long[0];
+        return roads.path(villages.getCompoundOrEmpty(id), from, to, changed);
+    }
+
+    private BlockPos frontage(BlockPos origin, CompoundTag house) {
+        var trade = Trade.of(house);
+        if (trade != null) {
+            var plan = Blueprint.current(house);
+            return TradeHousing.frontExit(new TradePlots.Home(origin, trade.width()), plan);
+        }
+        var lot = new PlotLayout(origin, house.getIntOr("rotation", 0));
+        var door = BlockPos.of(house.getLongOr("entry", lot.at(4, 0, 0).asLong()));
+        var direction = Rotation.values()[lot.turn()].rotate(Direction.NORTH);
+        while (overlapsSector(lot, PlotLayout.sectorCorner(door))) door = door.relative(direction);
+        return door;
+    }
+
+    void planNetwork(ServerLevel level, Plots plots, String id) {
+        var village = villages.getCompoundOrEmpty(id);
+        if (village.getCompoundOrEmpty("roadSectors").contains("network")) return;
+        long now = level.getGameTime();
+        if (now < roadRetry.getOrDefault(id, 0L)) return;
+        var density = densities.get(id);
+        if (density == null) return;
+        var homes = houses(id);
+        var source = homes.keySet().stream().mapToLong(Long::parseLong).mapToObj(BlockPos::of)
+            .min(Comparator.comparingInt((BlockPos pos) -> Trade.of(home(pos)) == null ? 0 : 1)
+                .thenComparingDouble(density.center()::distSqr).thenComparingLong(BlockPos::asLong)).orElse(null);
+        if (source == null) return;
+        var entrance = frontage(source, home(source));
+        if (!level.isLoaded(entrance)) return;
+        roadRetry.put(id, now + 100);
+        if (!roads.plan(level, plots, village, entrance, density.center())) return;
+        roadRetry.remove(id);
         changed.run();
     }
 
-    private record OldRoad(String village, BlockPos destination, BlockPos last) {}
-
     void replanOldRoads(ServerLevel level, Plots plots) {
-        var pending = new ArrayList<OldRoad>();
+        var pending = new ArrayList<Map.Entry<String, BlockPos>>();
         for (var id : villages.keySet()) {
-            var old = villages.getCompoundOrEmpty(id).getCompoundOrEmpty("roads");
-            for (var key : old.keySet()) {
-                var cells = old.getLongArray(key).orElseGet(() -> new long[0]);
-                if (cells.length == 0) continue;
-                pending.add(new OldRoad(id, BlockPos.of(Long.parseLong(key)), BlockPos.of(cells[cells.length - 1])));
+            var homes = houses(id);
+            for (var key : homes.keySet()) {
+                var origin = BlockPos.of(Long.parseLong(key));
+                if (level.isLoaded(origin)) pending.add(Map.entry(id, origin));
             }
         }
         if (pending.isEmpty()) return;
-        var road = pending.get(Math.floorMod(roadMigrationCursor++, pending.size()));
-        var house = new TradePlots.Home(road.destination(), Trade.WHEAT_FARMER.width());
-        var source = lumberjackAccess(road.village(), road.destination());
-        if (source == null || !house.loaded(level)) return;
-        var exit = TradeHousing.roadExit(house, road.last(), exitDirection(house, road.last()));
-        var route = RoadPlanner.connect(level, plots, house, source.exit(), exit);
-        if (!route.isEmpty()) planRoad(road.village(), road.destination(), route);
+        var entry = pending.get(Math.floorMod(roadMigrationCursor++, pending.size()));
+        var id = entry.getKey();
+        var origin = entry.getValue();
+        var home = home(origin);
+        planNetwork(level, plots, id);
+        connectFront(level, plots, id, new TradePlots.Home(origin, width(home)), frontage(origin, home));
     }
 
-    private static Direction exitDirection(TradePlots.Home house, BlockPos pos) {
-        var corner = house.origin();
-        if (pos.getX() < corner.getX()) return Direction.WEST;
-        if (pos.getX() >= corner.getX() + house.width()) return Direction.EAST;
-        return pos.getZ() < corner.getZ() ? Direction.NORTH : Direction.SOUTH;
+    boolean connectFront(ServerLevel level, Plots plots, String id, TradePlots.Home house, BlockPos exit) {
+        if (roadFrontage(id, exit)) return true;
+        if (!house.loaded(level) || !level.isLoaded(exit)) return false;
+        var village = villages.getCompoundOrEmpty(id);
+        boolean connected;
+        if (!hasHouses(id) && roads.corners(village).isEmpty()) {
+            var density = densities.get(id);
+            connected = density != null && roads.plan(level, plots, village, exit, density.center());
+        } else connected = roads.attach(level, plots, village, house, exit);
+        if (connected) changed.run();
+        return connected;
     }
 
     private static int width(CompoundTag house) {
@@ -258,6 +316,7 @@ final class Villages {
         var tag = homes.getCompoundOrEmpty(key);
         tag.putInt("tier", data.getIntOr("tier", 1));
         tag.putInt("rotation", data.getIntOr("rotation", 0));
+        Blueprint.copyCatalog(data, tag);
         tag.putString("trade", data.getStringOr("trade", ""));
         if (owner == null) tag.remove("owner");
         else tag.putString("owner", owner.toString());

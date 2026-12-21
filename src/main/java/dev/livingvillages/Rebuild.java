@@ -8,6 +8,8 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.item.Item;
+import java.util.LinkedHashMap;
 
 final class Rebuild {
     private final Villager worker;
@@ -53,7 +55,10 @@ final class Rebuild {
     }
 
     boolean advance(long ticks) {
-        if (!data.contains("moving")) return begin(Equipment.nextTier(data));
+        if (!data.contains("moving")) {
+            int next = Equipment.nextTier(data);
+            return begin(next) || requestMaterials(next);
+        }
         if (data.contains("temporaryLeft")) {
             temporary.placeNext(ticks);
             return true;
@@ -82,6 +87,21 @@ final class Rebuild {
             if (result == ChestHaul.Result.DONE) temporary.recover(chest, storage);
         }
         return true;
+    }
+
+    private boolean requestMaterials(int next) {
+        if (next <= 1 || chest == null) return false;
+        var previous = Blueprint.current(data);
+        var target = plans.at(next);
+        var missing = new LinkedHashMap<Item, Integer>();
+        var required = new LinkedHashMap<>(Upgrade.between(previous, target).needed());
+        required.merge(wood.block("planks").asItem(), 8 * TemporaryStorage.required(chest, previous), Integer::sum);
+        required.merge(Blocks.CHEST.asItem(), Math.max(0, target.chests().size() - previous.chests().size()), Math::max);
+        required.forEach((item, quantity) -> {
+            int need = quantity - Furnishings.count(chest, item);
+            if (need > 0) missing.put(item, need);
+        });
+        return new SupplyRun(worker, level, data).construction(missing);
     }
 
     private void dismantle(Container storage, long ticks) {

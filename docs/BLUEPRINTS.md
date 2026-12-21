@@ -8,7 +8,7 @@ The mod includes three house series built in Minecraft 26.3.
 | Miner | 1, 2, 3, 5 | 18 × 40 × 18 |
 | Wheat farmer | 1–6 | 9 × 40 × 9 |
 
-Allow 9 by 15 blocks for a lumberjack house with its road and rear work yard. Miners and wheat farmers reserve a work chunk near their house. The miner advances from level 3 to level 5 because the catalog has no level 4 file.
+Allow 9 by 15 blocks for a lumberjack house with its road strip and rear work yard. A miner reserves a separate quarry chunk. A wheat farmer reserves four nearby 9 by 9 plots, each with a one-block perimeter for fencing. The miner advances from level 3 to level 5 because the catalog has no level 4 file.
 
 ## Import
 
@@ -24,9 +24,9 @@ The [importer](../tools/import_houses.py) checks dimensions and the sign count b
 
 Local Y 20 is the first layer above ground. The loader uses the house size and rotates positions and states with the entrance. It checks the block list, positions, door, sign, workstation and chests. It maps oak to the village wood. In new desert houses, masonry replaces logs, planks, slabs and stairs. The crafting table, composter, and furnace mark workstation positions in author files. House plans use a chopping block, mortar, and miner's workbench at those positions. Existing houses replace the original work blocks when the village has the materials. Straw beds use their own item and keep their original color. Residents can sleep in them repeatedly.
 
-The first four source files contain a floor one block below the surface and no underground air. Level 5 has 29 underground air blocks. Levels 6–11 have 47 each. Their deepest building blocks are five blocks below the surface. The worker follows these shapes without excavating the whole lower half.
+Lumberjack levels 1–4 contain a floor one block below the surface and no underground air. Level 5 has 29 underground air blocks. Levels 6–11 have 47 each. Their deepest building blocks are five blocks below the surface. The worker follows these shapes without excavating the whole lower half.
 
-The importer drops natural ground, ores, outdoor air, entities and block entity data. It keeps dirt and grass blocks at local Y 21 and above, where they form parts of the house. It also keeps basement air, dirt paths and other building materials. Before construction, a builder can clear natural trees rooted on the site or up to two blocks outside it. Builders shape path tiles from soil already on the site. They can do it with any tool or with empty hands. A tile on unsuitable ground is skipped.
+The importer drops natural ground, ores, outdoor air, entities and block entity data. It keeps dirt and grass blocks starting at local Y 20, where they form parts of the house. It also keeps basement air, dirt paths and other building materials. Before construction, a builder can clear natural trees rooted on the site or up to two blocks outside it. Builders shape path tiles from soil already on the site. They can do it with any tool or with empty hands. A tile on unsuitable ground is skipped.
 
 The workbench and personal storage move from the yard to the saved positions. Levels 1–6 use wall signs and levels 7–16 use hanging signs. The server writes translation keys and a level number. Each player sees their own language, with English as the fallback.
 

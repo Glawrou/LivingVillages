@@ -44,6 +44,7 @@ record Territory(int x, int z) {
     static boolean enter(Villager worker, ServerLevel level, BlockPos destination, double speedFactor) {
         var area = around(destination);
         if (area.contains(worker.blockPosition())) return true;
+        if (VillageTravel.advance(worker, level, Worker.state(worker, level), destination, speedFactor)) return false;
         var nav = worker.getNavigation();
         if (!nav.isDone() && worker.tickCount % 40 != 0 || worker.tickCount % 10 != 0) return false;
         var goals = new java.util.HashSet<BlockPos>();
@@ -64,6 +65,16 @@ record Territory(int x, int z) {
 
     boolean containsPath(Path path) {
         return path != null && accepts(path, 0, (i, pos) -> true);
+    }
+
+    /** Разрешает подойти снаружи и проверяет, что путь остаётся на территории после входа. */
+    boolean canEnter(Path path) {
+        boolean entered = false;
+        for (int i = path.getNextNodeIndex(); i < path.getNodeCount(); i++) {
+            if (contains(path.getNodePos(i))) entered = true;
+            else if (entered) return false;
+        }
+        return entered;
     }
 
     boolean canReach(Path path) {

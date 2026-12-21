@@ -15,15 +15,15 @@ final class Safety {
     private static final Set<EntityType<?>> HOSTILE = Set.of(EntityTypes.ZOMBIE, EntityTypes.SKELETON,
         EntityTypes.SPIDER, EntityTypes.PILLAGER);
 
-    static boolean defendRoom(Villager worker, ServerLevel level, CompoundTag data, BlockPos origin) {
+    static boolean defendRoom(Villager worker, ServerLevel level, CompoundTag data) {
         if (Trade.of(data) == Trade.WHEAT_FARMER || worker.tickCount % 10 != 0) return false;
         for (var enemy : level.getEntitiesOfClass(LivingEntity.class, worker.getBoundingBox().inflate(2),
             e -> HOSTILE.contains(e.getType()) && e.isAlive() && worker.distanceToSqr(e) <= Melee.REACH_SQUARED
-                && HomeEntry.indoors(level, origin, e.blockPosition()) && worker.hasLineOfSight(e))) {
+                && HomeEntry.indoors(level, data, e.blockPosition()) && worker.hasLineOfSight(e))) {
             Resting.wake(worker, data);
             Needs.interruptMeal(worker, level, data);
             Activity.set(data, "danger");
-            return Melee.engage(worker, level, data, enemy, Equipment.axe(data), 7);
+            return Melee.engage(worker, level, data, enemy, weapon(worker, data), 7);
         }
         return false;
     }
@@ -78,14 +78,17 @@ final class Safety {
             return true;
         }
         if (!area.contains(enemy.blockPosition())) return pursuit.abandon(enemy);
-        var tool = LivingVillages.trade(worker) == Trade.MINER
-            ? new net.minecraft.world.item.ItemStack(Items.WOODEN_SWORD,
-                Math.min(1, worker.getInventory().countItem(Items.WOODEN_SWORD))) : Equipment.axe(data);
-        if (!Melee.engage(worker, level, data, enemy, tool, 7)) {
+        if (!Melee.engage(worker, level, data, enemy, weapon(worker, data), 7)) {
             return pursuit.follow(enemy, area);
         }
         data.remove("chasing");
         return true;
+    }
+
+    private static net.minecraft.world.item.ItemStack weapon(Villager worker, CompoundTag data) {
+        if (LivingVillages.trade(worker) != Trade.MINER) return Equipment.axe(data);
+        return new net.minecraft.world.item.ItemStack(Items.WOODEN_SWORD,
+            Math.min(1, worker.getInventory().countItem(Items.WOODEN_SWORD)));
     }
 
     private static boolean retreat(CompoundTag data, LivingEntity enemy) {

@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.DoorBlock;
 
 /** Отделяет комнаты от двора по этажам чертежа и соединяет вход с полосой дороги. */
 final class HousePassage {
+    private static final java.util.Map<Blueprint, LongOpenHashSet> ROOMS = new java.util.IdentityHashMap<>();
     private final PlotLayout lot;
     private final BlockPos roadMin;
     private final BlockPos roadMax;
@@ -73,24 +74,42 @@ final class HousePassage {
         this.building = building;
         tier = home.tier();
         door = lot.origin().offset(home.entry());
-        inward = home.rotation().rotate(Direction.SOUTH);
+        inward = home.front().getOpposite();
         present = level.isLoaded(door) && level.getBlockState(door).getBlock() instanceof DoorBlock;
         rooms.clear();
+        for (long floor : rooms(home)) rooms.add(lot.origin().offset(BlockPos.of(floor)).asLong());
+    }
+
+    static boolean plannedRoom(Blueprint home, BlockPos feet) {
+        if (!rooms(home).contains(feet.asLong())) return false;
+        var door = home.entry();
+        var inward = home.front().getOpposite();
+        return Math.abs(feet.getY() - door.getY()) > 1
+            || (feet.getX() - door.getX()) * inward.getStepX() + (feet.getZ() - door.getZ()) * inward.getStepZ() > 0;
+    }
+
+    private static LongOpenHashSet rooms(Blueprint home) {
+        return ROOMS.computeIfAbsent(home, HousePassage::computeRooms);
+    }
+
+    private static LongOpenHashSet computeRooms(Blueprint home) {
         // У комнаты есть пол и перекрытие. Свес крыши над двором сам по себе комнатой не считается.
-        var ceiling = new int[PlotLayout.SIZE * PlotLayout.SIZE];
+        int width = home.trade() == null ? PlotLayout.SIZE : home.trade().width();
+        var ceiling = new int[width * width];
         java.util.Arrays.fill(ceiling, Integer.MIN_VALUE);
         for (var part : home.parts()) {
             if (part.state().isAir()) continue;
             var p = part.offset();
-            int column = p.getZ() * PlotLayout.SIZE + p.getX();
+            int column = p.getZ() * width + p.getX();
             ceiling[column] = Math.max(ceiling[column], p.getY());
         }
+        var result = new LongOpenHashSet();
         for (var part : home.parts()) {
             if (part.state().isAir()) continue;
             var p = part.offset();
-            if (ceiling[p.getZ() * PlotLayout.SIZE + p.getX()] >= p.getY() + 3)
-                rooms.add(lot.origin().offset(p).above().asLong());
+            if (ceiling[p.getZ() * width + p.getX()] >= p.getY() + 3) result.add(p.above().asLong());
         }
+        return result;
     }
 
     boolean doorChanged(ServerLevel level, BlockPos pos) {

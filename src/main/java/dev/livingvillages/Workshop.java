@@ -81,8 +81,7 @@ final class Workshop implements Economy {
 
     private boolean timed(String task, long ticks) {
         if (Workstations.lumberjack(level.getBlockState(bench))) {
-            Activity.set(data, "walking");
-            if (!Access.beside(worker, data, bench, area)) return false;
+            if (!Access.station(worker, data, bench)) return false;
         }
         return Recipe.advance(data, task, ticks);
     }

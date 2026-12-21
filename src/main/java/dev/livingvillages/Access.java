@@ -67,6 +67,11 @@ final class Access {
         return reach(worker, data, target, area, 1, true);
     }
 
+    static boolean station(Villager worker, CompoundTag data, BlockPos target) {
+        Activity.set(data, "walking");
+        return beside(worker, data, target, Territory.around(target));
+    }
+
     static boolean chest(Villager worker, CompoundTag data, BlockPos target, double speed) {
         return chest(worker, data, target, Territory.around(PlotLayout.of(data).origin()), speed);
     }
@@ -133,7 +138,8 @@ final class Access {
             arrived(data);
             return true;
         }
-        if (speed == 1 && HomeEntry.enter(worker, data, target, speed)) return false;
+        if (VillageTravel.advance(worker, level, data, target, speed)) return false;
+        if (speed == 1 && HomeEntry.enterAfterTravel(worker, data, target, speed)) return false;
         long now = level.getGameTime();
         if (data.getLongOr("route", Long.MIN_VALUE) != target.asLong()) {
             data.remove("unreachable");

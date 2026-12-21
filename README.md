@@ -4,23 +4,23 @@ Living Villages is an experimental Minecraft Java Edition mod. Villagers harvest
 
 ## Project status
 
-The prototype targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `gradlew.bat build` on Windows or `./gradlew build` on Linux. Run `gradlew.bat runGameTestServer` to check the mod in a test world. The server profiler includes a `livingvillages` section.
+Version 0.3.2 targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `.\gradlew.bat jar` on Windows or `./gradlew jar` on Linux to build the mod. Add `--offline` once dependencies are cached. See the [checks](docs/TESTING.md) for test commands and coverage. The server profiler includes a `livingvillages` section.
 
 ## Installation
 
 1. Install Java 25 and NeoForge 26.3.0.88 for Minecraft 26.3.
-2. Put `build/libs/livingvillages-0.3.1.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
+2. Replace any older Living Villages JAR with `build/libs/livingvillages-0.3.2.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
 3. Start a test world. Place a lumberjack's chopping block near an unemployed adult villager in a flat area with oak trees. Leave space for the plot and its entrance. Wait for work hours.
 4. The worker makes a wooden axe for levels 1–3. Put a stone axe in the personal chest for level 4, a copper axe for level 7, an iron axe for level 10 and a diamond axe for level 13. A better axe works at any level. Use new, unnamed and unenchanted axes.
 5. Supply a straw bed for level 2 and torches for level 3. See the [house supplies](docs/BLUEPRINTS.md#lumberjack-supplies) for later levels. Shears help gather leaves. The last lumberjack house is level 16.
 
 ## Miners and wheat farmers
 
-Place a miner's workbench or a wheat farmer's mortar near an unemployed adult to recruit the matching profession. A village builder can build the first miner and wheat farmer houses before anyone is available to move in. New orders require the matching work block. Workers replace legacy work blocks in older homes when materials are available. Leave flat space and an open route on the village outskirts. The mining house needs 18 by 18 blocks, the farming house needs 9 by 9, and each worker needs a separate work chunk.
+Recruit an adult at a miner's workbench or a wheat farmer's mortar. An unemployed adult can also claim a finished vacant home through its matching work block. A village builder can finish either first house before a resident moves in. New orders require the matching work block, and legacy homes get the new block when materials are available. The miner needs an 18 by 18 house and a quarry chunk. The farmer needs a 9 by 9 house and room nearby for four 9 by 9 plots with fence perimeters.
 
 The lumberjack can craft all three work blocks. Put a wooden axe above any log for the chopping block, a wooden hoe above a composter for the mortar, or a wooden pickaxe above a row of three planks for the miner's workbench.
 
-Put house materials in village chests. Lumberjacks use their workshop recipes to make missing parts for open house orders. A free lumberjack or miner takes the order when the supplies are available, then gathers any dirt the plan calls for. A founding miner can gather wood and craft a first pickaxe before building a house. Give a miner a stone pickaxe to reach level 5. Miners work in an open quarry, use a furnace and can make sandstone for desert homes. Wheat farmers irrigate and sow a nearby field, then put harvested crops in their chests.
+Put house materials in village chests. Lumberjacks craft missing wooden parts for open orders. A free lumberjack or miner takes an order when supplies are available and gathers construction dirt as needed. Miners use pickaxes and shovels to dig the quarry and add stairs. They stock torches and cobblestone parts. With a stone pickaxe or better, a miner can reach level 5 and unlock furnace work and stone parts. Wheat farmers sow without needing a seed stock, fence their plots with gaps, and make hay bales, straw beds and bread.
 
 ## Villages and guards
 
@@ -32,14 +32,16 @@ Craft a post with seven planks, black wool in the center and an iron ingot below
 
 ### Prototype choices
 
-- New homes join the nearest village whose 3 by 3 chunk work area overlaps theirs. Each resident searches registered house chests in reach of their work area.
+- The village plans roads in 3 by 3 block sectors. New homes face a planned road, and older homes can be connected where terrain allows. Planned village roads leave the world blocks in place.
+- Residents search registered personal chests across their village. They meet the owner before collecting food, tools or building materials from someone else's chest.
+- For trips beyond 16 blocks, residents use saved road routes where available. Local navigation takes over near the destination. Outside the village, residents can travel across loaded terrain and water.
 - Shifts start at 22:00, 06:00 and 14:00. New archers join the smallest shift, with nights first in a tie. Archers aim for 16 arrows, retry supply searches after about 200 ticks and unload into the last chest in the house plan. They wear the same outfit as lumberjacks.
 - A wall at eye level blocks a watch direction. A solid surface or a partial block with a collision shape counts as a wall.
 - A threat, restart or an absent partner cancels an unfinished meeting. The adults keep their food. A child's age follows the world clock even when the home chunk is unloaded.
 
-See the [roadmap](docs/ROADMAP.md) and [manual checks](docs/TESTING.md#manual-checks-for-031) for the 0.3.1 acceptance scenarios.
+See the [roadmap](docs/ROADMAP.md#release-032) and [manual checks](docs/TESTING.md#manual-checks-for-032) for the 0.3.2 acceptance scenarios.
 
-Residents wear an armband in the village color. Beds and seat carpets use the same color. Any bed or wool carpet works without extra dye. Spawn eggs use the local biome appearance. Find the guard post under Functional Blocks in Creative mode.
+Residents wear an armband in the village color. Regular beds and seat carpets use the same color without extra dye. Plans that require straw beds need the straw bed item. Spawn eggs use the local biome appearance. Find the guard post under Functional Blocks in Creative mode.
 
 Adult lumberjacks wear a checked shirt, leather straps and a plain stitched apron. Their saved villager type selects one of seven outfits. Walking into a different biome keeps the same clothes. To rebuild the 64 × 64 texture layers, run `java tools/LumberjackSkins.java` from the project root using JDK 25.
 
@@ -53,7 +55,7 @@ F6 shows the English village name at the top left and shortcuts at the top right
 
 During construction and upgrades, F6+1 shows neutral room floors and a preferred route to the planned entrance. Workers avoid vertical trapdoors in windows.
 
-Hold **F6** and press **2** for a north-up population density map. White marks your position and pink marks the saved center. The number shows density at your feet. Blue marks the 1–16 range that lumberjacks look for at the middle of a new plot. The workbench search still covers 16 blocks. Existing plots stay in place.
+Hold **F6** and press **2** for a north-up population density map. White marks your position and pink marks the saved center. The number shows density at your feet. Blue marks the 1–16 range for the middle of a new house plot. Existing house plots stay in place.
 
 Press **F6** to show nearby workers and their workstations, chests and sleep positions in matching colors. An English activity label replaces the name. Right-click a house sign to see upgrade progress and the resident. Scroll the materials list to see more items.
 
@@ -84,11 +86,10 @@ Use JVM options on the server, for example `-Dlivingvillages.stock=12`. These ar
 
 - Use the [source map](docs/PROJECT.md) to find each feature.
 - Read the [test report and limits](docs/TESTING.md) before playing.
-- See the [blueprint format](docs/BLUEPRINTS.md) for all eleven houses.
-
+- See the [blueprint catalog and import guide](docs/BLUEPRINTS.md) for all three house series.
 - Read the [game design document](docs/GDD.md) for the rules of the first prototype and the questions that still need answers.
 - Read the [roadmap](docs/ROADMAP.md) for the planned steps and how to check each one.
 - See the [changelog](CHANGELOG.md) for changes to the project.
 - See [AGENTS.md](AGENTS.md) for instructions for coding agents.
 
-The design document and roadmap are in Russian. Both are based on revision 0.42 from December 16, 2026.
+The design document and roadmap are in Russian.

@@ -18,7 +18,7 @@ final class Needs {
         data.remove("eating");
         worker.stopUsingItem();
         var food = worker.getMainHandItem();
-        if (!food.is(Items.APPLE)) return;
+        if (!food.is(Items.APPLE) && !food.is(Items.BREAD)) return;
         worker.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         var left = worker.getInventory().addItem(food);
         if (!left.isEmpty()) worker.spawnAtLocation(level, left);
@@ -40,7 +40,7 @@ final class Needs {
         if (data.contains("eating")) {
             if (now < data.getLongOr("eating", 0)) return true;
             worker.stopUsingItem();
-            if (worker.getMainHandItem().is(Items.APPLE)) {
+            if (worker.getMainHandItem().is(Items.APPLE) || worker.getMainHandItem().is(Items.BREAD)) {
                 worker.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
                 worker.heal(5);
                 data.putInt("energy", Math.min(24000, data.getIntOr("energy", 0) + 8000));
@@ -60,23 +60,31 @@ final class Needs {
             || data.getIntOr("apples", 0) >= 3
             || worker.getPose() == Pose.SLEEPING || !worker.getMainHandItem().isEmpty()) return false;
         var bag = worker.getInventory();
-        var apple = bag.removeItemType(Items.APPLE, 1);
-        if (apple.isEmpty() && data.contains("plot") && canFetch) {
+        var food = bag.removeItemType(Items.APPLE, 1);
+        if (food.isEmpty()) food = bag.removeItemType(Items.BREAD, 1);
+        if (food.isEmpty() && data.contains("plot") && canFetch) {
+            if (Trade.of(data) == Trade.WHEAT_FARMER) {
+                var bread = new PersonalStorage(level, worker).find(HouseSites.stores(data), Items.BREAD);
+                if (bread != null && Access.chest(worker, data, bread.position(), 1)) food = bread.takeOne();
+                else if (bread != null && data.getLongOr("unreachable", Long.MIN_VALUE) != bread.position().asLong()) return true;
+            }
+        }
+        if (food.isEmpty() && data.contains("plot") && canFetch) {
             if (data.getIntOr("tier", 0) > 0 && data.contains("village")) {
                 var run = new SupplyRun(worker, level, data);
-                if (run.collect(java.util.Map.of(Items.APPLE, 1))) return true;
-                apple = run.askForApple();
+                if (run.collect(java.util.Map.of(Items.APPLE, 1, Items.BREAD, 1))) return true;
+                food = run.askForApple();
             } else {
                 var slot = new PersonalStorage(level, worker).find(HouseSites.stores(data), Items.APPLE);
                 if (slot != null) {
                     if (!Access.chest(worker, data, slot.position(), 1)) return true;
-                    apple = slot.takeOne();
+                    food = slot.takeOne();
                 }
             }
         }
-        if (apple.isEmpty()) return false;
+        if (food.isEmpty()) return false;
         worker.getNavigation().stop();
-        worker.setItemInHand(InteractionHand.MAIN_HAND, apple);
+        worker.setItemInHand(InteractionHand.MAIN_HAND, food);
         worker.startUsingItem(InteractionHand.MAIN_HAND);
         data.putLong("eating", now + 20);
         return true;

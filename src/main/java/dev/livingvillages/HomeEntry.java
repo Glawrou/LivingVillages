@@ -1,7 +1,6 @@
 package dev.livingvillages;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -21,27 +20,49 @@ final class HomeEntry {
                 || level.getBlockState(feet).is(net.minecraft.world.level.block.Blocks.LADDER));
     }
 
+    static boolean indoors(ServerLevel level, CompoundTag data, BlockPos feet) {
+        var origin = PlotLayout.of(data).origin();
+        if (Trade.of(data) == null) return indoors(level, origin, feet);
+        var plan = Blueprint.current(data);
+        var inside = plan.entry().relative(plan.front().getOpposite());
+        var offset = feet.subtract(origin);
+        return level.isLoaded(feet) && !level.canSeeSky(feet)
+            && (HousePassage.plannedRoom(plan, offset) || inside.equals(offset));
+    }
+
     static boolean arrived(Villager worker, ServerLevel level, CompoundTag data) {
         var origin = PlotLayout.of(data).origin();
-        return indoors(level, origin, worker.blockPosition())
+        return indoors(level, data, worker.blockPosition())
             && !Territory.doorway(origin.offset(Blueprint.current(data).entry())).intersects(worker.getBoundingBox());
     }
 
     static boolean enter(Villager worker, CompoundTag data, BlockPos target, double speed) {
-        boolean fitting = data.contains("building") && data.contains("benchTarget");
-        if (!data.contains("plot") || !fitting && (data.getIntOr("tier", 0) < 1 || data.contains("packed"))
+        return enter(worker, data, data, target, speed);
+    }
+
+    static boolean enter(Villager worker, CompoundTag data, CompoundTag house, BlockPos target, double speed) {
+        return enter(worker, data, house, target, speed, true);
+    }
+
+    static boolean enterAfterTravel(Villager worker, CompoundTag data, BlockPos target, double speed) {
+        return enter(worker, data, data, target, speed, false);
+    }
+
+    private static boolean enter(Villager worker, CompoundTag data, CompoundTag house, BlockPos target, double speed,
+            boolean planTravel) {
+        boolean fitting = house.contains("building") && house.contains("benchTarget");
+        if (!house.contains("plot") || !fitting && (house.getIntOr("tier", 0) < 1 || house.contains("packed"))
             || data.getBooleanOr("replay", false)) return false;
         var level = (ServerLevel)worker.level();
-        var origin = PlotLayout.of(data).origin();
-        var trade = Trade.of(data);
+        var origin = PlotLayout.of(house).origin();
+        var trade = Trade.of(house);
         boolean insideLot = trade == null ? within(target, origin)
             : new TradePlots.Home(origin, trade.width()).overlaps(target.getX(), target.getZ(), target.getX(), target.getZ());
         if (!insideLot || ConstructionSite.closed(worker, level, origin)) return false;
-        var home = fitting ? Blueprint.series(data).at(data.getIntOr("target", 1)) : Blueprint.current(data);
+        var home = fitting ? Blueprint.series(house).at(house.getIntOr("target", 1)) : Blueprint.current(house);
         var doorPos = origin.offset(home.entry());
-        Direction inward = home.rotation().rotate(Direction.SOUTH);
-        var inside = doorPos.relative(inward);
-        var outside = doorPos.relative(inward.getOpposite());
+        var outside = doorPos.relative(home.front());
+        var inside = doorPos.relative(home.front().getOpposite());
         var feet = worker.blockPosition();
         if (feet.equals(inside) && Territory.doorway(doorPos).intersects(worker.getBoundingBox())) {
             // Координаты ног уже в комнате, но спина ещё в проёме. Дойти до центра клетки.
@@ -50,13 +71,13 @@ final class HomeEntry {
             worker.getMoveControl().setWantedPosition(center.x, center.y, center.z, Territory.speed(speed));
             return true;
         }
-        if (feet.equals(inside) || indoors(level, origin, feet)
-            || trade != null && !level.canSeeSky(feet) && inside.distSqr(feet) <= 16) {
+        if (feet.equals(inside) || indoors(level, house, feet)) {
             data.remove("enterUntil");
             data.remove("entryRetry");
             return false;
         }
         if (!level.isLoaded(doorPos) || !level.isLoaded(outside) || !level.isLoaded(inside)) return false;
+        if (planTravel && VillageTravel.advance(worker, level, data, outside, speed)) return true;
         var state = level.getBlockState(doorPos);
         var door = state.getBlock() instanceof DoorBlock block ? block : null;
         if (door == null ? !state.getCollisionShape(level, doorPos).isEmpty() : !door.type().canOpenByHand()) return false;
@@ -88,7 +109,10 @@ final class HomeEntry {
                 data.putLong("entryRetry", now + 20);
                 return false;
             }
-            if (!Territory.around(origin).containsPath(path)) return false;
+            var area = Territory.around(origin);
+            boolean valid = area.contains(feet) ? area.containsPath(path)
+                : area.canEnter(path) && DryRoute.safe(level, path);
+            if (!valid) return false;
             if (!nav.moveTo(path, Territory.speed(speed))) return false;
         }
         Access.arrived(data);

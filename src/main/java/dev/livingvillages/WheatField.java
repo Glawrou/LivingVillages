@@ -1,12 +1,10 @@
 package dev.livingvillages;
 
-import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -14,53 +12,64 @@ import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
-/** Ухаживает за орошаемым полем в одном закреплённом чанке. */
-record WheatField(Villager worker, ServerLevel level, CompoundTag data, BlockPos corner) {
-    private static final int WIDTH = 9;
+/** Ухаживает за одной орошаемой грядкой. */
+record WheatField(Villager worker, ServerLevel level, CompoundTag data, BlockPos corner, CompoundTag progress) {
+    static final int WIDTH = 9;
     private static final int CELLS = WIDTH * WIDTH;
 
     static boolean suitable(ServerLevel level, BlockPos corner) {
-        for (int z = 3; z < 3 + WIDTH; z++) {
-            for (int x = 3; x < 3 + WIDTH; x++) {
+        for (int z = 0; z < WIDTH; z++) {
+            for (int x = 0; x < WIDTH; x++) {
                 var pos = corner.offset(x, 0, z);
+                int delta = Math.abs(Territory.surface(level, pos.getX(), pos.getZ()).getY() - pos.getY());
+                int centerDistance = Math.abs(x - WIDTH / 2) + Math.abs(z - WIDTH / 2);
                 if (!level.isLoaded(pos) || !level.getBlockState(pos).getFluidState().isEmpty()
-                    || Math.abs(Territory.surface(level, pos.getX(), pos.getZ()).getY() - pos.getY()) > 1
+                    || delta > (centerDistance <= 1 ? 0 : 1)
                     || !Groundwork.dirtLike(level.getBlockState(pos.below(2)))) return false;
             }
         }
         return true;
     }
 
-    void advance() {
-        int index = Math.floorMod(data.getIntOr("fieldCell", CELLS / 2), CELLS);
-        var soil = corner.offset(3 + index % WIDTH, -1, 3 + index / WIDTH);
-        var area = Territory.around(corner);
+    boolean advance() {
+        int index = Math.floorMod(progress.getIntOr("cell", CELLS / 2), CELLS);
+        advance(index);
+        return index == CELLS / 2 - 1 && progress.getIntOr("cell", index) == CELLS / 2;
+    }
+
+    private void advance(int index) {
+        var soil = corner.offset(index % WIDTH, -1, index / WIDTH);
+        var center = corner.offset(WIDTH / 2, 0, WIDTH / 2);
+        var area = Territory.around(center);
         var crop = soil.above();
         if (!level.isLoaded(soil)) return;
         if (index == CELLS / 2) {
             if (water(area, soil)) next(index);
             return;
         }
-        if (soil.distManhattan(corner.offset(7, -1, 7)) == 1) {
+        if (soil.distManhattan(center.below()) == 1) {
             next(index);
             return;
         }
         var top = level.getBlockState(crop);
         var ground = level.getBlockState(soil);
         if (top.is(Blocks.WHEAT)) {
-            if (((CropBlock)Blocks.WHEAT).isMaxAge(top) && area.approachBlock(worker, corner, crop)) {
+            if (((CropBlock)Blocks.WHEAT).isMaxAge(top) && Access.reach(worker, data, crop, area, 1)) {
                 Activity.set(data, "harvesting_wheat");
                 var removal = new BlockRemoval(worker, data, crop, top);
-                if (removal.ready("fieldWork", 100, 1000)
-                    && removal.excavate(worker.getInventory(), Block.UPDATE_ALL) == BlockRemoval.Result.REMOVED) next(index);
+                if (removal.ready("fieldWork", Needs.speed(data), 1000)
+                    && removal.collect(worker.getInventory(), Block.getDrops(top, level, crop, null).stream()
+                        .filter(stack -> stack.is(Items.WHEAT)).toList(), Block.UPDATE_ALL) == BlockRemoval.Result.REMOVED)
+                    data.remove("fieldWork");
             } else if (!((CropBlock)Blocks.WHEAT).isMaxAge(top) || data.contains("unreachable")) next(index);
             return;
         }
         if (!top.isAir()) {
-            if (!soil(top) || !level.getBlockState(crop.above()).isAir() || !soil(ground)) next(index);
-            else if (area.approachBlock(worker, corner, crop)) {
+            if (!(soil(top) || Territory.replaceable(level, crop)) || !level.getBlockState(crop.above()).isAir()
+                || !(soil(ground) || ground.is(Blocks.FARMLAND))) next(index);
+            else if (Access.reach(worker, data, crop, area, 1)) {
                 var removal = new BlockRemoval(worker, data, crop, top);
-                if (removal.ready("fieldWork", 100, 1000)
+                if (removal.ready("fieldWork", Needs.speed(data), 1000)
                     && removal.excavate(worker.getInventory(), Block.UPDATE_ALL) == BlockRemoval.Result.REMOVED)
                     data.remove("fieldWork");
             } else if (data.contains("unreachable")) next(index);
@@ -74,43 +83,22 @@ record WheatField(Villager worker, ServerLevel level, CompoundTag data, BlockPos
             next(index);
             return;
         }
-        if (!area.approachBlock(worker, corner, soil)) {
+        if (!Access.reach(worker, data, soil, area, 1)) {
             if (data.contains("unreachable")) next(index);
             return;
         }
         if (!ground.is(Blocks.FARMLAND)) {
+            if (Equipment.HandTool.HOE.rank(worker.getInventory()) < 0) return;
             Activity.set(data, "tilling");
             place(soil, ground, Blocks.FARMLAND.defaultBlockState().setValue(BlockStateProperties.MOISTURE, 7));
             return;
         }
-        var inventory = worker.getInventory();
-        if (inventory.countItem(Items.WHEAT_SEEDS) == 0) starterSeed();
-        var stock = new Stock(inventory);
-        if (!stock.take(Items.WHEAT_SEEDS, 1)) {
-            next(index);
-            return;
-        }
         Activity.set(data, "sowing_wheat");
-        if (stock.commit(() -> place(crop, top, Blocks.WHEAT.defaultBlockState()))) next(index);
-    }
-
-    private void starterSeed() {
-        if (level.getGameTime() < data.getLongOr("fieldSeedAfter", 0)) return;
-        for (int z = 3; z < 3 + WIDTH; z++) {
-            for (int x = 3; x < 3 + WIDTH; x++) {
-                if (level.getBlockState(corner.offset(x, 0, z)).is(Blocks.WHEAT)) {
-                    data.putLong("fieldSeedAfter", level.getGameTime() + 200);
-                    return;
-                }
-            }
-        }
-        var stock = new Stock(worker.getInventory());
-        if (stock.add(List.of(new ItemStack(Items.WHEAT_SEEDS)))) stock.commit();
-        data.putLong("fieldSeedAfter", level.getGameTime() + 200);
+        if (place(crop, top, Blocks.WHEAT.defaultBlockState())) next(index);
     }
 
     private void fill(Territory area, BlockPos pos, BlockState expected, int index) {
-        if (!area.approachBlock(worker, corner, pos)) {
+        if (!Access.reach(worker, data, pos, area, 1)) {
             if (data.contains("unreachable")) next(index);
             return;
         }
@@ -128,7 +116,7 @@ record WheatField(Villager worker, ServerLevel level, CompoundTag data, BlockPos
             var adjacent = pos.relative(face);
             if (!level.getBlockState(adjacent).isFaceSturdy(level, adjacent, face.getOpposite())) return true;
         }
-        return area.approachBlock(worker, corner, pos) ? place(pos, state, Blocks.WATER.defaultBlockState())
+        return Access.reach(worker, data, pos, area, 1) ? place(pos, state, Blocks.WATER.defaultBlockState())
             : data.contains("unreachable");
     }
 
@@ -142,7 +130,7 @@ record WheatField(Villager worker, ServerLevel level, CompoundTag data, BlockPos
     }
 
     private void next(int index) {
-        data.putInt("fieldCell", (index + 1) % CELLS);
+        progress.putInt("cell", (index + 1) % CELLS);
         data.remove("fieldWork");
     }
 }

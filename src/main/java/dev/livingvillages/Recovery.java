@@ -23,7 +23,7 @@ final class Recovery {
         var origin = BlockPos.of(data.getLongOr("plot", data.getLongOr("bench", worker.blockPosition().asLong())));
         boolean housed = data.getIntOr("tier", 0) > 0 && !data.contains("packed") && !data.contains("moving");
         boolean indoors = housed && HomeEntry.arrived(worker, level, data);
-        BlockPos threat = danger(worker, level, origin, indoors);
+        BlockPos threat = danger(worker, level, data, indoors);
         if (threat != null) {
             Resting.wake(worker, data);
             Needs.interruptMeal(worker, level, data);
@@ -47,7 +47,7 @@ final class Recovery {
         }
     }
 
-    private static BlockPos danger(Villager worker, ServerLevel level, BlockPos origin, boolean indoors) {
+    private static BlockPos danger(Villager worker, ServerLevel level, CompoundTag data, boolean indoors) {
         if (indoors) CreeperAvoidance.clear(worker);
         else {
             var creeper = CreeperAvoidance.update(worker, level, false);
@@ -56,7 +56,7 @@ final class Recovery {
         var attacker = worker.getLastHurtByMob();
         return level.getEntitiesOfClass(LivingEntity.class, worker.getBoundingBox().inflate(12),
             e -> e.isAlive() && (e instanceof Enemy || e == attacker)
-                && (!indoors || HomeEntry.indoors(level, origin, e.blockPosition())) && worker.hasLineOfSight(e))
+                && (!indoors || HomeEntry.indoors(level, data, e.blockPosition())) && worker.hasLineOfSight(e))
             .stream().min(Comparator.comparingDouble(e -> worker.distanceToSqr(e)))
             .map(LivingEntity::blockPosition).orElse(null);
     }

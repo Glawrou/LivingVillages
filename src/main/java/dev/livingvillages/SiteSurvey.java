@@ -113,7 +113,8 @@ final class SiteSurvey {
         var lot = Territory.candidate(worker, level, source, cursor);
         if (lot == null) return;
         Check.DENSITY.reached(data);
-        if (!Plots.of(level).villages().lumberjackSite(source, lot)) return;
+        var plots = Plots.of(level);
+        if (!plots.villages().lumberjackSite(source, lot) || !plots.villages().lumberjackFrontage(level, plots, source, lot)) return;
         Check.AVAILABLE.reached(data);
         if (!Plots.of(level).available(worker.getUUID(), lot)) return;
         for (int i = 0; i < count; i++) {
@@ -203,7 +204,8 @@ final class SiteSurvey {
         var plan = inspect(worker, level, source, lot);
         if (plan == null) return false;
         var wood = localWood(level, source, lot);
-        if (!Plots.of(level).villages().lumberjackSite(source, lot)
+        var plots = Plots.of(level);
+        if (!plots.villages().lumberjackSite(source, lot) || !plots.villages().lumberjackFrontage(level, plots, source, lot)
             || !Plots.of(level).available(worker.getUUID(), lot)
             || ForestrySite.scoutTarget(worker, level, lot, source, wood, plan) == null
             || ForestrySite.plantingSpots(worker, level, lot, wood, plan) == 0) return false;

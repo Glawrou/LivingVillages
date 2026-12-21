@@ -1,5 +1,6 @@
 package dev.livingvillages;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -10,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 final class TradePlots {
     private static final int SIZE = 16;
     private final CompoundTag claims;
+    private final CompoundTag fields;
     private final CompoundTag houses;
     private final CompoundTag estates;
     private final CompoundTag projects;
@@ -17,6 +19,8 @@ final class TradePlots {
 
     TradePlots(CompoundTag claims, Runnable changed) {
         this.claims = claims;
+        fields = claims.getCompoundOrEmpty("fields");
+        claims.remove("fields");
         houses = claims.getCompoundOrEmpty("houses");
         claims.remove("houses");
         estates = claims.getCompoundOrEmpty("estates");
@@ -28,6 +32,7 @@ final class TradePlots {
 
     CompoundTag save() {
         var saved = claims.copy();
+        saved.put("fields", fields.copy());
         saved.put("houses", houses.copy());
         saved.put("estates", estates.copy());
         saved.put("projects", projects.copy());
@@ -77,6 +82,7 @@ final class TradePlots {
         projects.remove(order.id().toString());
         houses.remove(order.id().toString());
         claims.remove(order.id().toString());
+        fields.remove(order.id().toString());
         changed.run();
         return true;
     }
@@ -112,7 +118,8 @@ final class TradePlots {
         if (!houses.contains(key)) return;
         var estate = new CompoundTag();
         for (String field : java.util.List.of("plot", "tier", "trade", "rotation", "bench", "assignedBed", "wood",
-                "masonry", "village", "villageColor", "woodenTradeStation", "tradeProject", "quarryRow", "quarryCell", "fieldCell")) {
+                "masonry", "village", "villageColor", "woodenTradeStation", "tradeProject",
+                "quarryRow", "quarryCell", "quarryStairRow", "minerFurnace", "fieldCell", "fieldIndex", "fieldProgress")) {
             if (data.contains(field)) estate.put(field, data.get(field).copy());
         }
         var project = estate.getCompoundOrEmpty("tradeProject");
@@ -156,6 +163,10 @@ final class TradePlots {
             claims.putLong(successor, claims.getLongOr(previous, 0));
             claims.remove(previous);
         }
+        if (fields.contains(previous)) {
+            fields.put(successor, fields.get(previous));
+            fields.remove(previous);
+        }
         if (data.getIntOr("tier", 0) > 0) {
             for (var chest : HouseSites.allStores(data)) PersonalStorage.inherit(level, chest, previous, successor);
             if (readyOnly) LivingVillages.appoint(resident, trade);
@@ -180,25 +191,40 @@ final class TradePlots {
     }
 
     boolean reserveHome(UUID owner, ServerLevel level, Plots plots, Home home) {
-        return reserveHome(owner, level, plots, home, null);
-    }
-
-    boolean reserveHome(UUID owner, ServerLevel level, Plots plots, Home home, BlockPos field) {
         var corner = home.origin();
         var end = corner.offset(home.width() - 1, 0, home.width() - 1);
         if (houses.contains(owner.toString()) || !home.loaded(level)
             || !level.getWorldBorder().isWithinBounds(corner) || !level.getWorldBorder().isWithinBounds(end)
             || intersects(corner.getX(), corner.getZ(), end.getX(), end.getZ())
             || plots.hasHouseIn(corner.getX(), corner.getZ(), end.getX(), end.getZ())
-            || plots.villages().roads().intersects(corner.getX(), corner.getZ(), end.getX(), end.getZ())
-            || field != null && !availableWork(owner, level, plots, field)) return false;
+            || plots.villages().roads().intersects(corner.getX(), corner.getZ(), end.getX(), end.getZ())) return false;
         var tag = new CompoundTag();
         tag.putLong("pos", corner.asLong());
         tag.putInt("width", home.width());
         houses.put(owner.toString(), tag);
-        if (field != null) claims.putLong(owner.toString(), field.asLong());
         changed.run();
         return true;
+    }
+
+    List<BlockPos> fields(UUID owner) {
+        return Arrays.stream(fields.getLongArray(owner.toString()).orElseGet(() -> new long[0]))
+            .mapToObj(BlockPos::of).toList();
+    }
+
+    void saveFields(UUID owner, List<BlockPos> corners) {
+        fields.putLongArray(owner.toString(), corners.stream().mapToLong(BlockPos::asLong).toArray());
+        claims.remove(owner.toString());
+        changed.run();
+    }
+
+    boolean availableField(UUID owner, ServerLevel level, Plots plots, Home field) {
+        var corner = field.origin();
+        var end = corner.offset(field.width() - 1, 0, field.width() - 1);
+        return field.loaded(level) && level.getWorldBorder().isWithinBounds(corner)
+            && level.getWorldBorder().isWithinBounds(end)
+            && !intersects(corner.getX(), corner.getZ(), end.getX(), end.getZ(), owner.toString())
+            && !plots.hasHouseIn(corner.getX(), corner.getZ(), end.getX(), end.getZ())
+            && !plots.villages().roads().intersects(corner.getX(), corner.getZ(), end.getX(), end.getZ());
     }
 
     private BlockPos origin(String owner) {
@@ -210,8 +236,17 @@ final class TradePlots {
     }
 
     boolean intersects(int minX, int minZ, int maxX, int maxZ) {
+        return intersects(minX, minZ, maxX, maxZ, null);
+    }
+
+    private boolean intersects(int minX, int minZ, int maxX, int maxZ, String ignoredClaim) {
         for (String id : claims.keySet()) {
-            if (new Home(origin(id), SIZE).overlaps(minX, minZ, maxX, maxZ)) return true;
+            if (!id.equals(ignoredClaim) && new Home(origin(id), SIZE).overlaps(minX, minZ, maxX, maxZ)) return true;
+        }
+        for (String id : fields.keySet()) {
+            for (long pos : fields.getLongArray(id).orElseThrow()) {
+                if (WheatFields.enclosure(BlockPos.of(pos)).overlaps(minX, minZ, maxX, maxZ)) return true;
+            }
         }
         for (String id : houses.keySet()) {
             var tag = houses.getCompoundOrEmpty(id);
@@ -229,10 +264,7 @@ final class TradePlots {
         if (clearingOwner == null) return !covers(pos);
         var owner = houseOwner(pos);
         if (owner != null) return owner.equals(clearingOwner);
-        for (String id : claims.keySet()) {
-            if (new Home(origin(id), SIZE).overlaps(pos.getX(), pos.getZ(), pos.getX(), pos.getZ())) return false;
-        }
-        return true;
+        return !covers(pos);
     }
 
     UUID houseOwner(BlockPos pos) {

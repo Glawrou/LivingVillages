@@ -41,9 +41,10 @@ record Archer(Villager resident, ServerLevel level, CompoundTag data) {
         }
         if (!sleeping && resident.getPose() == Pose.SLEEPING) Resting.wake(resident, data);
         if (Needs.tick(resident, level, data, sleeping, elapsed >= 2 * SHIFT)) {
-            Activity.set(data, "eating");
+            if (data.contains("eating")) Activity.set(data, "eating");
             return;
         }
+        if (!sleeping && !onPost && SupplyVisits.escort(resident, level, data)) return;
         if (ConstructionSite.closed(resident, level, PlotLayout.of(data).origin())) {
             if (elapsed < SHIFT) {
                 if (!duty.attend(SHIFT - elapsed)) patrol();
