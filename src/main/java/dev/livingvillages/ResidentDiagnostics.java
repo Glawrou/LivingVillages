@@ -104,7 +104,7 @@ final class ResidentDiagnostics {
         long now = level.getGameTime();
         var nav = worker.getNavigation();
         long target = !nav.isDone() && nav.getTargetPos() != null ? nav.getTargetPos().asLong() : NO_POSITION;
-        var state = new ActivityState(profession(worker), Activity.action(data), data.getStringOr("blocked", ""),
+        var state = new ActivityState(profession(worker), Activity.displayAction(data), data.getStringOr("blocked", ""),
             data.getLongOr("unreachable", NO_POSITION), target, assigned == null ? "" : order);
         var progress = new Progress(worker.blockPosition(), data.getIntOr("cut", 0), data.getIntOr("quarryRow", 0),
             data.getIntOr("quarryCell", 0), data.getIntOr("craft", 0), data.getIntOr("building", 0),
@@ -135,7 +135,8 @@ final class ResidentDiagnostics {
         var key = new IssueKey(area, target.immutable());
         var previous = seen.issues.get(key);
         long now = level.getGameTime();
-        if (previous != null && previous.reason.equals(reason) && Objects.equals(previous.detail, detail)
+        if (previous != null && previous.reason.equals(reason)
+            && (reason.equals("missing_materials") || Objects.equals(previous.detail, detail))
             && now - previous.reported < REPEAT_TICKS) return;
         if (previous == null && seen.issues.size() >= ISSUE_LIMIT) seen.issues.remove(seen.issues.keySet().iterator().next());
         seen.issues.put(key, new Issue(reason, detail, now));
@@ -241,7 +242,7 @@ final class ResidentDiagnostics {
 
     private static boolean working(ActivityState state, CompoundTag data) {
         switch (state.action) {
-            case "sleeping", "resting", "relaxing", "listening", "eating", "recovering", "greeting" -> { return false; }
+            case "sleeping", "resting", "relaxing", "listening", "eating", "recovering", "greeting", "waiting_materials" -> { return false; }
         }
         if (!state.order.isEmpty()) return true;
         if (!state.blocked.isEmpty() || state.unreachable != NO_POSITION || state.target != NO_POSITION) return true;

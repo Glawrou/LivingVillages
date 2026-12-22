@@ -33,7 +33,7 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 final class ResidentVoiceClient {
     private static final org.slf4j.Logger LOG = LogUtils.getLogger();
     private static final UUID NO_SESSION = new UUID(0, 0);
-    private static final long SILENCE = Duration.ofSeconds(30).toNanos();
+    private static final long SILENCE = ResidentVoiceTarget.SILENCE_NANOS;
     private static final long HANDSHAKE_TIMEOUT = Duration.ofSeconds(4).toNanos();
     private static final long OPEN_RETRY_DELAY = Duration.ofMillis(250).toNanos();
     private static final long REPLY_TIMEOUT = Duration.ofSeconds(20).toNanos();
@@ -161,7 +161,6 @@ final class ResidentVoiceClient {
                 && (rejected == null || System.nanoTime() - nextOpen >= 0)) open(target);
             return;
         }
-        double distance = game.player.distanceToSqr(active.recipient);
         if (active.microphone != null && active.microphone.failed()) {
             report(SpeechEvent.MICROPHONE_FAILED, active.id, 0);
             blocked = active.resident;
@@ -169,8 +168,8 @@ final class ResidentVoiceClient {
             status = "microphone_error";
             return;
         }
-        signalSpeech(distance);
-        capture(distance);
+        signalSpeech();
+        capture();
         if (active.phase == Phase.LISTENING) {
             listen();
         } else if (System.nanoTime() - active.deadline >= 0) {
@@ -211,7 +210,7 @@ final class ResidentVoiceClient {
         ClientPacketDistributor.sendToServer(new ResidentVoicePackets.Conversation(active.id, active.resident, true));
     }
 
-    private void capture(double distanceSquared) {
+    private void capture() {
         if (active.microphone == null) return;
         var phrase = active.microphone.takePhrase();
         if (phrase == null) return;
@@ -219,8 +218,7 @@ final class ResidentVoiceClient {
             report(SpeechEvent.CAPTURE_DROPPED, active.id, 0);
             return;
         }
-        if (distanceSquared > phrase.volume().rangeSquared()
-            || active.phase == Phase.LISTENING && phrase.startedAt() - active.deadline >= 0) return;
+        if (active.phase == Phase.LISTENING && phrase.startedAt() - active.deadline >= 0) return;
         var captured = new Captured(++active.lastCapture, phrase);
         active.captured.addLast(captured);
         ClientPacketDistributor.sendToServer(new ResidentVoicePackets.PhraseEnd(active.id, captured.number(), phrase.volume().ordinal()));
@@ -244,14 +242,14 @@ final class ResidentVoiceClient {
         active.transcript = whisper.recognize(phrase.pcm());
     }
 
-    private void signalSpeech(double distanceSquared) {
+    private void signalSpeech() {
         if (active.microphone == null) return;
         long now = System.nanoTime();
         if (now < active.nextSpeech) return;
         if (active.phase == Phase.LISTENING && now - active.deadline >= 0
             && !active.microphone.hasSpeechBefore(active.deadline)) return;
         var volume = active.microphone.speechVolume();
-        if (volume != null && distanceSquared <= volume.rangeSquared()) {
+        if (volume != null) {
             active.nextSpeech = now + SPEECH_INTERVAL;
             if (active.phase == Phase.LISTENING) active.deadline = now + SILENCE;
             ClientPacketDistributor.sendToServer(new ResidentVoicePackets.Speech(active.id, volume.ordinal()));
@@ -278,7 +276,8 @@ final class ResidentVoiceClient {
         for (int start = iterator.first(), end = iterator.next(); end != BreakIterator.DONE && active.sentences.size() < MAX_SENTENCES;
              start = end, end = iterator.next()) {
             var sentence = text.substring(start, end).strip();
-            if (!sentence.isBlank() && !(sentence.startsWith("[") && sentence.endsWith("]"))) active.sentences.addLast(sentence);
+            if (!sentence.isBlank() && !(sentence.startsWith("[") && sentence.endsWith("]"))
+                && !sentence.equalsIgnoreCase(active.sentences.peekLast())) active.sentences.addLast(sentence);
         }
         if (active.sentences.isEmpty()) report(SpeechEvent.EMPTY_TRANSCRIPT, active.id, active.recognizing);
         sendNextSentence();

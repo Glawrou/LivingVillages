@@ -43,6 +43,7 @@ record ResidentVoiceCommand(Action action, boolean speaker, long ticks, Identifi
     private static final Pattern SIZE = Pattern.compile("^(?:размером |size )?" + SIDE + "\\s*(?:[xх×]|by|на|по)\\s*"
         + SIDE + "\\s*(?:(?:[xх×]|by|на|по)\\s*" + SIDE + ")?(?:\\s+(?:blocks?|блок[аов]*))?$");
     private static final Pattern ITEM = Pattern.compile("^(?:возьми в руку|возьми|hold|take in your hand|take out|take|equip) (.+)$");
+    private static final Pattern SHOW_ITEM = Pattern.compile("^(?:покажи(?: мне)?|show me) (?:the |an? )?(яблоко|хлеб|факел|apple|bread|torch)$");
     private static final Pattern PLACE = Pattern.compile("^(?:поставь|положи|place|put) (.+)$");
     private static final Pattern BREAK_TYPE = Pattern.compile("^(?:сломай|разбей|разрушь|break|destroy) (?:(?:ближайший|ближайшую|ближайшее|the nearest|nearest) )?(.+)$");
     private static final Pattern INDICATED = Pattern.compile("^(look at|walk to|go to|follow|protect|guard|attack|guide me to|lead me to|посмотри на|подойди к|следуй за|защити|защищай|охраняй|атакуй|отведи меня к|проводи меня к) (?:this|that|этот|эта|это|эту|этого|этой|этому|этим) [\\p{L} -]+$");
@@ -72,7 +73,7 @@ record ResidentVoiceCommand(Action action, boolean speaker, long ticks, Identifi
             case "disagree", "shake your head", "откажись", "покачай головой" -> simple(Action.DISAGREE, false, ticks);
             case "show anger", "get angry", "be angry", "разозлись", "покажи злость" -> simple(Action.ANGER, false, ticks);
             case "show joy", "be happy", "rejoice", "порадуйся", "покажи радость", "обрадуйся" -> simple(Action.JOY, false, ticks);
-            case "break this block", "break that block", "cut this block", "cut down this block", "chop this block", "chop down this block", "сломай этот блок", "сруби этот блок", "разбей этот блок" -> simple(Action.BREAK, false, ticks);
+            case "break this block", "break that block", "destroy this block", "cut this block", "cut down this block", "chop this block", "chop down this block", "сломай этот блок", "разломай этот блок", "разрушь этот блок", "сруби этот блок", "разбей этот блок" -> simple(Action.BREAK, false, ticks);
             case "pick up items", "pick up the items", "pick up nearby items", "pick up the items from the ground", "pick up the items off the ground", "collect the items", "collect items from the ground", "подбери предметы", "собери предметы", "подбери предметы с земли", "собери предметы с земли" -> simple(Action.PICKUP, false, ticks);
             case "cut down this tree", "cut down that tree", "cut this tree", "chop down this tree", "chop this tree", "fell this tree", "сруби это дерево", "спили это дерево" -> simple(Action.FELL, false, ticks);
             case "return to work", "get back to work", "go back to work", "resume your work", "stop following me", "cancel the order", "вернись к работе", "возвращайся к работе", "продолжай работу", "отмени поручение", "отмени команду", "перестань идти за мной" -> simple(Action.RETURN, false, ticks);
@@ -102,6 +103,8 @@ record ResidentVoiceCommand(Action action, boolean speaker, long ticks, Identifi
 
         var hold = ITEM.matcher(phrase);
         if (hold.matches()) return withItem(Action.HOLD, hold.group(1));
+        var showItem = SHOW_ITEM.matcher(phrase);
+        if (showItem.matches()) return withItem(Action.HOLD, showItem.group(1));
         var place = PLACE.matcher(phrase);
         if (place.matches()) return withItem(Action.PLACE, place.group(1));
         var destroy = BREAK_TYPE.matcher(phrase);

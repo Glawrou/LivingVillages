@@ -34,13 +34,14 @@ final class ResidentVoiceConversations {
     private static final Map<ServerPlayer, EnumMap<SpeechEvent, Long>> CLIENT_DIAGNOSTICS = new WeakHashMap<>();
     private static final int MAX_CONTEXTS = 8;
     private static final long MIN_REQUEST_INTERVAL = Duration.ofMillis(450).toNanos();
-    private static final long SILENCE = Duration.ofSeconds(30).toNanos();
+    private static final long SILENCE = ResidentVoiceTarget.SILENCE_NANOS;
+    private static final long TRANSCRIPT_TIMEOUT = Duration.ofSeconds(25).toNanos();
     private static final long MODEL_TIMEOUT = Duration.ofSeconds(15).toNanos();
     private static ResidentFunctionGemma model;
     private static ResidentVoiceConfig.Model configuration;
     private static Readiness journalModelStatus;
 
-    private record Pending(int sequence, ResidentVoicePackets.Volume volume, long deadline,
+    private record Pending(int sequence, long deadline,
                            ResidentFunctionGemma model, Future<ResidentFunctionGemma.Decision> decision, ResidentGaze.Context gaze) {}
     private record Mark(ResidentVoicePackets.Volume volume, ResidentVoiceContext context) {}
     private record Response(int sequence, long gestureEndsAt) {}
@@ -121,7 +122,7 @@ final class ResidentVoiceConversations {
         long now = System.nanoTime();
         var mark = state.marks.get(packet.phrase());
         var resident = target(player, state);
-        String reason = rejection(player, state, packet, resident, mark, now);
+        String reason = rejection(state, packet, resident, mark, now);
         if (reason != null) {
             if (now >= state.nextRejectionJournal && ResidentDiagnostics.enabled(state.level)) {
                 state.nextRejectionJournal = now + Duration.ofSeconds(1).toNanos();
@@ -143,10 +144,11 @@ final class ResidentVoiceConversations {
             reply(player, state.id, packet.sequence(), false, 0);
             return;
         }
-        state.pending = new Pending(packet.sequence(), mark.volume, now + MODEL_TIMEOUT, model, decision, mark.context.gaze());
+        state.pending = new Pending(packet.sequence(), now + MODEL_TIMEOUT, model, decision, mark.context.gaze());
+        state.expiresAt = now + MODEL_TIMEOUT + SILENCE;
     }
 
-    private static String rejection(ServerPlayer player, Conversation state, ResidentVoicePackets.Line packet,
+    private static String rejection(Conversation state, ResidentVoicePackets.Line packet,
                                     Villager resident, Mark mark, long now) {
         if (resident == null) return "resident_unavailable";
         if (state.pending != null || state.response != null) return "previous_reply_pending";
@@ -154,7 +156,6 @@ final class ResidentVoiceConversations {
         if (now < state.nextRequest) return "rate_limit";
         if (mark == null) return "capture_not_accepted";
         if (packet.volume() != mark.volume.ordinal() || packet.text().isBlank()) return "invalid_line";
-        if (player.distanceToSqr(resident) > mark.volume.rangeSquared()) return "outside_voice_range";
         return null;
     }
 
@@ -166,11 +167,11 @@ final class ResidentVoiceConversations {
         var resident = target(player, state);
         var volume = volumes[packet.volume()];
         long now = System.nanoTime();
-        if (resident == null || player.distanceToSqr(resident) > volume.rangeSquared()) {
+        if (resident == null) {
             if (now >= state.nextRejectionJournal && ResidentDiagnostics.enabled(state.level)) {
                 state.nextRejectionJournal = now + Duration.ofSeconds(1).toNanos();
                 ResidentDiagnostics.speech(player, resident, state.id, packet.phrase(), Severity.WARNING,
-                    "phrase_rejected", "volume=" + volume + " | reason=" + (resident == null ? "resident_unavailable" : "outside_voice_range"));
+                    "phrase_rejected", "volume=" + volume + " | reason=resident_unavailable");
             }
             return;
         }
@@ -182,7 +183,7 @@ final class ResidentVoiceConversations {
         if (state.marks.size() >= MAX_CONTEXTS) state.marks.remove(state.marks.keySet().iterator().next());
         state.marks.put(packet.phrase(), new Mark(volume, context));
         state.lastPhrase = packet.phrase();
-        state.expiresAt = now + SILENCE;
+        state.expiresAt = Math.max(state.expiresAt, now + TRANSCRIPT_TIMEOUT);
         if (now >= state.nextCaptureJournal && ResidentDiagnostics.enabled(state.level)) {
             state.nextCaptureJournal = now + Duration.ofMillis(250).toNanos();
             ResidentDiagnostics.speech(player, resident, state.id, packet.phrase(), Severity.INFO,
@@ -227,8 +228,8 @@ final class ResidentVoiceConversations {
         var volumes = ResidentVoicePackets.Volume.values();
         if (packet.volume() < 0 || packet.volume() >= volumes.length) return;
         var resident = target(player, state);
-        if (resident != null && player.distanceToSqr(resident) <= volumes[packet.volume()].rangeSquared()) {
-            state.expiresAt = now + SILENCE;
+        if (resident != null) {
+            state.expiresAt = Math.max(state.expiresAt, now + SILENCE);
         }
     }
 
@@ -236,7 +237,7 @@ final class ResidentVoiceConversations {
         var player = SPEAKERS.get(worker.getUUID());
         var state = player == null ? null : ACTIVE.get(player);
         return state != null && state.level == level && player.level() == level && player.isAlive()
-            && !worker.isSleeping() && !worker.isTrading() && ResidentVoiceConfig.serverEnabled()
+            && ResidentVoiceTarget.available(player, worker) && ResidentVoiceConfig.serverEnabled()
             && !ResidentOrders.active(worker) && System.nanoTime() < state.expiresAt ? player : null;
     }
 
@@ -279,11 +280,10 @@ final class ResidentVoiceConversations {
 
     private static void finish(ServerPlayer player, Conversation state, Villager resident) {
         var pending = state.pending;
-        if (pending.model != model || System.nanoTime() >= pending.deadline
-            || player.distanceToSqr(resident) > pending.volume.rangeSquared()) {
+        if (pending.model != model || System.nanoTime() >= pending.deadline) {
             pending.model.cancel(pending.decision);
             state.pending = null;
-            String reason = pending.model != model ? "model_changed" : System.nanoTime() >= pending.deadline ? "model_timeout" : "outside_voice_range";
+            String reason = pending.model != model ? "model_changed" : "model_timeout";
             ResidentDiagnostics.voice(resident, state.level, state.id, pending.sequence, "none", reason, Severity.WARNING, "");
             reply(player, state.id, pending.sequence, false, 0);
             return;

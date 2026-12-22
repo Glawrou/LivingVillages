@@ -50,20 +50,17 @@ public final class ResidentVoicePackets {
         public Type<ModelStatus> type() { return ID; }
     }
 
-    /** Уровни слышимости речи и их включительные границы в блоках. */
+    /** Уровни громкости распознанной речи для диагностики. */
     public enum Volume {
         /** Шёпот. */
-        WHISPER(1),
+        WHISPER,
         /** Обычная речь. */
-        NORMAL(4),
+        NORMAL,
         /** Крик. */
-        SHOUT(10);
-
-        private final int range;
-        Volume(int range) { this.range = range; }
+        SHOUT;
 
         /** @return квадрат максимальной дистанции слышимости в блоках */
-        public int rangeSquared() { return range * range; }
+        public int rangeSquared() { return ResidentVoiceTarget.LISTEN_DISTANCE_SQUARED; }
     }
 
     /** Открытие или закрытие сессии с выбранным жителем. */

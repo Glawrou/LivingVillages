@@ -145,12 +145,13 @@ final class DebugOverlay {
             for (String key : new String[]{"bench", "sleep"}) {
                 if (data.contains(key)) mark(BlockPos.of(data.getLongOr(key, 0)), style, color, key.equals("bench") ? "Workstation" : "Sleeping spot");
             }
-            for (long store : data.getLongArray("stores").orElseGet(() -> new long[0])) mark(BlockPos.of(store), style, color, data.contains("boxes") ? "Temporary chest" : "Personal chest");
+            String chest = (data.contains("boxes") ? "Temporary chest" : "Personal chest") + " / " + v.getName().getString();
+            for (long store : data.getLongArray("stores").orElseGet(() -> new long[0])) mark(BlockPos.of(store), style, color, chest);
             String task = ResidentPresentation.activity(data).replace('_' , ' ');
             String why = data.getStringOr("blocked", "").replace('_', ' ');
             if (!why.isEmpty() && (task.equals("resting") || task.equals("building") || task.equals("moving")
                 || task.equals("collecting") || task.equals("dismantling") || task.equals("waiting storage") || task.equals("searching") || task.equals("grading") || task.equals("carrying chest")
-                || task.equals("waiting dirt") || task.equals("finding dirt")
+                || task.equals("waiting dirt") || task.equals("waiting materials") || task.equals("finding dirt")
                 || why.equals("no path"))) task += " / " + why;
             Gizmos.billboardText(Character.toUpperCase(task.charAt(0)) + task.substring(1),
                 new Vec3(pos.x, box.maxY + .28, pos.z), net.minecraft.gizmos.TextGizmo.Style.forColorAndCentered(color).withScale(.24f))

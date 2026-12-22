@@ -21,7 +21,7 @@ final class ResidentVoiceDebug {
                     source.sendFailure(Component.literal("Resident voice interactions are disabled on this server"));
                     return 0;
                 }
-                var resident = ResidentVoiceTarget.lookingAt(source.getPlayerOrException());
+                var resident = ResidentVoiceTarget.inspecting(source.getPlayerOrException());
                 if (resident == null) {
                     source.sendFailure(Component.literal("Look at an available Living Villages resident within 10 blocks"));
                     return 0;

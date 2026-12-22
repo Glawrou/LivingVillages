@@ -31,7 +31,7 @@ final class VillageReputationCommand {
     private static int show(CommandSourceStack source, ServerPlayer player, VillageReputation.Rating requested)
             throws CommandSyntaxException {
         var sender = source.getPlayerOrException();
-        var resident = ResidentVoiceTarget.lookingAt(sender);
+        var resident = ResidentVoiceTarget.inspecting(sender);
         if (resident == null) {
             source.sendFailure(Component.translatable("commands.livingvillages.reputation.no_resident"));
             return 0;

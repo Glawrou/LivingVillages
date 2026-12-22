@@ -51,7 +51,7 @@ final class LocalWhisper implements AutoCloseable {
         String route = "/" + UUID.randomUUID();
         try {
             var uri = process.start(input.executable(), input.model(), route, List.of("--request-path", route,
-                "--language", input.language(), "--translate", "--threads", "2", "--no-gpu"));
+                "--language", input.language(), "--suppress-nst", "--threads", "2", "--no-gpu"));
             recognize(uri, new byte[ResidentAudioInput.SAMPLE_RATE * Short.BYTES]);
             return uri;
         } catch (InterruptedException cancelled) {

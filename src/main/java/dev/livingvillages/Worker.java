@@ -9,6 +9,7 @@ import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.player.Player;
 
 /** Связывает серверные задачи профессий с обычным жителем и его сохранением. */
+@net.neoforged.fml.common.EventBusSubscriber(modid = "livingvillages")
 public final class Worker {
     private Worker() {}
 
@@ -192,6 +193,7 @@ public final class Worker {
      * @param player нажавший на жителя игрок
      */
     public static void greet(Villager worker, ServerLevel level, Player player) {
+        if (ResidentVoiceTarget.asleep(worker)) return;
         worker.getNavigation().stop();
         CompoundTag data = state(worker, level);
         data.putInt("visitor", player.getId());
@@ -211,11 +213,18 @@ public final class Worker {
     }
 
     static boolean greeting(Villager worker, ServerLevel level, CompoundTag data) {
-        if (data.getLongOr("resume", 0) <= level.getGameTime()
+        if (ResidentVoiceTarget.asleep(worker) || data.getLongOr("resume", 0) <= level.getGameTime()
             || !(level.getEntity(data.getIntOr("visitor", -1)) instanceof Player player)) return false;
         Activity.set(data, "greeting");
         worker.getLookControl().setLookAt(player, 30, 30);
         return true;
+    }
+
+    @net.neoforged.bus.api.SubscribeEvent
+    static void wakeAfterHit(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post event) {
+        if (event.getEntity() instanceof Villager worker && worker.level() instanceof ServerLevel level
+            && matches(worker) && ResidentVoiceTarget.asleep(worker) && event.getSource().getEntity() instanceof Player
+            && event.getHealthDamage() > 0 && worker.isAlive()) Resting.wake(worker, state(worker, level));
     }
 
     static boolean dangerOrMeal(Villager worker, ServerLevel level, CompoundTag data, Plots plots) {

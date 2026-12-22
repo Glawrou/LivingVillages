@@ -24,6 +24,7 @@ final class Scenarios {
             case "catalog", "supply" -> new CatalogTest(helper).run(scenario.equals("supply"));
             case "absence" -> new AbsenceTest(helper).run();
             case "daily" -> DailyTest.run(helper);
+            case "voice" -> ResidentVoiceTest.run(helper);
             case "capacity" -> capacity(helper);
             case "terrain" -> terrain(helper);
             case "profile" -> measure(helper, new ArrayList<>(), 1);

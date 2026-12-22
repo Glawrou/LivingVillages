@@ -4,12 +4,12 @@ Living Villages is an experimental Minecraft Java Edition mod. Villagers harvest
 
 ## Project status
 
-Version 0.4.0-rc.11 targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `.\gradlew.bat jar` on Windows or `./gradlew jar` on Linux to build the mod. Add `--offline` once dependencies are cached. See the [checks](docs/TESTING.md) for test commands and coverage. The server profiler includes a `livingvillages` section.
+Version 0.4.0-rc.13 targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `.\gradlew.bat jar` on Windows or `./gradlew jar` on Linux to build the mod. Add `--offline` once dependencies are cached. See the [checks](docs/TESTING.md) for test commands and coverage. The server profiler includes a `livingvillages` section.
 
 ## Installation
 
 1. Install Java 25 and NeoForge 26.3.0.88 for Minecraft 26.3.
-2. Replace any older Living Villages JAR with `build/libs/livingvillages-0.4.0-rc.11.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
+2. Replace any older Living Villages JAR with `build/libs/livingvillages-0.4.0-rc.13.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
 3. Start a test world. Place a lumberjack's chopping block near an unemployed adult villager in a flat area with oak trees. Leave space for the plot and its entrance. Wait for work hours.
 4. The worker makes a wooden axe for levels 1–3. Put a stone axe in the personal chest for level 4, a copper axe for level 7, an iron axe for level 10 and a diamond axe for level 13. A better axe works at any level. Use new, unnamed and unenchanted axes.
 5. Supply a straw bed for level 2 and torches for level 3. See the [house supplies](docs/BLUEPRINTS.md#lumberjack-supplies) for later levels. Shears help gather leaves. The last lumberjack house is level 16.
@@ -72,8 +72,8 @@ Lumberjacks and archers retreat at half health or below. They resume their dutie
 Voice conversations require Simple Voice Chat on the player’s client and permission from the server. The feature is off by default. Install suitable local builds of [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on the client and [llama.cpp](https://github.com/ggml-org/llama.cpp) on the server, including any libraries required by the builds. Single-player uses both on the same machine.
 
 1. Start Minecraft once to create the config files. On the server, set `enabled = true` in `config/livingvillages-voice-server.toml`. In `config/livingvillages-voice-model.toml`, set `llamaExecutable` to the `llama-server` binary and `functionModel` to a FunctionGemma GGUF with its tool-calling chat template. Restart the server or reopen the single-player world after editing the server config.
-2. On the client, open **Mods → Living Villages → Config → Microphone and recognition**. Set the `whisper-server` binary and a multilingual Whisper model such as `ggml-tiny.bin`. Use **Next input** to cycle through capture devices, or leave the microphone field blank to use the system input. Choose a language such as `en` or `ru`, or use `auto`. Save the settings and turn on resident conversations.
-3. Look at an available resident and wait for the microphone indicator. Ask “Do you have food?”, “What kind?” and “Can you give me one?”. The resident responds with gestures, sounds or an action. They face you and pause their regular work until they are out of range, their line of sight is blocked or you stay silent for 30 seconds. The microphone keeps listening while the previous sentence is being processed. Whisper, normal voice and shout reach up to 1, 4 and 10 blocks respectively. Use the dBFS readout to tune the three thresholds for your microphone.
+2. On the client, open **Mods → Living Villages → Config → Microphone and recognition**. Set the `whisper-server` binary and a multilingual Whisper model such as `ggml-base.bin`. Use **Next input** to cycle through capture devices, or leave the microphone field blank to use the system input. Choose `ru` for Russian or `en` for English. Use `auto` to let Whisper detect the language. Save the settings and turn on resident conversations.
+3. Look at an awake resident within three blocks and wait for the microphone indicator. Ask “Do you have food?”, “What kind?” and “Can you give me one?”. The resident responds with gestures, sounds or an action. They face you and pause their regular work while they can see you and are within range. After ten seconds of silence they resume work. The microphone keeps listening while the previous sentence is being processed. Use the dBFS readout to tune the speech threshold for your microphone.
 
 Look steadily at a block, item or entity for at least one second, then turn to the resident and speak. You can also point at a block during a conversation. When a command refers to another resident, select that resident before opening the conversation with the one who should act. The server remembers recent gaze targets for 30 seconds and provides the last eligible target and your armor points to the model.
 
@@ -113,7 +113,7 @@ The current UTF-8 text file is `<world save>/logs/livingvillages/residents.txt`.
 
 Voice entries share a `session=` ID. Match `phrase=` between `phrase_captured` and `voice_input`, then `line=` between `voice_input` and `voice_result`. Dedicated servers receive client speech diagnostics from clients with the updated mod. Technical details of local microphone and Whisper exceptions appear in the client's `logs/latest.log`.
 
-Enable **Log recognized speech** in the same menu to include the exact recognized text sent to the resident, which may be translated into English. For a dedicated server, set `recordVoiceText = true` in `livingvillages-diagnostics.toml`. This option is off by default and applies while the world log is enabled. The mod writes no microphone audio to the journal.
+Enable **Log recognized speech** in the same menu to include the exact text that Whisper transcribed in the spoken language. For a dedicated server, set `recordVoiceText = true` in `livingvillages-diagnostics.toml`. This option is off by default and applies while the world log is enabled. The mod writes no microphone audio to the journal.
 
 To file a report, enable logging before reproducing the issue and send `residents.txt` together with `residents.1.txt` if the relevant time spans a rotation. Disable the setting after the reproduction to stop recording. The writer runs in the background and keeps at most five files of 2 MiB each. Existing files can be sent after logging is turned off.
 

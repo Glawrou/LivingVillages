@@ -150,6 +150,7 @@
   "livingvillages.action.searching": "Ищет участок",
   "livingvillages.action.finding_dirt": "Ищет землю",
   "livingvillages.action.waiting_dirt": "Ждёт землю",
+  "livingvillages.action.waiting_materials": "Ждёт материалы",
   "livingvillages.action.grading": "Выравнивает участок",
   "livingvillages.action.sleeping": "Спит",
   "livingvillages.action.walking": "Гуляет",

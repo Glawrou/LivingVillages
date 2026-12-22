@@ -12,9 +12,9 @@ final class ResidentMicrophone implements AutoCloseable {
     private static final org.slf4j.Logger LOG = LogUtils.getLogger();
     private static final int FRAME_BYTES = ResidentAudioInput.FRAME_BYTES;
     private static final int MAX_FRAMES = 400;
-    private static final int END_SILENCE_FRAMES = 24;
-    private static final int MIN_SPEECH_FRAMES = 6;
-    private static final int PRE_ROLL_FRAMES = 5;
+    private static final int END_SILENCE_FRAMES = 30;
+    private static final int MIN_SPEECH_FRAMES = 4;
+    private static final int PRE_ROLL_FRAMES = 12;
 
     record Phrase(byte[] pcm, Volume volume, long startedAt, long endedAt) {}
 
@@ -133,7 +133,7 @@ final class ResidentMicrophone implements AutoCloseable {
             if (spoken >= MIN_SPEECH_FRAMES) {
                 double mean = sumDb / spoken;
                 if (phrases.remainingCapacity() > 0) {
-                    phrases.offer(new Phrase(pcm.toByteArray(), classify(mean), speechStartedAt, lastSpeech));
+                    phrases.offer(new Phrase(amplify(pcm.toByteArray(), mean), classify(mean), speechStartedAt, lastSpeech));
                 }
             }
             speechStartedAt = 0;
@@ -142,5 +142,17 @@ final class ResidentMicrophone implements AutoCloseable {
             sumDb = 0;
             pcm.reset();
         }
+    }
+
+    private static byte[] amplify(byte[] audio, double meanDb) {
+        double gain = Math.clamp(Math.pow(10, (-22 - meanDb) / 20), 1, 4);
+        if (gain == 1) return audio;
+        for (int i = 0; i < audio.length; i += 2) {
+            int sample = (short)((audio[i] & 0xff) | audio[i + 1] << 8);
+            int scaled = (int)Math.clamp(Math.round(sample * gain), Short.MIN_VALUE, Short.MAX_VALUE);
+            audio[i] = (byte)scaled;
+            audio[i + 1] = (byte)(scaled >> 8);
+        }
+        return audio;
     }
 }

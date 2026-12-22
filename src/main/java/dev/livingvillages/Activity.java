@@ -28,14 +28,21 @@ final class Activity {
         return data.getStringOr("activity", "idle");
     }
 
+    static String displayAction(CompoundTag data) {
+        String current = action(data);
+        return current.equals("idle") && data.getStringOr("blocked", "").startsWith("missing ") ? "waiting_materials" : current;
+    }
+
     static void publish(Villager worker, CompoundTag data) {
         var previous = view(worker);
-        if (action(previous).equals(action(data)) && worker.tickCount % 10 != 0) return;
+        String current = displayAction(data);
+        if (action(previous).equals(current) && worker.tickCount % 10 != 0) return;
         var next = new CompoundTag();
         for (String key : new String[]{"activity", "plot", "rotation", "bench", "tier", "wood", "sleep", "facing", "packed", "boxes", "blocked", "villageColor", "trade", "masonry"}) {
             if (data.contains(key)) next.put(key, data.get(key).copy());
         }
         Blueprint.copyCatalog(data, next);
+        set(next, current);
         if (data.contains("carryingBench")) next.remove("bench");
         if (data.contains("plot")) {
             if (data.contains("yardCargo")) next.putLongArray("stores", new long[0]);
@@ -43,7 +50,11 @@ final class Activity {
                 long[] boxes = new long[TemporaryStorage.count(data)];
                 for (int i = 0; i < boxes.length; i++) boxes[i] = TemporaryStorage.position(data, i).asLong();
                 next.putLongArray("stores", boxes);
-            } else next.putLongArray("stores", HouseSites.stores(data).stream().mapToLong(BlockPos::asLong).toArray());
+            } else if (worker.level() instanceof net.minecraft.server.level.ServerLevel level) {
+                var storage = new PersonalStorage(level, worker);
+                next.putLongArray("stores", HouseSites.stores(data).stream().filter(pos -> storage.at(pos) != null)
+                    .mapToLong(BlockPos::asLong).toArray());
+            }
             if (data.getIntOr("tier", 0) > 0 && !data.contains("sleep")) {
                 var beds = Blueprint.current(data).beds();
                 if (data.contains("assignedBed")) next.putLong("sleep", data.getLongOr("assignedBed", 0));

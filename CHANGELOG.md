@@ -1,7 +1,12 @@
 # Changelog
 
+## 2026-12-23
+
+- Prepare 0.4.0-rc.13. Improve voice capture and keep spoken commands in the original language. Listen from three blocks away, resume work after ten seconds of silence, and ignore players while asleep. Check chest ownership before showing labels and distinguish missing materials from stuck work.
+
 ## 2026-12-22
 
+- Prepare 0.4.0-rc.12. Stop FunctionGemma after its first completed tool call so that a fine-tuned model can finish without repeating it.
 - Prepare 0.4.0-rc.11. Connect all shared resident actions to voice commands. Resolve targets from sustained gaze, validate spoken parameters, and log accepted and refused orders.
 - Prepare 0.4.0-rc.10. Tag journal entries by severity and category. Record village changes, resident goals and blockers, speech recognition problems, and voice model results.
 - Prepare 0.4.0-rc.9. Include armor and sustained gaze in resident voice requests, support commands to break a block or fell a tree, and add world headers and optional recognized speech to the journal.

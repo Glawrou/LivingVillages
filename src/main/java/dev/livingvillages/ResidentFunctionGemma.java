@@ -23,7 +23,9 @@ import java.util.regex.Pattern;
 final class ResidentFunctionGemma implements AutoCloseable {
     record Decision(ResidentVoiceActions.Intent intent, boolean validToolCall, ResidentVoiceCommand command) {}
     private static final org.slf4j.Logger LOG = LogUtils.getLogger();
-    private static final Pattern NATIVE_CALL = Pattern.compile("<start_function_call>call(?:\\s*:\\s*|\\s+)([a-z_]+)\\s*\\{\\s*}<end_function_call>");
+    private static final String END_FUNCTION_CALL = "<end_function_call>";
+    private static final Pattern NATIVE_CALL = Pattern.compile(
+        "<start_function_call>call(?:\\s*:\\s*|\\s+)([a-z_]+)\\s*\\{\\s*}(" + END_FUNCTION_CALL + ")?");
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
         new ArrayBlockingQueue<>(4), Thread.ofVirtual().name("Living Villages FunctionGemma").factory());
     private final ResidentModelProcess process = new ResidentModelProcess();
@@ -105,6 +107,9 @@ final class ResidentFunctionGemma implements AutoCloseable {
     private static ResidentVoiceActions.Intent directIntent(String utterance, String shown, boolean foodDiscussed) {
         String phrase = utterance.strip().toLowerCase(Locale.ROOT).replaceFirst("[.!?…]+$", "");
         return switch (phrase) {
+            case "do you have food", "есть еда", "у тебя есть еда", "есть ли у тебя еда", "у тебя есть что поесть" ->
+                ResidentVoiceActions.Intent.CHECK_FOOD;
+            case "hello", "hi", "thanks", "thank you", "привет", "здравствуй", "спасибо" -> ResidentVoiceActions.Intent.AGREE;
             case "show me food", "show me your food", "покажи еду", "какая еда", "what food do you have" ->
                 ResidentVoiceActions.Intent.SHOW_FOOD;
             case "what kind", "which one", "show me", "какая", "какую", "покажи" ->
@@ -147,6 +152,7 @@ final class ResidentFunctionGemma implements AutoCloseable {
         body.addProperty("temperature", 0);
         body.addProperty("max_tokens", 64);
         var stop = new JsonArray();
+        stop.add(END_FUNCTION_CALL);
         stop.add("<start_function_response>");
         body.add("stop", stop);
         var request = HttpRequest.newBuilder(URI.create(uri + "/v1/chat/completions")).timeout(Duration.ofSeconds(12))
@@ -182,8 +188,10 @@ final class ResidentFunctionGemma implements AutoCloseable {
         try {
             var choices = JsonParser.parseString(response).getAsJsonObject().getAsJsonArray("choices");
             if (choices.size() != 1) return Optional.empty();
-            var message = choices.get(0).getAsJsonObject().getAsJsonObject("message");
-            String name = functionName(message);
+            var choice = choices.get(0).getAsJsonObject();
+            var reason = choice.get("finish_reason");
+            boolean stopped = reason != null && reason.isJsonPrimitive() && reason.getAsString().equals("stop");
+            String name = functionName(choice.getAsJsonObject("message"), stopped);
             if (name == null) return Optional.empty();
             if (name.equals("ignore") && command == null) return Optional.of(ResidentVoiceActions.Intent.IGNORE);
             if (name.equals("refuse") && !context.usesDefaultTrust()) return Optional.of(ResidentVoiceActions.Intent.REFUSE);
@@ -200,7 +208,7 @@ final class ResidentFunctionGemma implements AutoCloseable {
         }
     }
 
-    private static String functionName(JsonObject message) {
+    private static String functionName(JsonObject message, boolean stopped) {
         var calls = message.get("tool_calls");
         if (calls != null && !calls.isJsonNull()) {
             var entries = calls.getAsJsonArray();
@@ -212,6 +220,6 @@ final class ResidentFunctionGemma implements AutoCloseable {
         var content = message.get("content");
         if (content == null || !content.isJsonPrimitive() || !content.getAsJsonPrimitive().isString()) return null;
         var match = NATIVE_CALL.matcher(content.getAsString().strip());
-        return match.matches() ? match.group(1) : null;
+        return match.matches() && (stopped || match.group(2) != null) ? match.group(1) : null;
     }
 }
