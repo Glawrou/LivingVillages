@@ -26,6 +26,7 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 final class ResidentVoiceClient {
     private static final long SILENCE = Duration.ofSeconds(30).toNanos();
     private static final long HANDSHAKE_TIMEOUT = Duration.ofSeconds(4).toNanos();
+    private static final long OPEN_RETRY_DELAY = Duration.ofMillis(250).toNanos();
     private static final long REPLY_TIMEOUT = Duration.ofSeconds(20).toNanos();
     private static final boolean SHOW_TIMING = Boolean.getBoolean("livingvillages.voice.timing");
     private static final ResidentVoiceClient CLIENT = new ResidentVoiceClient();
@@ -51,6 +52,8 @@ final class ResidentVoiceClient {
     private LocalWhisper whisper;
     private Conversation active;
     private UUID blocked;
+    private UUID rejected;
+    private long nextOpen;
     private String status;
     private long lastResponseMillis = -1;
     private boolean announced;
@@ -89,9 +92,10 @@ final class ResidentVoiceClient {
             return;
         }
         if (level != game.level) {
-            close(false);
+            close(true);
             level = game.level;
             blocked = null;
+            rejected = null;
         }
         var settings = ResidentVoiceConfig.input();
         if (!settings.equals(input)) {
@@ -122,21 +126,19 @@ final class ResidentVoiceClient {
         var target = game.gui.screen() == null ? ResidentVoiceTarget.lookingAt(game.player) : null;
         var resident = target == null ? null : target.getUUID();
         if (blocked != null && !blocked.equals(resident)) blocked = null;
+        if (rejected != null && !rejected.equals(resident)) rejected = null;
         if (active != null && !active.resident.equals(resident)) close(true);
         if (active == null) {
-            if (resident != null && !resident.equals(blocked)) open(resident);
+            if (resident != null && !resident.equals(blocked)
+                && (rejected == null || System.nanoTime() - nextOpen >= 0)) open(resident);
             return;
         }
-        if (System.nanoTime() >= active.deadline) {
+        if (active.phase == Phase.LISTENING) {
+            listen(game.player.distanceToSqr(target));
+        } else if (System.nanoTime() - active.deadline >= 0) {
             blocked = active.resident;
             close(true);
-            return;
-        }
-        switch (active.phase) {
-            case LISTENING -> listen(game.player.distanceToSqr(target));
-            case RECOGNIZING -> sendTranscript();
-            case OPENING, WAITING_REPLY -> { }
-        }
+        } else if (active.phase == Phase.RECOGNIZING) sendTranscript();
     }
 
     private static boolean available(Minecraft game) {
@@ -159,7 +161,13 @@ final class ResidentVoiceClient {
             return;
         }
         var phrase = active.microphone.takePhrase();
-        if (phrase == null || distanceSquared > phrase.volume().rangeSquared()) return;
+        if (phrase == null || phrase.startedAt() - active.deadline >= 0 || distanceSquared > phrase.volume().rangeSquared()) {
+            if (System.nanoTime() - active.deadline >= 0 && !active.microphone.hasSpeechBefore(active.deadline)) {
+                blocked = active.resident;
+                close(true);
+            }
+            return;
+        }
         active.microphone.close();
         active.microphone = null;
         active.phase = Phase.RECOGNIZING;
@@ -192,7 +200,16 @@ final class ResidentVoiceClient {
 
     private void reply(ResidentVoicePackets.Reply reply) {
         if (active == null || !active.id.equals(reply.session())) return;
-        if (reply.sequence() < 0 || reply.sequence() == 0 && !reply.accepted()) {
+        if (reply.sequence() == 0 && !reply.accepted() && active.phase == Phase.OPENING) {
+            if (active.resident.equals(rejected)) blocked = active.resident;
+            else {
+                rejected = active.resident;
+                nextOpen = System.nanoTime() + OPEN_RETRY_DELAY;
+            }
+            close(false);
+            return;
+        }
+        if (reply.sequence() < 0) {
             blocked = active.resident;
             close(false);
             return;
@@ -204,6 +221,7 @@ final class ResidentVoiceClient {
                 ? ResidentVoiceTarget.lookingAt(game.player) : null;
             if (resident == null || !active.resident.equals(resident.getUUID())) close(true);
             else {
+                rejected = null;
                 if (SHOW_TIMING && reply.sequence() > 0 && reply.accepted()) {
                     lastResponseMillis = Duration.ofNanos(System.nanoTime() - active.speechEndedAt).toMillis();
                 }
@@ -240,6 +258,7 @@ final class ResidentVoiceClient {
         input = null;
         level = null;
         blocked = null;
+        rejected = null;
         status = null;
         lastResponseMillis = -1;
     }

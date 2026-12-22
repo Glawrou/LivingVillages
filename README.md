@@ -4,12 +4,12 @@ Living Villages is an experimental Minecraft Java Edition mod. Villagers harvest
 
 ## Project status
 
-Version 0.4.0-rc.2 targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `.\gradlew.bat jar` on Windows or `./gradlew jar` on Linux to build the mod. Add `--offline` once dependencies are cached. See the [checks](docs/TESTING.md) for test commands and coverage. The server profiler includes a `livingvillages` section.
+Version 0.4.0-rc.3 targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `.\gradlew.bat jar` on Windows or `./gradlew jar` on Linux to build the mod. Add `--offline` once dependencies are cached. See the [checks](docs/TESTING.md) for test commands and coverage. The server profiler includes a `livingvillages` section.
 
 ## Installation
 
 1. Install Java 25 and NeoForge 26.3.0.88 for Minecraft 26.3.
-2. Replace any older Living Villages JAR with `build/libs/livingvillages-0.4.0-rc.2.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
+2. Replace any older Living Villages JAR with `build/libs/livingvillages-0.4.0-rc.3.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
 3. Start a test world. Place a lumberjack's chopping block near an unemployed adult villager in a flat area with oak trees. Leave space for the plot and its entrance. Wait for work hours.
 4. The worker makes a wooden axe for levels 1–3. Put a stone axe in the personal chest for level 4, a copper axe for level 7, an iron axe for level 10 and a diamond axe for level 13. A better axe works at any level. Use new, unnamed and unenchanted axes.
 5. Supply a straw bed for level 2 and torches for level 3. See the [house supplies](docs/BLUEPRINTS.md#lumberjack-supplies) for later levels. Shears help gather leaves. The last lumberjack house is level 16.
