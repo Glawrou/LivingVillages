@@ -1,5 +1,10 @@
 {
   "livingvillages.voice.title": "Voice interactions with residents",
+  "livingvillages.voice.listening": "Microphone active · %s dBFS",
+  "livingvillages.voice.processing": "Processing your phrase…",
+  "livingvillages.voice.warming": "Loading speech recognition…",
+  "livingvillages.voice.unavailable": "Speech recognition unavailable. Check the resident voice settings.",
+  "livingvillages.voice.microphone_error": "Microphone unavailable. Check your selected input.",
   "livingvillages.voice.requires_chat": "Install Simple Voice Chat for resident conversations",
   "livingvillages.voice.on": "Resident conversations: On",
   "livingvillages.voice.off": "Resident conversations: Off",

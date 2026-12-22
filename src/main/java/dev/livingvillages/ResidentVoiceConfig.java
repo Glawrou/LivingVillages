@@ -11,11 +11,31 @@ public final class ResidentVoiceConfig {
     private static final ModConfigSpec SERVER;
     private static final ModConfigSpec.BooleanValue LISTEN;
     private static final ModConfigSpec.BooleanValue ALLOW;
+    private static final ModConfigSpec.ConfigValue<String> WHISPER_EXECUTABLE;
+    private static final ModConfigSpec.ConfigValue<String> WHISPER_MODEL;
+    private static final ModConfigSpec.ConfigValue<String> LANGUAGE;
+    private static final ModConfigSpec.ConfigValue<String> MICROPHONE;
+    private static final ModConfigSpec.DoubleValue SPEECH_FLOOR;
+    private static final ModConfigSpec.DoubleValue NORMAL_FROM;
+    private static final ModConfigSpec.DoubleValue SHOUT_FROM;
 
     static {
         var client = new ModConfigSpec.Builder();
         LISTEN = client.comment("Allow the microphone for resident conversations. Requires Simple Voice Chat.")
             .define("enabled", false);
+        WHISPER_EXECUTABLE = client.comment("Path to a local whisper-server executable from whisper.cpp.")
+            .define("whisperExecutable", "");
+        WHISPER_MODEL = client.comment("Path to a multilingual whisper.cpp model such as ggml-tiny.bin.")
+            .define("whisperModel", "");
+        LANGUAGE = client.comment("Whisper language code such as ru, en or auto.").define("language", "auto");
+        MICROPHONE = client.comment("Exact Java Sound mixer name. Leave empty to use the default input.")
+            .define("microphone", "");
+        SPEECH_FLOOR = client.comment("Minimum speech level in dBFS. Calibrate for your microphone.")
+            .defineInRange("speechFloor", -53.0, -90.0, -3.0);
+        NORMAL_FROM = client.comment("Minimum normal-voice level in dBFS. Calibrate for your microphone.")
+            .defineInRange("normalFrom", -34.0, -89.0, -2.0);
+        SHOUT_FROM = client.comment("Minimum shout level in dBFS. Calibrate for your microphone.")
+            .defineInRange("shoutFrom", -16.0, -88.0, -1.0);
         CLIENT = client.build();
         var server = new ModConfigSpec.Builder();
         ALLOW = server.comment("Allow voice interactions with residents on this server.").define("enabled", false);
@@ -52,5 +72,30 @@ public final class ResidentVoiceConfig {
     /** @return разрешено ли голосовое общение настройками текущего сервера */
     public static boolean serverEnabled() {
         return SERVER.isLoaded() && ALLOW.get();
+    }
+
+    /**
+     * Снимок настроек ввода, привязанный к одному локальному процессу распознавания.
+     * @param executable путь к локальному whisper-server
+     * @param model путь к весам Whisper
+     * @param language язык распознавания или {@code auto}
+     * @param microphone имя микшера или пустая строка для системного входа
+     * @param floor минимальный уровень речи в dBFS
+     * @param normalFrom нижний порог обычной речи в dBFS
+     * @param shoutFrom нижний порог крика в dBFS
+     */
+    public record Input(String executable, String model, String language, String microphone,
+                        double floor, double normalFrom, double shoutFrom) {
+        /** @return заполнены ли пути и заданы ли возрастающие пороги */
+        public boolean configured() {
+            return !executable.isBlank() && !model.isBlank() && language.matches("auto|[a-z]{2,3}")
+                && floor < normalFrom && normalFrom < shoutFrom;
+        }
+    }
+
+    /** @return снимок настроек микрофона и распознавания для включённого клиента */
+    public static Input input() {
+        return new Input(WHISPER_EXECUTABLE.get().strip(), WHISPER_MODEL.get().strip(), LANGUAGE.get().strip(),
+            MICROPHONE.get().strip(), SPEECH_FLOOR.get(), NORMAL_FROM.get(), SHOUT_FROM.get());
     }
 }

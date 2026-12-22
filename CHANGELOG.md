@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Add gaze-activated voice sessions, local Whisper transcription and volume checks in 0.3.4.
 - Add resident voice settings, Simple Voice Chat detection, gaze targeting, and debug text actions for food and gestures.
 - Plan optional voice interactions with residents from 0.3.3 to 0.4.0, including Simple Voice Chat compatibility and release checks.
 - Clear natural trees up to five blocks beyond house sites and remove leftover natural leaves from construction cells.

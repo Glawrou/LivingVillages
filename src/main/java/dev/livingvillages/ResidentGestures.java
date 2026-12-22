@@ -13,7 +13,7 @@ final class ResidentGestures {
 
     record Angles(float pitch, float yaw) {}
 
-    private static final int DURATION = 24;
+    static final int DURATION = 24;
     private static final Angles STILL = new Angles(0, 0);
     private static final java.util.function.Supplier<AttachmentType<CompoundTag>> GESTURE =
         WorkDisplay.registerView("gesture", () -> AttachmentType.builder(() -> new CompoundTag())

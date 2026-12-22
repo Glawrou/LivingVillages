@@ -1,0 +1,226 @@
+package dev.livingvillages.client;
+
+import dev.livingvillages.ResidentVoiceConfig;
+import dev.livingvillages.ResidentVoicePackets;
+import dev.livingvillages.ResidentVoiceTarget;
+import java.time.Duration;
+import java.util.UUID;
+import java.util.concurrent.Future;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import net.neoforged.neoforge.event.GameShuttingDownEvent;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
+
+/** Ведёт голосовую сессию от выбора жителя до получения серверного ответа. */
+@EventBusSubscriber(modid = "livingvillages", value = Dist.CLIENT)
+final class ResidentVoiceClient {
+    private static final long SILENCE = Duration.ofSeconds(30).toNanos();
+    private static final long HANDSHAKE_TIMEOUT = Duration.ofSeconds(4).toNanos();
+    private static final long REPLY_TIMEOUT = Duration.ofSeconds(20).toNanos();
+    private static final ResidentVoiceClient CLIENT = new ResidentVoiceClient();
+
+    private enum Phase { OPENING, LISTENING, RECOGNIZING, WAITING_REPLY }
+
+    private static final class Conversation {
+        private final UUID id = UUID.randomUUID();
+        private final UUID resident;
+        private Phase phase = Phase.OPENING;
+        private long deadline = System.nanoTime() + HANDSHAKE_TIMEOUT;
+        private ResidentMicrophone microphone;
+        private Future<String> transcript;
+        private ResidentVoicePackets.Volume volume;
+        private int sequence;
+
+        private Conversation(UUID resident) { this.resident = resident; }
+    }
+
+    private ClientLevel level;
+    private ResidentVoiceConfig.Input input;
+    private LocalWhisper whisper;
+    private Conversation active;
+    private UUID blocked;
+    private String status;
+
+    @SubscribeEvent
+    static void register(RegisterClientPayloadHandlersEvent event) {
+        event.register(ResidentVoicePackets.Reply.ID, (reply, context) -> CLIENT.reply(reply));
+    }
+
+    @SubscribeEvent
+    static void tick(ClientTickEvent.Post event) { CLIENT.update(Minecraft.getInstance()); }
+
+    @SubscribeEvent
+    static void logout(ClientPlayerNetworkEvent.LoggingOut event) { CLIENT.disable(false); }
+
+    @SubscribeEvent
+    static void shutdown(GameShuttingDownEvent event) { CLIENT.disable(false); }
+
+    @SubscribeEvent
+    static void hud(RegisterGuiLayersEvent event) {
+        event.registerAboveAll(Identifier.parse("livingvillages:voice"), (graphics, delta) -> {
+            var label = CLIENT.label();
+            if (label == null) return;
+            var font = Minecraft.getInstance().font;
+            graphics.text(font, label, (graphics.guiWidth() - font.width(label)) / 2, 8, 0xffffffff, true);
+        });
+    }
+
+    private void update(Minecraft game) {
+        if (!available(game)) {
+            disable(true);
+            return;
+        }
+        if (level != game.level) {
+            close(false);
+            level = game.level;
+            blocked = null;
+        }
+        var settings = ResidentVoiceConfig.input();
+        if (!settings.equals(input)) {
+            disable(true);
+            level = game.level;
+            input = settings;
+            if (input.configured()) whisper = new LocalWhisper(input);
+        }
+        if (whisper == null || whisper.failed()) {
+            close(true);
+            status = "unavailable";
+            return;
+        }
+        if (!whisper.ready()) {
+            status = "warming";
+            return;
+        }
+        if ("warming".equals(status)) status = null;
+        var target = game.gui.screen() == null ? ResidentVoiceTarget.lookingAt(game.player) : null;
+        var resident = target == null ? null : target.getUUID();
+        if (blocked != null && !blocked.equals(resident)) blocked = null;
+        if (active != null && !active.resident.equals(resident)) close(true);
+        if (active == null) {
+            if (resident != null && !resident.equals(blocked)) open(resident);
+            return;
+        }
+        if (System.nanoTime() >= active.deadline) {
+            blocked = active.resident;
+            close(true);
+            return;
+        }
+        switch (active.phase) {
+            case LISTENING -> listen(game.player.distanceToSqr(target));
+            case RECOGNIZING -> sendTranscript();
+            case OPENING, WAITING_REPLY -> { }
+        }
+    }
+
+    private static boolean available(Minecraft game) {
+        return game.player != null && game.level != null && game.getConnection() != null
+            && ResidentVoiceConfig.clientEnabled() && ResidentVoiceConfig.serverEnabled()
+            && NetworkRegistry.hasChannel(game.getConnection(), ResidentVoicePackets.Conversation.ID.id());
+    }
+
+    private void open(UUID resident) {
+        active = new Conversation(resident);
+        status = null;
+        ClientPacketDistributor.sendToServer(new ResidentVoicePackets.Conversation(active.id, resident, true));
+    }
+
+    private void listen(double distanceSquared) {
+        if (active.microphone.failed()) {
+            blocked = active.resident;
+            close(true);
+            status = "microphone_error";
+            return;
+        }
+        var phrase = active.microphone.takePhrase();
+        if (phrase == null || distanceSquared > phrase.volume().rangeSquared()) return;
+        active.microphone.close();
+        active.microphone = null;
+        active.phase = Phase.RECOGNIZING;
+        active.deadline = System.nanoTime() + REPLY_TIMEOUT;
+        active.volume = phrase.volume();
+        active.transcript = whisper.recognize(phrase.pcm());
+    }
+
+    private void sendTranscript() {
+        if (!active.transcript.isDone()) return;
+        if (active.transcript.state() != Future.State.SUCCESS) {
+            blocked = active.resident;
+            close(true);
+            status = "unavailable";
+            return;
+        }
+        String text = active.transcript.resultNow();
+        active.transcript = null;
+        if (text.isBlank()) {
+            reopenMicrophone(0);
+            return;
+        }
+        active.sequence++;
+        active.phase = Phase.WAITING_REPLY;
+        active.deadline = System.nanoTime() + REPLY_TIMEOUT;
+        ClientPacketDistributor.sendToServer(new ResidentVoicePackets.Line(active.id, active.resident,
+            active.sequence, active.volume.ordinal(), text));
+    }
+
+    private void reply(ResidentVoicePackets.Reply reply) {
+        if (active == null || !active.id.equals(reply.session())) return;
+        if (reply.sequence() < 0 || reply.sequence() == 0 && !reply.accepted()) {
+            blocked = active.resident;
+            close(false);
+            return;
+        }
+        if (reply.sequence() == 0 && active.phase == Phase.OPENING
+            || reply.sequence() == active.sequence && active.phase == Phase.WAITING_REPLY) {
+            if (!available(Minecraft.getInstance())) close(true);
+            else reopenMicrophone(reply.gestureTicks());
+        }
+    }
+
+    private void reopenMicrophone(int gestureTicks) {
+        active.microphone = new ResidentMicrophone(input);
+        active.phase = Phase.LISTENING;
+        active.deadline = System.nanoTime() + SILENCE + Duration.ofMillis(gestureTicks * 50L).toNanos();
+    }
+
+    private void close(boolean notify) {
+        if (active == null) return;
+        var finished = active;
+        active = null;
+        if (finished.microphone != null) finished.microphone.close();
+        if (finished.transcript != null) finished.transcript.cancel(true);
+        var connection = Minecraft.getInstance().getConnection();
+        if (notify && connection != null && NetworkRegistry.hasChannel(connection, ResidentVoicePackets.Conversation.ID.id())) {
+            ClientPacketDistributor.sendToServer(new ResidentVoicePackets.Conversation(finished.id, finished.resident, false));
+        }
+    }
+
+    private void disable(boolean notify) {
+        close(notify);
+        if (whisper != null) whisper.close();
+        whisper = null;
+        input = null;
+        level = null;
+        blocked = null;
+        status = null;
+    }
+
+    private Component label() {
+        if (active != null && active.microphone != null && active.microphone.recording()) {
+            return Component.translatable("livingvillages.voice.listening", Math.round(active.microphone.level()));
+        }
+        if (active != null && (active.phase == Phase.RECOGNIZING || active.phase == Phase.WAITING_REPLY)) {
+            return Component.translatable("livingvillages.voice.processing");
+        }
+        return status == null ? null : Component.translatable("livingvillages.voice." + status);
+    }
+}

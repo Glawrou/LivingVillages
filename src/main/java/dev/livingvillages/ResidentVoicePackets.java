@@ -1,0 +1,84 @@
+package dev.livingvillages;
+
+import java.util.UUID;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+
+/** Передаёт серверу идентификаторы и текст реплики, полученный на клиенте. */
+@EventBusSubscriber(modid = "livingvillages")
+public final class ResidentVoicePackets {
+    private static final int MAX_TEXT = 320;
+
+    private ResidentVoicePackets() {}
+
+    /** Уровни слышимости речи и их включительные границы в блоках. */
+    public enum Volume {
+        /** Шёпот. */
+        WHISPER(1),
+        /** Обычная речь. */
+        NORMAL(4),
+        /** Крик. */
+        SHOUT(10);
+
+        private final int range;
+        Volume(int range) { this.range = range; }
+
+        /** @return квадрат максимальной дистанции слышимости в блоках */
+        public int rangeSquared() { return range * range; }
+    }
+
+    /** Открытие или закрытие сессии с выбранным жителем. */
+    public record Conversation(UUID session, UUID resident, boolean open) implements CustomPacketPayload {
+        /** Идентификатор сообщения о сессии. */
+        public static final Type<Conversation> ID = new Type<>(Identifier.parse("livingvillages:voice_session"));
+
+        /** @return тип сообщения о сессии */
+        @Override
+        public Type<Conversation> type() { return ID; }
+    }
+
+    /** Текст запроса, порядковый номер реплики и заявленная громкость. */
+    public record Line(UUID session, UUID resident, int sequence, int volume, String text) implements CustomPacketPayload {
+        private static final Type<Line> ID = new Type<>(Identifier.parse("livingvillages:voice_line"));
+
+        /** @return тип сообщения с репликой */
+        @Override
+        public Type<Line> type() { return ID; }
+    }
+
+    /** Подтверждает начало сессии или завершение реплики. Номер ноль означает начало. */
+    public record Reply(UUID session, int sequence, boolean accepted, int gestureTicks) implements CustomPacketPayload {
+        /** Идентификатор подтверждения. */
+        public static final Type<Reply> ID = new Type<>(Identifier.parse("livingvillages:voice_reply"));
+
+        /** @return тип подтверждения */
+        @Override
+        public Type<Reply> type() { return ID; }
+    }
+
+    @SubscribeEvent
+    static void register(RegisterPayloadHandlersEvent event) {
+        var registrar = event.registrar("1").optional();
+        registrar.playToServer(Conversation.ID, StreamCodec.composite(UUIDUtil.STREAM_CODEC, Conversation::session,
+            UUIDUtil.STREAM_CODEC, Conversation::resident, ByteBufCodecs.BOOL, Conversation::open, Conversation::new),
+            (packet, context) -> {
+                if (context.player() instanceof ServerPlayer player) ResidentVoiceConversations.change(player, packet);
+            });
+        registrar.playToServer(Line.ID, StreamCodec.composite(UUIDUtil.STREAM_CODEC, Line::session,
+            UUIDUtil.STREAM_CODEC, Line::resident, ByteBufCodecs.VAR_INT, Line::sequence,
+            ByteBufCodecs.VAR_INT, Line::volume, ByteBufCodecs.stringUtf8(MAX_TEXT), Line::text, Line::new),
+            (packet, context) -> {
+                if (context.player() instanceof ServerPlayer player) ResidentVoiceConversations.receive(player, packet);
+            });
+        registrar.playToClient(Reply.ID, StreamCodec.composite(UUIDUtil.STREAM_CODEC, Reply::session,
+            ByteBufCodecs.VAR_INT, Reply::sequence, ByteBufCodecs.BOOL, Reply::accepted,
+            ByteBufCodecs.VAR_INT, Reply::gestureTicks, Reply::new));
+    }
+}

@@ -1,5 +1,10 @@
 {
   "livingvillages.voice.title": "Голосовое общение с жителями",
+  "livingvillages.voice.listening": "Микрофон включён · %s dBFS",
+  "livingvillages.voice.processing": "Обработка реплики…",
+  "livingvillages.voice.warming": "Загрузка модели распознавания…",
+  "livingvillages.voice.unavailable": "Распознавание недоступно. Проверьте настройки общения с жителями.",
+  "livingvillages.voice.microphone_error": "Микрофон недоступен. Проверьте выбранное устройство.",
   "livingvillages.voice.requires_chat": "Для общения с жителями установите Simple Voice Chat",
   "livingvillages.voice.on": "Голосовое общение с жителями: вкл.",
   "livingvillages.voice.off": "Голосовое общение с жителями: выкл.",

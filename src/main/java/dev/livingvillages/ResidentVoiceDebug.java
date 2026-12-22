@@ -26,15 +26,15 @@ final class ResidentVoiceDebug {
                     source.sendFailure(Component.literal("Look at an available Living Villages resident within 10 blocks"));
                     return 0;
                 }
-                var text = StringArgumentType.getString(context, "text").strip().toLowerCase(Locale.ROOT);
+                var text = StringArgumentType.getString(context, "text");
                 return ResidentVoiceActions.react(resident, interpret(text)) ? 1 : 0;
             })));
     }
 
-    private static ResidentVoiceActions.Intent interpret(String text) {
-        return switch (text) {
-            case "есть еда?", "do you have food?" -> ResidentVoiceActions.Intent.CHECK_FOOD;
-            case "какая?", "show me food" -> ResidentVoiceActions.Intent.SHOW_FOOD;
+    static ResidentVoiceActions.Intent interpret(String text) {
+        return switch (text.strip().toLowerCase(Locale.ROOT).replaceFirst("[.!?]+$", "")) {
+            case "есть еда", "у тебя есть еда", "do you have food" -> ResidentVoiceActions.Intent.CHECK_FOOD;
+            case "какая", "какая еда", "show me food", "what kind" -> ResidentVoiceActions.Intent.SHOW_FOOD;
             case "согласись", "agree" -> ResidentVoiceActions.Intent.AGREE;
             case "откажись", "refuse" -> ResidentVoiceActions.Intent.REFUSE;
             default -> ResidentVoiceActions.Intent.IGNORE;
