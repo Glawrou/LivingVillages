@@ -174,7 +174,7 @@ record Quarry(Villager worker, ServerLevel level, CompoundTag data, BlockPos cor
     }
 
     private static boolean natural(BlockState state) {
-        return !state.hasBlockEntity() && (state.is(BlockTags.DIRT) || state.is(BlockTags.SAND)
+        return !state.hasBlockEntity() && (Groundwork.dirtLike(state) || state.is(BlockTags.SAND)
             || state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(Tags.BlockItems.ORES.block())
             || state.is(Blocks.SANDSTONE) || state.is(Blocks.RED_SANDSTONE) || state.is(Blocks.GRAVEL));
     }
