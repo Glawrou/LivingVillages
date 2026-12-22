@@ -2,6 +2,22 @@
 
 Recorded results below are historical. The 0.3.2 gameplay checks are pending. The author handles the manual acceptance checks below.
 
+<a id="manual-checks-for-040"></a>
+
+## Manual checks for 0.4.0
+
+The release candidate is awaiting gameplay acceptance. Use the [voice setup](../README.md#voice-conversations-with-residents), a copy of a 0.3.2 world and two clients on the target Minecraft and NeoForge versions. Record the model files, native builds, OS and audio devices used.
+
+| Check | Expected result |
+| --- | --- |
+| Voice disabled, Simple Voice Chat absent, or server permission off | The village loads and works. Check that the settings explain the missing client dependency or server permission. The microphone indicator and corresponding model processes remain off. |
+| Push-to-Talk and voice activation | With Push-to-Talk released, speak to a resident and watch for a reaction. Press Push-to-Talk while the resident microphone is active and confirm the other client hears you. Repeat with voice activation and note when the other client hears the resident-directed phrase. |
+| Gaze and range | Place two residents near each other. Aim at the farther resident, then test with a wall or another entity in the way. Calibrate the mic and test each level at 1, 4 or 10 blocks and just beyond that limit. |
+| Session cancellation | Turn away while speaking and again during inference. Repeat by leaving the world, changing dimensions and disabling voice. Observe that the mic indicator disappears and the resident performs no late action. After a response, wait 30 seconds, keep looking at the resident and verify that capture stays off until you look away and back. |
+| Food context and safeguards | Give the resident two matching food items. In English and Russian, ask about food, ask to see it and ask for one. Check that the gift setting, available inventory space, one-unit reserve and per-resident cooldown are enforced. Ask for several items, requests unrelated to food and a gift without first asking to see it. Repeat with two players aiming at the same resident. |
+| Startup and recovery | Try single-player and a dedicated server with internet access off after installing files. Restart with a missing model or mic, stop one native process during play, then restore it by toggling the feature or reopening the world. Verify that the ordinary resident schedule continues during each failure. |
+| CPU and model comparison | Use the same scene with Q4 and Q8. Enable `-Dlivingvillages.voice.timing=true` on the client to see milliseconds from the end of detected speech to the completed reply. Record first and repeated reply times, intent accuracy, memory of Minecraft and each native process, and server MSPT with zero, one and two players speaking. Record differences between the two variants. |
+
 Use JDK 25 and run each command from the repository root. The GameTest server creates a test world under `run`. Only one scenario should use it at a time. Some fixtures still use the legacy crafting table, so their results do not verify recruitment at the chopping block.
 
 | Command | Coverage |

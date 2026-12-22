@@ -27,6 +27,7 @@ final class ResidentVoiceClient {
     private static final long SILENCE = Duration.ofSeconds(30).toNanos();
     private static final long HANDSHAKE_TIMEOUT = Duration.ofSeconds(4).toNanos();
     private static final long REPLY_TIMEOUT = Duration.ofSeconds(20).toNanos();
+    private static final boolean SHOW_TIMING = Boolean.getBoolean("livingvillages.voice.timing");
     private static final ResidentVoiceClient CLIENT = new ResidentVoiceClient();
 
     private enum Phase { OPENING, LISTENING, RECOGNIZING, WAITING_REPLY }
@@ -40,6 +41,7 @@ final class ResidentVoiceClient {
         private Future<String> transcript;
         private ResidentVoicePackets.Volume volume;
         private int sequence;
+        private long speechEndedAt;
 
         private Conversation(UUID resident) { this.resident = resident; }
     }
@@ -50,6 +52,7 @@ final class ResidentVoiceClient {
     private Conversation active;
     private UUID blocked;
     private String status;
+    private long lastResponseMillis = -1;
     private boolean announced;
     private ResidentVoicePackets.Readiness modelStatus;
 
@@ -106,6 +109,7 @@ final class ResidentVoiceClient {
             return;
         }
         if (!whisper.ready() || modelStatus == null || modelStatus == ResidentVoicePackets.Readiness.WARMING) {
+            close(true);
             status = "warming";
             return;
         }
@@ -160,6 +164,7 @@ final class ResidentVoiceClient {
         active.microphone = null;
         active.phase = Phase.RECOGNIZING;
         active.deadline = System.nanoTime() + REPLY_TIMEOUT;
+        active.speechEndedAt = phrase.endedAt();
         active.volume = phrase.volume();
         active.transcript = whisper.recognize(phrase.pcm());
     }
@@ -198,7 +203,12 @@ final class ResidentVoiceClient {
             var resident = available(game) && game.level == level && game.gui.screen() == null
                 ? ResidentVoiceTarget.lookingAt(game.player) : null;
             if (resident == null || !active.resident.equals(resident.getUUID())) close(true);
-            else reopenMicrophone(reply.gestureTicks());
+            else {
+                if (SHOW_TIMING && reply.sequence() > 0 && reply.accepted()) {
+                    lastResponseMillis = Duration.ofNanos(System.nanoTime() - active.speechEndedAt).toMillis();
+                }
+                reopenMicrophone(reply.gestureTicks());
+            }
         }
     }
 
@@ -231,6 +241,7 @@ final class ResidentVoiceClient {
         level = null;
         blocked = null;
         status = null;
+        lastResponseMillis = -1;
     }
 
     private void sendAvailability(boolean enabled) {
@@ -242,6 +253,8 @@ final class ResidentVoiceClient {
 
     private Component label() {
         if (active != null && active.microphone != null && active.microphone.recording()) {
+            if (SHOW_TIMING && lastResponseMillis >= 0) return Component.translatable("livingvillages.voice.listening_timing",
+                Math.round(active.microphone.level()), lastResponseMillis);
             return Component.translatable("livingvillages.voice.listening", Math.round(active.microphone.level()));
         }
         if (active != null && (active.phase == Phase.RECOGNIZING || active.phase == Phase.WAITING_REPLY)) {

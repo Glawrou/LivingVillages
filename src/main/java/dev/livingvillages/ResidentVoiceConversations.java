@@ -33,6 +33,7 @@ final class ResidentVoiceConversations {
 
     private record Pending(int sequence, ResidentVoicePackets.Volume volume, long deadline,
                            ResidentFunctionGemma model, Future<ResidentVoiceActions.Intent> decision) {}
+    private record Response(int sequence, long gestureEndsAt) {}
 
     private static final class Conversation {
         private final UUID id;
@@ -43,6 +44,7 @@ final class ResidentVoiceConversations {
         private int lastSequence;
         private ItemStack shown = ItemStack.EMPTY;
         private Pending pending;
+        private Response response;
 
         private Conversation(UUID id, UUID resident, ServerLevel level) {
             this.id = id;
@@ -96,7 +98,8 @@ final class ResidentVoiceConversations {
         long now = player.level().getGameTime();
         var volumes = ResidentVoicePackets.Volume.values();
         var resident = target(player, state);
-        if (resident == null || state.pending != null || packet.sequence() <= state.lastSequence || now < state.nextRequest
+        if (resident == null || state.pending != null || state.response != null
+            || packet.sequence() <= state.lastSequence || now < state.nextRequest
             || packet.volume() < 0 || packet.volume() >= volumes.length || packet.text().isBlank()
             || player.distanceToSqr(resident) > volumes[packet.volume()].rangeSquared()) {
             reply(player, state.id, packet.sequence(), false, 0);
@@ -133,6 +136,9 @@ final class ResidentVoiceConversations {
             reply(player, state.id, -1, false, 0);
         } else if (state.pending != null) {
             finish(player, state, resident);
+        } else if (state.response != null && state.response.gestureEndsAt <= state.level.getGameTime()) {
+            reply(player, state.id, state.response.sequence, true, 0);
+            state.response = null;
         }
     }
 
@@ -165,7 +171,8 @@ final class ResidentVoiceConversations {
                     ? displayed.copyWithCount(1) : ItemStack.EMPTY;
             }
         }
-        reply(player, state.id, pending.sequence, true, gesture ? ResidentGestures.DURATION : 0);
+        if (gesture) state.response = new Response(pending.sequence, state.level.getGameTime() + ResidentGestures.DURATION);
+        else reply(player, state.id, pending.sequence, true, 0);
     }
 
     private static void refreshModel(ServerPlayer player) {

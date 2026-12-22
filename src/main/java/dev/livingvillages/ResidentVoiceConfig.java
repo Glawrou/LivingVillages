@@ -102,7 +102,12 @@ public final class ResidentVoiceConfig {
                         double floor, double normalFrom, double shoutFrom) {
         /** @return заполнены ли пути и заданы ли возрастающие пороги */
         public boolean configured() {
-            return !executable.isBlank() && !model.isBlank() && language.matches("auto|[a-z]{2,3}")
+            return !executable.isBlank() && !model.isBlank() && valid();
+        }
+
+        private boolean valid() {
+            return language.matches("auto|[a-z]{2,3}") && floor >= -90 && floor <= -3
+                && normalFrom >= -89 && normalFrom <= -2 && shoutFrom >= -88 && shoutFrom <= -1
                 && floor < normalFrom && normalFrom < shoutFrom;
         }
     }
@@ -111,6 +116,24 @@ public final class ResidentVoiceConfig {
     public static Input input() {
         return new Input(WHISPER_EXECUTABLE.get().strip(), WHISPER_MODEL.get().strip(), LANGUAGE.get().strip(),
             MICROPHONE.get().strip(), SPEECH_FLOOR.get(), NORMAL_FROM.get(), SHOUT_FROM.get());
+    }
+
+    /**
+     * Сохраняет поля микрофона и распознавания, если язык и пороги допустимы.
+     * @param input новые настройки локального клиента
+     * @return сохранены ли настройки
+     */
+    public static boolean saveInput(Input input) {
+        if (!CLIENT.isLoaded() || !input.valid()) return false;
+        WHISPER_EXECUTABLE.set(input.executable());
+        WHISPER_MODEL.set(input.model());
+        LANGUAGE.set(input.language());
+        MICROPHONE.set(input.microphone());
+        SPEECH_FLOOR.set(input.floor());
+        NORMAL_FROM.set(input.normalFrom());
+        SHOUT_FROM.set(input.shoutFrom());
+        CLIENT.save();
+        return true;
     }
 
     record Model(String executable, String weights, int threads) {

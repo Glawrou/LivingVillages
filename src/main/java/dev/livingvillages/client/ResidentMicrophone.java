@@ -20,7 +20,7 @@ final class ResidentMicrophone implements AutoCloseable {
     private static final int END_SILENCE_FRAMES = 24;
     private static final int MIN_SPEECH_FRAMES = 6;
 
-    record Phrase(byte[] pcm, Volume volume) {}
+    record Phrase(byte[] pcm, Volume volume, long endedAt) {}
 
     private final Thread worker;
     private final AtomicReference<Phrase> phrase = new AtomicReference<>();
@@ -101,6 +101,7 @@ final class ResidentMicrophone implements AutoCloseable {
         private int spoken;
         private int silence;
         private double sumDb;
+        private long lastSpeech;
 
         private Speech(ResidentVoiceConfig.Input input, Consumer<Phrase> captured) {
             this.input = input;
@@ -112,6 +113,7 @@ final class ResidentMicrophone implements AutoCloseable {
                 spoken++;
                 sumDb += volume;
                 silence = 0;
+                lastSpeech = System.nanoTime();
             } else if (spoken == 0) return;
             else silence++;
             pcm.writeBytes(frame);
@@ -122,7 +124,7 @@ final class ResidentMicrophone implements AutoCloseable {
             if (spoken >= MIN_SPEECH_FRAMES) {
                 double mean = sumDb / spoken;
                 var volume = mean >= input.shoutFrom() ? Volume.SHOUT : mean >= input.normalFrom() ? Volume.NORMAL : Volume.WHISPER;
-                captured.accept(new Phrase(pcm.toByteArray(), volume));
+                captured.accept(new Phrase(pcm.toByteArray(), volume, lastSpeech));
             }
             spoken = 0;
             silence = 0;
