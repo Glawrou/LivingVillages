@@ -1,6 +1,7 @@
 package dev.livingvillages;
 
 import java.util.Comparator;
+import java.util.function.Predicate;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -22,23 +23,25 @@ final class ResidentCombat {
             && !worker.isAlliedTo(target);
     }
 
-    static boolean protect(Villager worker, ServerLevel level, CompoundTag home, CompoundTag combat, LivingEntity ally) {
-        var enemy = threat(worker, level, ally, combat);
+    static boolean protect(Villager worker, ServerLevel level, CompoundTag home, CompoundTag combat, LivingEntity ally,
+                           Predicate<LivingEntity> allowed) {
+        var enemy = threat(worker, level, ally, combat, allowed);
         if (enemy != null && attack(worker, level, home, combat, enemy)) return true;
         return ResidentMovement.follow(worker, level, home, combat, ally);
     }
 
-    private static LivingEntity threat(Villager worker, ServerLevel level, LivingEntity ally, CompoundTag combat) {
+    private static LivingEntity threat(Villager worker, ServerLevel level, LivingEntity ally, CompoundTag combat,
+                                       Predicate<LivingEntity> allowed) {
         var recent = ally.getLastHurtByMob();
         if (recent != null && ally.tickCount - ally.getLastHurtByMobTimestamp() <= 100
-            && nearAlly(worker, ally, recent)) return recent;
+            && allowed.test(recent) && nearAlly(worker, ally, recent)) return recent;
         long now = level.getGameTime();
         if (now < combat.getLongOr("guardScan", 0)) {
             var cached = level.getEntity(combat.getIntOr("guardThreat", -1));
-            return cached instanceof Mob mob && mob.getTarget() == ally && nearAlly(worker, ally, mob) ? mob : null;
+            return cached instanceof Mob mob && mob.getTarget() == ally && allowed.test(mob) && nearAlly(worker, ally, mob) ? mob : null;
         }
         var enemy = level.getEntitiesOfClass(Mob.class, ally.getBoundingBox().inflate(GUARD_RADIUS),
-            mob -> mob.getTarget() == ally && nearAlly(worker, ally, mob)).stream()
+            mob -> mob.getTarget() == ally && allowed.test(mob) && nearAlly(worker, ally, mob)).stream()
             .min(Comparator.comparingDouble(worker::distanceToSqr)).orElse(null);
         combat.putLong("guardScan", now + 10);
         combat.putInt("guardThreat", enemy == null ? -1 : enemy.getId());

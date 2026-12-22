@@ -101,12 +101,12 @@ final class ResidentVoiceConversations {
         var resident = ResidentVoiceTarget.lookingAt(player);
         var speaker = SPEAKERS.get(packet.resident());
         boolean accepted = resident != null && resident.getUUID().equals(packet.resident())
-            && (speaker == null || speaker == player) && !ResidentOrders.active(resident);
+            && (speaker == null || speaker == player);
         if (accepted) {
             close(player, "recipient_changed");
             ACTIVE.put(player, new Conversation(packet.session(), packet.resident(), player.level()));
             SPEAKERS.put(packet.resident(), player);
-            resident.getNavigation().stop();
+            if (!ResidentOrders.active(resident)) resident.getNavigation().stop();
             ResidentDiagnostics.speech(player, resident, packet.session(), 0, Severity.INFO, "conversation_open", "");
         }
         reply(player, packet.session(), 0, accepted, 0);
@@ -237,7 +237,7 @@ final class ResidentVoiceConversations {
         var state = player == null ? null : ACTIVE.get(player);
         return state != null && state.level == level && player.level() == level && player.isAlive()
             && !worker.isSleeping() && !worker.isTrading() && ResidentVoiceConfig.serverEnabled()
-            && System.nanoTime() < state.expiresAt ? player : null;
+            && !ResidentOrders.active(worker) && System.nanoTime() < state.expiresAt ? player : null;
     }
 
     static void interrupt(ServerPlayer player) {
@@ -299,25 +299,40 @@ final class ResidentVoiceConversations {
         }
         var decision = pending.decision.resultNow();
         var intent = decision.intent();
+        var command = decision.command();
+        String name = intent == ResidentVoiceActions.Intent.COMMAND ? command.action().tool : intent.name();
         String timing = "elapsed_ms=" + Duration.ofNanos(System.nanoTime() - (pending.deadline - MODEL_TIMEOUT)).toMillis();
+        if (command != null) {
+            timing += " | requested=" + command.action().tool;
+            if (command.speaker()) timing += " | target=speaker";
+            if (command.item() != null) timing += " | requested_item=" + command.item();
+            if (command.size() != null) timing += " | area_size=" + command.size();
+            if (command.action() == ResidentVoiceCommand.Action.FOLLOW || command.action() == ResidentVoiceCommand.Action.PROTECT)
+                timing += " | duration_ticks=" + command.ticks();
+        }
         if (!decision.validToolCall()) timing += " | model_reason=invalid_tool_call";
         var severity = decision.validToolCall() ? Severity.INFO : Severity.WARNING;
         if (intent == ResidentVoiceActions.Intent.CHECK_FOOD || intent == ResidentVoiceActions.Intent.SHOW_FOOD
             || intent == ResidentVoiceActions.Intent.REQUEST_FOOD) state.foodDiscussed = true;
         boolean gesture;
         String outcome;
-        if (intent == ResidentVoiceActions.Intent.BREAK_TARGET || intent == ResidentVoiceActions.Intent.FELL_TARGET) {
-            String refused = ResidentVoiceActions.tryGazedWork(resident, player, pending.gaze, intent);
-            if (refused == null) {
-                ResidentDiagnostics.voice(resident, state.level, state.id, pending.sequence, intent.name(), "work_started", severity, timing);
-                close(player, "work_started");
+        if (intent == ResidentVoiceActions.Intent.COMMAND) {
+            var result = ResidentVoiceOrders.execute(command, resident, player, pending.gaze);
+            if (result.endConversation()) {
+                ResidentDiagnostics.voice(resident, state.level, state.id, pending.sequence, name, "command_accepted", severity, timing);
+                close(player, "command_accepted");
                 reply(player, state.id, -1, true, 0);
                 return;
             }
-            gesture = ResidentActions.disagree(resident);
-            outcome = "target_refused";
-            timing += " | reason=" + refused;
-            severity = Severity.WARNING;
+            if (result.refusal() == null) {
+                gesture = result.gesture();
+                outcome = "command_executed";
+            } else {
+                gesture = ResidentActions.disagree(resident);
+                outcome = "command_refused";
+                timing += " | reason=" + result.refusal();
+                severity = Severity.WARNING;
+            }
         } else if (intent == ResidentVoiceActions.Intent.REQUEST_FOOD) {
             String refused = ResidentVoiceActions.tryGiveShownFood(resident, player, state.shown);
             boolean given = refused == null;
@@ -338,7 +353,7 @@ final class ResidentVoiceConversations {
             gesture = ResidentVoiceActions.react(resident, intent);
             outcome = gesture ? intent == ResidentVoiceActions.Intent.REFUSE ? "refused" : "nodded" : "ignored";
         }
-        ResidentDiagnostics.voice(resident, state.level, state.id, pending.sequence, intent.name(), outcome, severity, timing);
+        ResidentDiagnostics.voice(resident, state.level, state.id, pending.sequence, name, outcome, severity, timing);
         if (gesture) state.response = new Response(pending.sequence, state.level.getGameTime() + ResidentGestures.DURATION);
         else {
             state.expiresAt = System.nanoTime() + SILENCE;

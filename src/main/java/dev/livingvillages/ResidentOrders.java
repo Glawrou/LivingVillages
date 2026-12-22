@@ -7,6 +7,7 @@ import java.util.WeakHashMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
@@ -18,7 +19,7 @@ final class ResidentOrders {
     enum Kind { WALK, FOLLOW, HOME, ATTACK, PROTECT, GUIDE, WORK }
 
     private record Order(Kind kind, UUID target, Vec3 point, ResourceKey<Level> dimension, long until,
-            CompoundTag state, ResidentTask work) {
+            CompoundTag state, ResidentTask work, UUID speaker) {
         void finish(ServerLevel level) {
             if (work != null) work.finish(level.getServer().getLevel(dimension));
         }
@@ -27,6 +28,17 @@ final class ResidentOrders {
     private static final Map<Villager, Order> ACTIVE = new WeakHashMap<>();
 
     static boolean active(Villager worker) { return ACTIVE.containsKey(worker); }
+
+    static boolean mayChange(Villager worker, ServerPlayer player) {
+        var order = ACTIVE.get(worker);
+        return order == null || player.getUUID().equals(order.speaker);
+    }
+
+    static void assignSpeaker(Villager worker, ServerPlayer player) {
+        var order = ACTIVE.get(worker);
+        if (order != null) ACTIVE.put(worker, new Order(order.kind, order.target, order.point, order.dimension,
+            order.until, order.state, order.work, player.getUUID()));
+    }
 
     static boolean start(Villager worker, ServerLevel level, Kind kind, UUID target, Vec3 point, long ticks) {
         return start(worker, level, kind, target, point, ticks, null);
@@ -43,7 +55,7 @@ final class ResidentOrders {
         long until = now + Math.min(ticks, Long.MAX_VALUE - now);
         worker.getNavigation().stop();
         Resting.wake(worker, Worker.state(worker, level));
-        var old = ACTIVE.put(worker, new Order(kind, target, point, level.dimension(), until, new CompoundTag(), work));
+        var old = ACTIVE.put(worker, new Order(kind, target, point, level.dimension(), until, new CompoundTag(), work, null));
         if (old != null) {
             old.finish(level);
             ResidentDiagnostics.order(worker, level, Severity.INFO, "order_ended", "kind=" + old.kind + " | reason=replaced");
@@ -87,10 +99,16 @@ final class ResidentOrders {
             case WALK -> ResidentMovement.walk(worker, level, home, order.state, order.point);
             case FOLLOW -> target != null && ResidentMovement.follow(worker, level, home, order.state, target);
             case HOME -> ResidentMovement.home(worker, level, home);
-            case ATTACK -> target != null && ResidentCombat.attack(worker, level, home, order.state, target);
-            case PROTECT -> target != null && ResidentCombat.protect(worker, level, home, order.state, target);
+            case ATTACK -> target != null && allowsCombat(level, order, target) && ResidentCombat.attack(worker, level, home, order.state, target);
+            case PROTECT -> target != null && ResidentCombat.protect(worker, level, home, order.state, target,
+                enemy -> allowsCombat(level, order, enemy));
             case GUIDE -> target instanceof Player player && ResidentMovement.guide(worker, level, home, order.state, player, order.point);
             case WORK -> order.work.advance(worker, level, home);
         };
+    }
+
+    private static boolean allowsCombat(ServerLevel level, Order order, LivingEntity target) {
+        if (order.speaker == null || !(target instanceof Player opponent)) return true;
+        return level.getEntity(order.speaker) instanceof ServerPlayer speaker && speaker.canHarmPlayer(opponent);
     }
 }

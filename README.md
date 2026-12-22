@@ -4,12 +4,12 @@ Living Villages is an experimental Minecraft Java Edition mod. Villagers harvest
 
 ## Project status
 
-Version 0.4.0-rc.10 targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `.\gradlew.bat jar` on Windows or `./gradlew jar` on Linux to build the mod. Add `--offline` once dependencies are cached. See the [checks](docs/TESTING.md) for test commands and coverage. The server profiler includes a `livingvillages` section.
+Version 0.4.0-rc.11 targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `.\gradlew.bat jar` on Windows or `./gradlew jar` on Linux to build the mod. Add `--offline` once dependencies are cached. See the [checks](docs/TESTING.md) for test commands and coverage. The server profiler includes a `livingvillages` section.
 
 ## Installation
 
 1. Install Java 25 and NeoForge 26.3.0.88 for Minecraft 26.3.
-2. Replace any older Living Villages JAR with `build/libs/livingvillages-0.4.0-rc.10.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
+2. Replace any older Living Villages JAR with `build/libs/livingvillages-0.4.0-rc.11.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
 3. Start a test world. Place a lumberjack's chopping block near an unemployed adult villager in a flat area with oak trees. Leave space for the plot and its entrance. Wait for work hours.
 4. The worker makes a wooden axe for levels 1–3. Put a stone axe in the personal chest for level 4, a copper axe for level 7, an iron axe for level 10 and a diamond axe for level 13. A better axe works at any level. Use new, unnamed and unenchanted axes.
 5. Supply a straw bed for level 2 and torches for level 3. See the [house supplies](docs/BLUEPRINTS.md#lumberjack-supplies) for later levels. Shears help gather leaves. The last lumberjack house is level 16.
@@ -75,7 +75,17 @@ Voice conversations require Simple Voice Chat on the player’s client and permi
 2. On the client, open **Mods → Living Villages → Config → Microphone and recognition**. Set the `whisper-server` binary and a multilingual Whisper model such as `ggml-tiny.bin`. Use **Next input** to cycle through capture devices, or leave the microphone field blank to use the system input. Choose a language such as `en` or `ru`, or use `auto`. Save the settings and turn on resident conversations.
 3. Look at an available resident and wait for the microphone indicator. Ask “Do you have food?”, “What kind?” and “Can you give me one?”. The resident responds with gestures, sounds or an action. They face you and pause their regular work until they are out of range, their line of sight is blocked or you stay silent for 30 seconds. The microphone keeps listening while the previous sentence is being processed. Whisper, normal voice and shout reach up to 1, 4 and 10 blocks respectively. Use the dBFS readout to tune the three thresholds for your microphone.
 
-Look steadily at a block for at least one second, then turn to the resident and ask “Break this block.” You can also point while the conversation is open. For a natural tree, look at a log and ask “Cut down this tree.” The server remembers recent gaze targets for 30 seconds and provides the last eligible target and your armor points to the model. An accepted work command ends the conversation and starts the task. It uses the usual area and block permissions.
+Look steadily at a block, item or entity for at least one second, then turn to the resident and speak. You can also point at a block during a conversation. When a command refers to another resident, select that resident before opening the conversation with the one who should act. The server remembers recent gaze targets for 30 seconds and provides the last eligible target and your armor points to the model.
+
+| Actions | Example phrases |
+| --- | --- |
+| Look and move | “Look at this”, “Walk there”, “Come to me”, “Follow me for 30 seconds”, “Follow that villager”, “Run home”, “Guide me there”, “Return to work” |
+| Protect and attack | “Protect me”, “Protect that villager”, “Attack this mob” |
+| Hold an item and react | “Hold a torch”, “Hold this item”, “Nod”, “Shake your head”, “Show anger”, “Show joy” |
+| Work with blocks and items | “Break this block”, “Break the nearest stone”, “Pick up nearby items”, “Cut down this tree”, “Place cobblestone here” |
+| Work with terrain | “Clear this area 3 by 4 by 3”, “Level the ground 4 by 2 by 4” |
+
+Follow and protect default to 30 seconds and accept 1 to 120 seconds. Terrain sizes use X, Y and Z, from 1 to 8 blocks each, and start at the selected corner. A two-number size gives the width and length with a default Y of 3. Leveling uses Y for the fill depth and clears 20 layers above it. Placement uses the face you looked at and consumes a block from the resident's bag. Work respects protected areas and player build permissions. Attack commands respect server PvP. Movement and work orders end the conversation. Look away and back at the same resident to open a new conversation and cancel your order with “Return to work”.
 
 The optional `allowFoodGifts` setting is off by default. When enabled, a resident can give one unit of food they just showed if the same food is still in their hand or bag, they have a spare unit and the player has room. Each resident can give one gift every 24,000 game ticks.
 

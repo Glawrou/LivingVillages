@@ -3,13 +3,18 @@ package dev.livingvillages;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.DoubleHighBlockItem;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
@@ -32,8 +37,8 @@ final class ResidentWork extends ResidentTask {
         this(kind, target, type, pos -> true);
     }
 
-    ResidentWork(BlockPos target, BlockState expected) {
-        this(Kind.BREAK, target, expected.getBlock());
+    ResidentWork(BlockPos target, BlockState expected, Predicate<BlockPos> bounds) {
+        this(Kind.BREAK, target, expected.getBlock(), bounds);
         this.expected = expected;
     }
 
@@ -46,6 +51,10 @@ final class ResidentWork extends ResidentTask {
     }
 
     static BlockPos findBlock(Villager worker, ServerLevel level, Block type) {
+        return findBlock(worker, level, type, pos -> true);
+    }
+
+    static BlockPos findBlock(Villager worker, ServerLevel level, Block type, Predicate<BlockPos> bounds) {
         var plots = Plots.of(level);
         var center = worker.blockPosition();
         BlockPos closest = null;
@@ -55,7 +64,7 @@ final class ResidentWork extends ResidentTask {
             double candidate = pos.distToCenterSqr(worker.position());
             if (candidate >= distance || !level.isLoaded(pos)) continue;
             var state = level.getBlockState(pos);
-            if (!state.is(type) || !breakable(level, pos, state) || !usable(worker, level, plots, pos)) continue;
+            if (!state.is(type) || !breakable(level, pos, state) || !usable(worker, level, plots, pos) || !bounds.test(pos)) continue;
             closest = pos.immutable();
             distance = candidate;
         }
@@ -79,7 +88,7 @@ final class ResidentWork extends ResidentTask {
             if (progress.getBooleanOr("full", false)) home.putBoolean("full", true);
             return working;
         }
-        if (!usable(worker, level, Plots.of(level), target)) return blocked(worker, level, "target_unavailable");
+        if (!usable(worker, level, Plots.of(level), target) || !workBounds.test(target)) return blocked(worker, level, "target_unavailable");
         if (kind == Kind.TREE) return fell(worker, level, home);
         if (!Territory.enter(worker, level, target) || !Access.reach(worker, progress, target, Territory.around(target), 1)) {
             Activity.set(home, "walking");
@@ -114,17 +123,35 @@ final class ResidentWork extends ResidentTask {
 
     private boolean placeBlock(Villager worker, ServerLevel level, CompoundTag home) {
         if (!Territory.replaceable(level, target)
-            || !level.getEntitiesOfClass(LivingEntity.class, new AABB(target), LivingEntity::isAlive).isEmpty()) return false;
+            || !level.getEntitiesOfClass(LivingEntity.class, new AABB(target), LivingEntity::isAlive).isEmpty())
+            return blocked(worker, level, "placement_cell_occupied");
+        if (!placementAllowed(worker, level)) return blocked(worker, level, "placement_neighbour_protected");
         var bag = worker.getInventory();
         for (int i = 0; i < bag.getContainerSize(); i++) {
             if (!bag.getItem(i).is(type.asItem()) || !(bag.getItem(i).getItem() instanceof BlockItem)) continue;
             var stock = new Stock(bag);
             var item = stock.takeOne(i);
             Activity.set(home, "building");
-            stock.commit(() -> BlockPlacement.placeItem(worker, progress, target, item));
-            break;
+            if (!stock.commit(() -> BlockPlacement.placeItem(worker, progress, target, item)))
+                return blocked(worker, level, "block_placement_failed");
+            ResidentDiagnostics.workDone(worker, level, "place_block", target);
+            return false;
         }
-        return false;
+        return blocked(worker, level, "block_not_available_in_inventory");
+    }
+
+    private boolean placementAllowed(Villager worker, ServerLevel level) {
+        var plots = Plots.of(level);
+        if (type instanceof DoorBlock || type instanceof DoublePlantBlock || type.asItem() instanceof DoubleHighBlockItem) {
+            var upper = target.above();
+            return usable(worker, level, plots, upper) && workBounds.test(upper);
+        }
+        if (type instanceof BedBlock) {
+            WorkAction.look(worker, progress, target);
+            var head = target.relative(Direction.fromYRot(worker.yBodyRot));
+            return usable(worker, level, plots, head) && workBounds.test(head);
+        }
+        return true;
     }
 
     private boolean fell(Villager worker, ServerLevel level, CompoundTag home) {

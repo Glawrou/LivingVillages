@@ -187,6 +187,10 @@ final class ResidentVoiceClient {
             return false;
         }
         long now = System.nanoTime();
+        if (active.phase != Phase.LISTENING || active.microphone.hasSpeechBefore(now) || !active.captured.isEmpty()) {
+            if (active.phase != Phase.OPENING) active.switchSince = now;
+            return false;
+        }
         if (!resident.equals(active.switchTo)) {
             active.switchTo = resident;
             active.switchSince = now;

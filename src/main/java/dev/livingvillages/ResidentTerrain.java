@@ -1,5 +1,6 @@
 package dev.livingvillages;
 
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -37,17 +38,23 @@ final class ResidentTerrain extends ResidentTask {
 
     private final Volume above;
     private final Volume fill;
+    private final Predicate<BlockPos> allowed;
     private Phase phase = Phase.TREES;
     private long cursor;
     private ResidentWork work;
     private long workUntil;
 
-    private ResidentTerrain(Volume above, Volume fill) {
+    private ResidentTerrain(Volume above, Volume fill, Predicate<BlockPos> allowed) {
         this.above = above;
         this.fill = fill;
+        this.allowed = allowed;
     }
 
     static ResidentTerrain create(ServerLevel level, Vec3 point, Vec3 size, boolean grade) {
+        return create(level, point, size, grade, pos -> true);
+    }
+
+    static ResidentTerrain create(ServerLevel level, Vec3 point, Vec3 size, boolean grade, Predicate<BlockPos> allowed) {
         if (!dimension(size.x) || !dimension(size.y) || !dimension(size.z)) return null;
         var first = BlockPos.containing(point);
         long x = first.getX() + (long)Math.ceil(size.x) - 1;
@@ -59,7 +66,7 @@ final class ResidentTerrain extends ResidentTask {
         var base = first.atY((int)bottom);
         if (level.isOutsideBuildHeight(base) || level.isOutsideBuildHeight(last)
             || !level.getWorldBorder().isWithinBounds(base) || !level.getWorldBorder().isWithinBounds(last)) return null;
-        return new ResidentTerrain(new Volume(first, last), grade ? new Volume(base, last.atY(first.getY() - 1)) : null);
+        return new ResidentTerrain(new Volume(first, last), grade ? new Volume(base, last.atY(first.getY() - 1)) : null, allowed);
     }
 
     private static boolean dimension(double value) { return value > 0 && value <= Integer.MAX_VALUE; }
@@ -79,7 +86,7 @@ final class ResidentTerrain extends ResidentTask {
                 continue;
             }
             var pos = volume.at(cursor, phase == Phase.CUT);
-            if (!ResidentWork.usable(worker, level, plots, pos)) {
+            if (!ResidentWork.usable(worker, level, plots, pos) || !allowed.test(pos)) {
                 cursor++;
                 continue;
             }
@@ -91,7 +98,8 @@ final class ResidentTerrain extends ResidentTask {
             }
             cursor++;
             if (kind == null) continue;
-            work = new ResidentWork(kind, pos, kind == ResidentWork.Kind.PLACE ? Blocks.DIRT : null, volume::contains);
+            work = new ResidentWork(kind, pos, kind == ResidentWork.Kind.PLACE ? Blocks.DIRT : null,
+                cell -> volume.contains(cell) && allowed.test(cell));
             workUntil = level.getGameTime() + (kind == ResidentWork.Kind.TREE ? 4800 : 2400);
             return true;
         }

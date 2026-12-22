@@ -5,6 +5,7 @@ import java.util.ArrayDeque;
 import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,9 +23,10 @@ final class ResidentGaze {
     private static final long MAX_SAMPLE_GAP = Duration.ofMillis(250).toNanos();
     private static final int CAPACITY = 8;
 
-    record Target(BlockPos pos, BlockState block, UUID entity, String kind, String id) {
+    record Target(BlockPos pos, BlockState block, UUID entity, String kind, String id, Direction face) {
         String describe() {
-            return kind + " " + id + " at (" + pos.getX() + "," + pos.getY() + "," + pos.getZ() + ")";
+            return kind + " " + id + " at (" + pos.getX() + "," + pos.getY() + "," + pos.getZ() + ")"
+                + (face == null ? "" : " face=" + face.getName());
         }
 
         boolean sameTarget(Target other) {
@@ -40,8 +42,6 @@ final class ResidentGaze {
             return "armor_points=" + armor + " | gaze=" + (target == null ? "none"
                 : target.describe() + " | gaze_ms=" + focusedMillis);
         }
-        boolean canBreak() { return target != null && target.block() != null; }
-        boolean canFell() { return target != null && target.tree(); }
     }
 
     private record Focus(Target target, long lastSeen, long focusedMillis) {}
@@ -89,15 +89,15 @@ final class ResidentGaze {
         if (hit instanceof EntityHitResult entityHit) {
             var entity = entityHit.getEntity();
             if (entity instanceof ItemEntity item)
-                return new Target(item.blockPosition(), null, item.getUUID(), "item", BuiltInRegistries.ITEM.getKey(item.getItem().getItem()).toString());
-            return new Target(entity.blockPosition(), null, entity.getUUID(), "entity", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
+                return new Target(item.blockPosition(), null, item.getUUID(), "item", BuiltInRegistries.ITEM.getKey(item.getItem().getItem()).toString(), null);
+            return new Target(entity.blockPosition(), null, entity.getUUID(), "entity", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString(), null);
         }
         if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK) {
             var pos = blockHit.getBlockPos().immutable();
             if (!player.level().isLoaded(pos)) return null;
             var block = player.level().getBlockState(pos);
             if (!block.isAir()) return new Target(pos, block, null, block.is(BlockTags.LOGS) ? "log" : "block",
-                BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString());
+                BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString(), blockHit.getDirection());
         }
         return null;
     }

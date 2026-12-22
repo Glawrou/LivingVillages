@@ -1,6 +1,7 @@
 package dev.livingvillages;
 
 import java.util.List;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -11,6 +12,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /** Предоставляет общие действия жителей мода для явного вызова из серверной логики. */
@@ -316,10 +318,32 @@ public final class ResidentActions {
             && ResidentOrders.startWork(resident, level, new ResidentWork(kind, pos, type), ticks);
     }
 
-    static boolean breakBlock(Villager resident, BlockPos pos, net.minecraft.world.level.block.state.BlockState expected) {
+    static boolean breakBlock(Villager resident, BlockPos pos, BlockState expected, Predicate<BlockPos> allowed) {
         var level = server(resident);
         return level != null && ResidentWork.usable(resident, level, Plots.of(level), pos)
-            && ResidentOrders.startWork(resident, level, new ResidentWork(pos, expected), 600);
+            && allowed.test(pos) && ResidentOrders.startWork(resident, level, new ResidentWork(pos, expected, allowed), 600);
+    }
+
+    static boolean breakBlock(Villager resident, Block type, Predicate<BlockPos> allowed) {
+        var level = server(resident);
+        if (level == null || type == null || type.defaultBlockState().isAir()) return false;
+        var pos = ResidentWork.findBlock(resident, level, type, allowed);
+        return pos != null && ResidentOrders.startWork(resident, level,
+            new ResidentWork(pos, level.getBlockState(pos), allowed), 1200);
+    }
+
+    static boolean blockWork(Villager resident, BlockPos pos, ResidentWork.Kind kind, Block type, long ticks,
+                             Predicate<BlockPos> allowed) {
+        var level = server(resident);
+        return level != null && ResidentWork.usable(resident, level, Plots.of(level), pos) && allowed.test(pos)
+            && ResidentOrders.startWork(resident, level, new ResidentWork(kind, pos, type, allowed), ticks);
+    }
+
+    static boolean terrainWork(Villager resident, Vec3 point, Vec3 size, boolean grade, Predicate<BlockPos> allowed) {
+        var level = server(resident);
+        if (level == null) return false;
+        var work = ResidentTerrain.create(level, point, size, grade, allowed);
+        return work != null && ResidentOrders.startWork(resident, level, work, 6000);
     }
 
     private static boolean followTarget(Villager resident, LivingEntity target, long ticks) {
