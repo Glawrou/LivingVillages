@@ -9,6 +9,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class ResidentVoiceConfig {
     private static final ModConfigSpec CLIENT;
     private static final ModConfigSpec SERVER;
+    private static final ModConfigSpec MODEL_SERVER;
     private static final ModConfigSpec.BooleanValue LISTEN;
     private static final ModConfigSpec.BooleanValue ALLOW;
     private static final ModConfigSpec.ConfigValue<String> WHISPER_EXECUTABLE;
@@ -18,6 +19,10 @@ public final class ResidentVoiceConfig {
     private static final ModConfigSpec.DoubleValue SPEECH_FLOOR;
     private static final ModConfigSpec.DoubleValue NORMAL_FROM;
     private static final ModConfigSpec.DoubleValue SHOUT_FROM;
+    private static final ModConfigSpec.ConfigValue<String> LLAMA_EXECUTABLE;
+    private static final ModConfigSpec.ConfigValue<String> FUNCTION_MODEL;
+    private static final ModConfigSpec.IntValue MODEL_THREADS;
+    private static final ModConfigSpec.BooleanValue FOOD_GIFTS;
 
     static {
         var client = new ModConfigSpec.Builder();
@@ -40,6 +45,14 @@ public final class ResidentVoiceConfig {
         var server = new ModConfigSpec.Builder();
         ALLOW = server.comment("Allow voice interactions with residents on this server.").define("enabled", false);
         SERVER = server.build();
+        var modelServer = new ModConfigSpec.Builder();
+        LLAMA_EXECUTABLE = modelServer.comment("Path to a local llama-server executable.").define("llamaExecutable", "");
+        FUNCTION_MODEL = modelServer.comment("Path to a FunctionGemma GGUF with its tool-call chat template.")
+            .define("functionModel", "");
+        MODEL_THREADS = modelServer.comment("CPU threads used by llama-server.").defineInRange("threads", 2, 1, 16);
+        FOOD_GIFTS = modelServer.comment("Allow one surplus food gift per resident per Minecraft day.")
+            .define("allowFoodGifts", false);
+        MODEL_SERVER = modelServer.build();
     }
 
     private ResidentVoiceConfig() {}
@@ -47,6 +60,7 @@ public final class ResidentVoiceConfig {
     static void register(ModContainer container) {
         container.registerConfig(ModConfig.Type.CLIENT, CLIENT, "livingvillages-voice-client.toml");
         container.registerConfig(ModConfig.Type.SYNCED, SERVER, "livingvillages-voice-server.toml");
+        container.registerConfig(ModConfig.Type.LOCAL, MODEL_SERVER, "livingvillages-voice-model.toml");
     }
 
     /** @return загружен ли Simple Voice Chat в текущем процессе Minecraft */
@@ -98,4 +112,14 @@ public final class ResidentVoiceConfig {
         return new Input(WHISPER_EXECUTABLE.get().strip(), WHISPER_MODEL.get().strip(), LANGUAGE.get().strip(),
             MICROPHONE.get().strip(), SPEECH_FLOOR.get(), NORMAL_FROM.get(), SHOUT_FROM.get());
     }
+
+    record Model(String executable, String weights, int threads) {
+        boolean configured() { return !executable.isBlank() && !weights.isBlank(); }
+    }
+
+    static Model model() {
+        return new Model(LLAMA_EXECUTABLE.get().strip(), FUNCTION_MODEL.get().strip(), MODEL_THREADS.get());
+    }
+
+    static boolean foodGifts() { return MODEL_SERVER.isLoaded() && FOOD_GIFTS.get(); }
 }

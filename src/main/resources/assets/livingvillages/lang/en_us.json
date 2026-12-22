@@ -5,6 +5,7 @@
   "livingvillages.voice.warming": "Loading speech recognition…",
   "livingvillages.voice.unavailable": "Speech recognition unavailable. Check the resident voice settings.",
   "livingvillages.voice.microphone_error": "Microphone unavailable. Check your selected input.",
+  "livingvillages.voice.server_model_error": "The server's resident conversation model is unavailable.",
   "livingvillages.voice.requires_chat": "Install Simple Voice Chat for resident conversations",
   "livingvillages.voice.on": "Resident conversations: On",
   "livingvillages.voice.off": "Resident conversations: Off",

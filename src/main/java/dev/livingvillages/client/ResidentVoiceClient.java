@@ -50,10 +50,15 @@ final class ResidentVoiceClient {
     private Conversation active;
     private UUID blocked;
     private String status;
+    private boolean announced;
+    private ResidentVoicePackets.Readiness modelStatus;
 
     @SubscribeEvent
     static void register(RegisterClientPayloadHandlersEvent event) {
         event.register(ResidentVoicePackets.Reply.ID, (reply, context) -> CLIENT.reply(reply));
+        event.register(ResidentVoicePackets.ModelStatus.ID, (packet, context) -> {
+            if (CLIENT.announced) CLIENT.modelStatus = packet.readiness();
+        });
     }
 
     @SubscribeEvent
@@ -90,18 +95,26 @@ final class ResidentVoiceClient {
             disable(true);
             level = game.level;
             input = settings;
-            if (input.configured()) whisper = new LocalWhisper(input);
+            if (input.configured()) {
+                whisper = new LocalWhisper(input);
+                sendAvailability(true);
+            }
         }
         if (whisper == null || whisper.failed()) {
             close(true);
             status = "unavailable";
             return;
         }
-        if (!whisper.ready()) {
+        if (!whisper.ready() || modelStatus == null || modelStatus == ResidentVoicePackets.Readiness.WARMING) {
             status = "warming";
             return;
         }
-        if ("warming".equals(status)) status = null;
+        if (modelStatus != ResidentVoicePackets.Readiness.READY) {
+            close(true);
+            status = modelStatus == ResidentVoicePackets.Readiness.DISABLED ? "server_disabled" : "server_model_error";
+            return;
+        }
+        if ("warming".equals(status) || "server_disabled".equals(status) || "server_model_error".equals(status)) status = null;
         var target = game.gui.screen() == null ? ResidentVoiceTarget.lookingAt(game.player) : null;
         var resident = target == null ? null : target.getUUID();
         if (blocked != null && !blocked.equals(resident)) blocked = null;
@@ -125,7 +138,7 @@ final class ResidentVoiceClient {
     private static boolean available(Minecraft game) {
         return game.player != null && game.level != null && game.getConnection() != null
             && ResidentVoiceConfig.clientEnabled() && ResidentVoiceConfig.serverEnabled()
-            && NetworkRegistry.hasChannel(game.getConnection(), ResidentVoicePackets.Conversation.ID.id());
+            && NetworkRegistry.hasChannel(game.getConnection(), ResidentVoicePackets.Availability.ID.id());
     }
 
     private void open(UUID resident) {
@@ -181,7 +194,10 @@ final class ResidentVoiceClient {
         }
         if (reply.sequence() == 0 && active.phase == Phase.OPENING
             || reply.sequence() == active.sequence && active.phase == Phase.WAITING_REPLY) {
-            if (!available(Minecraft.getInstance())) close(true);
+            var game = Minecraft.getInstance();
+            var resident = available(game) && game.level == level && game.gui.screen() == null
+                ? ResidentVoiceTarget.lookingAt(game.player) : null;
+            if (resident == null || !active.resident.equals(resident.getUUID())) close(true);
             else reopenMicrophone(reply.gestureTicks());
         }
     }
@@ -206,12 +222,22 @@ final class ResidentVoiceClient {
 
     private void disable(boolean notify) {
         close(notify);
+        if (notify && announced) sendAvailability(false);
+        announced = false;
+        modelStatus = null;
         if (whisper != null) whisper.close();
         whisper = null;
         input = null;
         level = null;
         blocked = null;
         status = null;
+    }
+
+    private void sendAvailability(boolean enabled) {
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection == null || !NetworkRegistry.hasChannel(connection, ResidentVoicePackets.Availability.ID.id())) return;
+        announced = enabled;
+        ClientPacketDistributor.sendToServer(new ResidentVoicePackets.Availability(enabled));
     }
 
     private Component label() {

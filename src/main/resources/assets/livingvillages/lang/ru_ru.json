@@ -5,6 +5,7 @@
   "livingvillages.voice.warming": "Загрузка модели распознавания…",
   "livingvillages.voice.unavailable": "Распознавание недоступно. Проверьте настройки общения с жителями.",
   "livingvillages.voice.microphone_error": "Микрофон недоступен. Проверьте выбранное устройство.",
+  "livingvillages.voice.server_model_error": "Серверная модель общения с жителями недоступна.",
   "livingvillages.voice.requires_chat": "Для общения с жителями установите Simple Voice Chat",
   "livingvillages.voice.on": "Голосовое общение с жителями: вкл.",
   "livingvillages.voice.off": "Голосовое общение с жителями: выкл.",

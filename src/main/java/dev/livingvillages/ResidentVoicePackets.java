@@ -18,6 +18,38 @@ public final class ResidentVoicePackets {
 
     private ResidentVoicePackets() {}
 
+    /** Клиентский сигнал о включённой функции и локальном распознавании. */
+    public record Availability(boolean enabled) implements CustomPacketPayload {
+        /** Идентификатор сообщения о доступности клиента. */
+        public static final Type<Availability> ID = new Type<>(Identifier.parse("livingvillages:voice_availability"));
+
+        /** @return тип сообщения о доступности клиента */
+        @Override
+        public Type<Availability> type() { return ID; }
+    }
+
+    /** Состояния готовности голосовой функции на сервере. */
+    public enum Readiness {
+        /** Функция запрещена. */
+        DISABLED,
+        /** Загружается модель. */
+        WARMING,
+        /** Сервер принимает разговоры. */
+        READY,
+        /** Модель недоступна. */
+        FAILED
+    }
+
+    /** Снимок готовности модели для клиента, включившего голосовую функцию. */
+    public record ModelStatus(Readiness readiness) implements CustomPacketPayload {
+        /** Идентификатор состояния серверной модели. */
+        public static final Type<ModelStatus> ID = new Type<>(Identifier.parse("livingvillages:voice_model_status"));
+
+        /** @return тип состояния серверной модели */
+        @Override
+        public Type<ModelStatus> type() { return ID; }
+    }
+
     /** Уровни слышимости речи и их включительные границы в блоках. */
     public enum Volume {
         /** Шёпот. */
@@ -66,6 +98,12 @@ public final class ResidentVoicePackets {
     @SubscribeEvent
     static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("1").optional();
+        registrar.playToServer(Availability.ID, ByteBufCodecs.BOOL.map(Availability::new, Availability::enabled),
+            (packet, context) -> {
+                if (context.player() instanceof ServerPlayer player) ResidentVoiceConversations.availability(player, packet.enabled());
+            });
+        registrar.playToClient(ModelStatus.ID, ByteBufCodecs.idMapper(index -> Readiness.values()[index], Readiness::ordinal)
+            .map(ModelStatus::new, ModelStatus::readiness));
         registrar.playToServer(Conversation.ID, StreamCodec.composite(UUIDUtil.STREAM_CODEC, Conversation::session,
             UUIDUtil.STREAM_CODEC, Conversation::resident, ByteBufCodecs.BOOL, Conversation::open, Conversation::new),
             (packet, context) -> {
