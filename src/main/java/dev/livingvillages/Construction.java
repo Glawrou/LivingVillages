@@ -48,6 +48,10 @@ final class Construction {
 
     private boolean ready() {
         if (Equipment.nextTier(data) != 1) return false;
+        if (!hasStarterChests()) {
+            data.putString("blocked", "missing chest");
+            return false;
+        }
         for (var item : plan.bill().entrySet()) {
             if (item.getKey() == Blocks.DIRT.asItem()) continue;
             if (Furnishings.count(supplies, item.getKey()) < item.getValue()) {
@@ -56,6 +60,10 @@ final class Construction {
             }
         }
         return available(level, origin, data, plan, null);
+    }
+
+    private boolean hasStarterChests() {
+        return supplies.countItem(Blocks.CHEST.asItem()) >= plan.chests().size() - 1;
     }
 
     static boolean available(ServerLevel level, BlockPos origin, CompoundTag data, Blueprint next, Blueprint previous) {
@@ -100,6 +108,7 @@ final class Construction {
         if (index >= plan.parts().size()) {
             boolean installed = data.contains("building");
             if (installed) {
+                if (tier == 0 && !data.contains("yardCargo") && !hasStarterChests()) return false;
                 for (var station : plan.chests()) {
                     if (!SiteClearance.clear(worker, data, origin.offset(station.offset()))) return true;
                 }

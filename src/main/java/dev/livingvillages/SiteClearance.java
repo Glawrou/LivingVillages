@@ -67,9 +67,13 @@ final class SiteClearance {
         var state = level.getBlockState(pos);
         if (state.isAir() || !vegetation(state)) return true;
         if (!Territory.around(PlotLayout.of(data).origin()).approachBlock(worker, PlotLayout.of(data).origin(), pos)) return false;
+        removeVegetation(worker, data, pos, state);
+        return false;
+    }
+
+    static void removeVegetation(Villager worker, CompoundTag data, BlockPos pos, BlockState state) {
         WorkAction.look(worker, data, pos);
         new BlockRemoval(worker, data, pos, state).remove(net.minecraft.world.level.block.Block.UPDATE_ALL);
-        return false;
     }
 
     static boolean lead(Villager worker, ServerLevel level, CompoundTag data, boolean cancel) {

@@ -153,6 +153,7 @@ final class Workshop implements Economy {
         var state = data.getBooleanOr("cargoTable", false) ? Workstations.lumberjack(data).defaultBlockState()
             : sites.chestState(pos);
         if (BlockPlacement.station(worker, data, pos, state, ticks)) {
+            if (state.is(Blocks.CHEST)) sites.restoreChestPair(pos);
             data.remove("stationCargo");
             data.remove("cargoTable");
         }
@@ -206,13 +207,13 @@ final class Workshop implements Economy {
             return new Construction(worker, level, data, new net.minecraft.world.SimpleContainer(27)).advance(buildingTicks);
         }
         if (chest == null) return restore(bag, store, false, workTicks);
-        if (level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) return replaceOldBench(all, workTicks);
         boolean full = data.getBooleanOr("full", false);
         var rebuild = new Rebuild(worker, level, data, chest);
         if (data.getIntOr("tier", 0) > 0 && (chest.getContainerSize() < 27 * sites.stores().size()
             || data.getBooleanOr("splitStores", false) && worker.tickCount % 20 == 0)) {
-            if (repairChest(chest, workTicks)) return true;
+            if (repairChest(all, workTicks)) return true;
         }
+        if (level.getBlockState(bench).is(Blocks.CRAFTING_TABLE)) return replaceOldBench(all, workTicks);
         var house = new Construction(worker, level, data, chest);
         if (house.advance(buildingTicks)) return true;
         if (!full && (data.contains("tree") || data.getBooleanOr("plant", false))) return false;
@@ -257,12 +258,13 @@ final class Workshop implements Economy {
         return production.stocked(chest);
     }
 
-    private boolean repairChest(Container chest, long ticks) {
+    private boolean repairChest(Container materials, long ticks) {
         for (var part : Blueprint.current(data).chests()) {
             var pos = PlotLayout.of(data).origin().offset(part.offset());
             if (!level.isLoaded(pos) || !Territory.replaceable(level, pos)) continue;
-            var stock = new Stock(chest);
-            if (!stock.take(Blocks.CHEST, 1) && !stock.take(wood.block("planks"), 8)) return false;
+            var stock = new Stock(materials);
+            if (!stock.take(Blocks.CHEST, 1) && !stock.take(wood.block("planks"), 8)
+                && !stock.takeMatching(stack -> stack.is(net.minecraft.tags.ItemTags.LOGS), 2)) return false;
             if (timed("chest", ticks)) carryStation(stock, pos, false, ticks);
             return true;
         }

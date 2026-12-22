@@ -115,7 +115,10 @@ final class LumberjackProduction implements Production {
                     target += 8;
                 }
                 if (item == Items.STICK) target = 8;
-                if (item == Items.CHEST && tier > 0) target = plans.at(next).chests().size() - plans.at(tier).chests().size();
+                if (item == Items.CHEST) {
+                    int existing = tier == 0 ? 1 : plans.at(tier).chests().size();
+                    target = plans.at(next).chests().size() - existing;
+                }
             } else if (item == Items.CHEST) target = 0;
             int stored = chest.countItem(item);
             boolean capped = next == 0 && (item == wood.block("slab").asItem() || item == wood.block("stairs").asItem());

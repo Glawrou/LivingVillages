@@ -26,7 +26,7 @@ Local Y 20 is the first layer above ground. The loader uses the house size and r
 
 Lumberjack levels 1–4 contain a floor one block below the surface and no underground air. Level 5 has 29 underground air blocks. Levels 6–11 have 47 each. Their deepest building blocks are five blocks below the surface. The worker follows these shapes without excavating the whole lower half.
 
-The importer drops natural ground, ores, outdoor air, entities and block entity data. It keeps dirt and grass blocks starting at local Y 20, where they form parts of the house. It also keeps basement air, dirt paths and other building materials. Before construction, a builder can clear natural trees rooted on the site or up to two blocks outside it. Builders shape path tiles from soil already on the site. They can do it with any tool or with empty hands. A tile on unsuitable ground is skipped.
+The importer drops natural ground, ores, outdoor air, entities and block entity data. It keeps dirt and grass blocks starting at local Y 20, where they form parts of the house. It also keeps basement air, dirt paths and other building materials. Builders clear natural trees rooted on the site or in the five-block strip around it. During construction they remove natural leaves from blueprint cells. Builders shape path tiles from soil already on the site. They can do it with any tool or with empty hands. A tile on unsuitable ground is skipped.
 
 The workbench and personal storage move from the yard to the saved positions. Levels 1–6 use wall signs and levels 7–16 use hanging signs. The server writes translation keys and a level number. Each player sees their own language, with English as the fallback.
 
@@ -36,7 +36,7 @@ The table shows full blueprint totals. Right-click the house sign for the next u
 
 | Level | Chest blocks | Other supplies |
 | --- | --- | --- |
-| 1 | 1 | None |
+| 1 | 2 | None |
 | 2 | 2 | 1 straw bed |
 | 3 | 4 | 1 straw bed and 9 torches |
 | 4 | 4 | 64 cobblestone, 10 torches and 1 straw bed |

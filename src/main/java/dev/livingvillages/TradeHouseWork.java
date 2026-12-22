@@ -195,6 +195,7 @@ final class TradeHouseWork {
     boolean advance() {
         var changes = changes();
         String phase = project.getStringOr("phase", "");
+        boolean newHouse = project.getIntOr("from", 0) == 0;
         if (!project.getBooleanOr("professionStation", false)) {
             if (phase.equals("remove") || phase.equals("place")) project.putInt("cursor", 0);
             project.putBoolean("professionStation", true);
@@ -205,7 +206,6 @@ final class TradeHouseWork {
         }
         if (phase.isEmpty()) {
             if (!gather(changes.cost())) return false;
-            boolean newHouse = project.getIntOr("from", 0) == 0;
             if (!canStart(changes, newHouse)) {
                 defer();
                 return false;
@@ -213,8 +213,9 @@ final class TradeHouseWork {
             phase = newHouse ? "trees" : "remove";
             project.putString("phase", phase);
         }
+        boolean needsClearing = newHouse && !project.getBooleanOr("clearedFiveBlockMargin", false);
+        if (needsClearing && !clearSite()) return false;
         if (phase.equals("trees")) {
-            if (!clearSite()) return false;
             if (!canStart(changes, false)) {
                 defer();
                 return false;
@@ -222,6 +223,7 @@ final class TradeHouseWork {
             project.putString("phase", "remove");
             phase = "remove";
         }
+        if (needsClearing) project.putBoolean("clearedFiveBlockMargin", true);
         int cursor = project.getIntOr("cursor", 0);
         if (phase.equals("remove")) {
             if (cursor < changes.remove().size()) {
@@ -296,7 +298,7 @@ final class TradeHouseWork {
         }
         if (result == PlotClearing.Step.WORKING) return false;
         project.remove("clearing");
-        if (result == PlotClearing.Step.DONE) return true;
+        if (result == PlotClearing.Step.DONE) return false;
         forest.clearTree(false);
         defer();
         return false;
@@ -397,6 +399,10 @@ final class TradeHouseWork {
                 action.remove("tradeBreak");
                 cargo.save();
             }
+            return false;
+        }
+        if (Territory.replaceable(level, pos) && !state.isAir()) {
+            SiteClearance.removeVegetation(builder, action, pos, state);
             return false;
         }
         if (part.state().isAir() || !Territory.replaceable(level, pos)) {

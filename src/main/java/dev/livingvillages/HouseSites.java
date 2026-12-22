@@ -8,7 +8,9 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.properties.ChestType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -122,6 +124,15 @@ final class HouseSites {
         return Blocks.CHEST.defaultBlockState();
     }
 
+    void restoreChestPair(BlockPos pos) {
+        var state = chestState(pos);
+        if (state.getValue(ChestBlock.TYPE) == ChestType.SINGLE) return;
+        var other = pos.relative(ChestBlock.getConnectedDirection(state));
+        if (storage.at(other) == null) return;
+        // Меняем состояние той же половины сундука, сохраняя её блок-сущность и вещи.
+        level.setBlock(other, chestState(other), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+    }
+
     // Прямое восстановление снимка при откате и подготовке тестового мира.
     boolean placeChest(BlockPos pos, Blueprint.Part part) {
         var state = part == null ? Blocks.CHEST.defaultBlockState() : part.state();
@@ -131,9 +142,13 @@ final class HouseSites {
     }
 
     private void loadChest(ChestBlockEntity box, CompoundTag saved) {
+        readChest(box, saved);
+        storage.mark(box.getBlockPos());
+    }
+
+    private void readChest(ChestBlockEntity box, CompoundTag saved) {
         box.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
             net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), saved));
-        storage.mark(box.getBlockPos());
     }
 
     private boolean collectYardChest(BlockPos target) {
@@ -174,7 +189,7 @@ final class HouseSites {
         int packed = data.getIntOr("packed", 1);
         int extra = plan.chests().size() - packed;
         int fitted = data.getIntOr("fitted", 0);
-        if (extra < 0 || fitted == 0 && supplies.countItem(Blocks.CHEST.asItem()) < extra)
+        if (extra < 0 || fitted == 0 && !data.contains("yardCargo") && supplies.countItem(Blocks.CHEST.asItem()) < extra)
             return false;
         for (int i = 0; i < plan.chests().size(); i++) {
             var part = plan.chests().get(i);
@@ -185,6 +200,11 @@ final class HouseSites {
         }
         if (!retained(plan.table(), plan) && !relocateTable(layout.bench(), destination)) return false;
         if (home == null && !collectYardChest(layout.origin().offset(plan.chests().getFirst().offset()))) return false;
+        var carried = home == null ? new ChestBlockEntity(layout.store(), Blocks.CHEST.defaultBlockState()) : null;
+        if (carried != null) {
+            readChest(carried, data.getCompoundOrEmpty("yardCargo"));
+        }
+        var fittingStock = carried == null ? supplies : carried;
         int reusable = packed;
         for (var part : plan.chests()) if (retained(part, plan)) reusable--;
         for (int i = 0; i < plan.chests().size(); i++) {
@@ -193,9 +213,16 @@ final class HouseSites {
             boolean paid = reusable-- <= 0;
             if (i < fitted) continue;
             var pos = layout.origin().offset(part.offset());
-            var cost = new Stock(supplies);
-            if (paid && !cost.take(Blocks.CHEST, 1)) return false;
+            var cost = new Stock(fittingStock);
+            if (paid && !cost.take(Blocks.CHEST, 1)) {
+                // В старом сохранении двор мог быть разобран до добавления второй половины.
+                if (home == null) break;
+                return false;
+            }
             if (!cost.commit(() -> BlockPlacement.station(worker, data, pos, part.state(), ticks))) return false;
+            if (carried != null && paid) {
+                data.put("yardCargo", carried.saveWithoutMetadata(level.registryAccess()));
+            }
             data.putInt("fitted", i + 1);
             if (i + 1 < plan.chests().size()) return false;
         }

@@ -179,7 +179,7 @@ record Blueprint(Trade trade, int tier, Wood wood, Rotation rotation, boolean le
             for (var entry : tag.getListOrEmpty("palette")) {
                 var raw = entry.asCompound().orElseThrow();
                 String id = raw.getStringOr("id", "");
-                if (!id.equals("livingvillages:guard_post")
+                if (!id.equals("livingvillages:guard_post") && !(key.trade == null && id.equals("livingvillages:chopping_block"))
                     && (!id.startsWith("minecraft:") || !ALLOWED.contains(id.substring(10)))) throw new IOException(id);
                 var state = NbtUtils.readBlockState(BuiltInRegistries.BLOCK, raw);
                 if (state.is(sourceStation)) state = station.withPropertiesOf(state);

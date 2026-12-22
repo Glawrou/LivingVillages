@@ -209,6 +209,11 @@ final class Groundwork {
             next(data, index, jobs.length);
             return;
         }
+        if (!cutting && TreeSurvey.naturalLeaf(state)) {
+            if (data.getBooleanOr("replay", false) || area.approachBlock(worker, plot, pos))
+                SiteClearance.removeVegetation(worker, data, pos, state);
+            return;
+        }
         if (!cutting && DirtGathering.needed(worker, level, data, jobs.length - index)) {
             DirtGathering.advance(worker, level, data, area, ticks);
             return;

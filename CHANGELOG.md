@@ -2,6 +2,8 @@
 
 ## 2026-12-22
 
+- Clear natural trees up to five blocks beyond house sites and remove leftover natural leaves from construction cells.
+- Update the first lumberjack house with a double chest. Let existing houses add the missing half and keep stored items.
 - Connect village roads to the existing lumberjack frontage instead of laying a second strip beside it. Give safe cells along the full planned road priority in pathfinding and in the path overlay.
 - Move client screens, overlays and rendering into the client package, and move shared route helpers into the navigation package.
 - Lead builders out of their homes before searching for dirt. Allow dirt paths as a standing surface and keep planned roads clear of digging.
