@@ -5,17 +5,11 @@ import dev.livingvillages.ResidentVoicePackets.Volume;
 import java.io.ByteArrayOutputStream;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.DataLine;
 import javax.sound.sampled.LineUnavailableException;
-import javax.sound.sampled.TargetDataLine;
 
 /** Читает локальный PCM и отделяет реплику от шума и пауз. */
 final class ResidentMicrophone implements AutoCloseable {
-    static final int SAMPLE_RATE = 16_000;
-    private static final AudioFormat FORMAT = new AudioFormat(SAMPLE_RATE, 16, 1, true, false);
-    private static final int FRAME_BYTES = 640;
+    private static final int FRAME_BYTES = ResidentAudioInput.FRAME_BYTES;
     private static final int MAX_FRAMES = 400;
     private static final int END_SILENCE_FRAMES = 24;
     private static final int MIN_SPEECH_FRAMES = 6;
@@ -41,21 +35,19 @@ final class ResidentMicrophone implements AutoCloseable {
     public void close() { worker.interrupt(); }
 
     private void listen(ResidentVoiceConfig.Input input, Consumer<Phrase> captured) {
-        try (var line = open(input.microphone())) {
+        try (var line = ResidentAudioInput.open(input.microphone())) {
             if (Thread.currentThread().isInterrupted()) return;
             line.start();
             recording = true;
             byte[] frame = new byte[FRAME_BYTES];
             var collector = new Speech(input, captured);
             while (!Thread.currentThread().isInterrupted()) {
-                if (line.available() < frame.length) {
+                if (!line.read(frame)) {
                     Thread.sleep(8);
                     continue;
                 }
-                if (line.read(frame, 0, frame.length) == frame.length) {
-                    level = dbfs(frame);
-                    collector.accept(frame, level);
-                }
+                level = dbfs(frame);
+                collector.accept(frame, level);
             }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
@@ -63,25 +55,6 @@ final class ResidentMicrophone implements AutoCloseable {
             failed = true;
         } finally {
             recording = false;
-        }
-    }
-
-    private static TargetDataLine open(String microphone) throws LineUnavailableException {
-        var info = new DataLine.Info(TargetDataLine.class, FORMAT);
-        if (microphone.isBlank()) return open((TargetDataLine) AudioSystem.getLine(info));
-        for (var mixer : AudioSystem.getMixerInfo()) {
-            if (mixer.getName().equals(microphone)) return open((TargetDataLine) AudioSystem.getMixer(mixer).getLine(info));
-        }
-        throw new IllegalArgumentException("Configured microphone was not found");
-    }
-
-    private static TargetDataLine open(TargetDataLine line) throws LineUnavailableException {
-        try {
-            line.open(FORMAT, FRAME_BYTES * 8);
-            return line;
-        } catch (LineUnavailableException | RuntimeException error) {
-            line.close();
-            throw error;
         }
     }
 

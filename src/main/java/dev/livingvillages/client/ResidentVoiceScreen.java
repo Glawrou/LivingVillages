@@ -83,7 +83,9 @@ public final class ResidentVoiceScreen {
             int y = Math.max(8, (height - 218) / 2);
             executable = field("executable", draft.executable(), x, y, w);
             model = field("model_file", draft.model(), x, y + 33, w);
-            microphone = field("microphone", draft.microphone(), x, y + 66, w);
+            microphone = field("microphone", draft.microphone(), x, y + 66, w - 75);
+            addRenderableWidget(Button.builder(text("next_microphone"), button -> nextMicrophone())
+                .bounds(x + w - 70, y + 78, 70, 19).build());
             language = field("language", draft.language(), x, y + 99, w);
             int part = (w - 12) / 3;
             floor = field("floor", Double.toString(draft.floor()), x, y + 132, part);
@@ -95,6 +97,16 @@ public final class ResidentVoiceScreen {
                 .bounds(width / 2 - 105, y + 190, 100, 20).build());
             addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), button -> onClose())
                 .bounds(width / 2 + 5, y + 190, 100, 20).build());
+        }
+
+        private void nextMicrophone() {
+            try {
+                var names = ResidentAudioInput.names();
+                int next = names.indexOf(microphone.getValue()) + 1;
+                microphone.setValue(next < names.size() ? names.get(next) : "");
+            } catch (IllegalArgumentException | SecurityException unavailable) {
+                microphone.setValue("");
+            }
         }
 
         private EditBox field(String key, String value, int x, int y, int width) {

@@ -4,12 +4,12 @@ Living Villages is an experimental Minecraft Java Edition mod. Villagers harvest
 
 ## Project status
 
-Version 0.4.0-rc.1 targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `.\gradlew.bat jar` on Windows or `./gradlew jar` on Linux to build the mod. Add `--offline` once dependencies are cached. See the [checks](docs/TESTING.md) for test commands and coverage. The server profiler includes a `livingvillages` section.
+Version 0.4.0-rc.2 targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `.\gradlew.bat jar` on Windows or `./gradlew jar` on Linux to build the mod. Add `--offline` once dependencies are cached. See the [checks](docs/TESTING.md) for test commands and coverage. The server profiler includes a `livingvillages` section.
 
 ## Installation
 
 1. Install Java 25 and NeoForge 26.3.0.88 for Minecraft 26.3.
-2. Replace any older Living Villages JAR with `build/libs/livingvillages-0.4.0-rc.1.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
+2. Replace any older Living Villages JAR with `build/libs/livingvillages-0.4.0-rc.2.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
 3. Start a test world. Place a lumberjack's chopping block near an unemployed adult villager in a flat area with oak trees. Leave space for the plot and its entrance. Wait for work hours.
 4. The worker makes a wooden axe for levels 1–3. Put a stone axe in the personal chest for level 4, a copper axe for level 7, an iron axe for level 10 and a diamond axe for level 13. A better axe works at any level. Use new, unnamed and unenchanted axes.
 5. Supply a straw bed for level 2 and torches for level 3. See the [house supplies](docs/BLUEPRINTS.md#lumberjack-supplies) for later levels. Shears help gather leaves. The last lumberjack house is level 16.
@@ -72,12 +72,14 @@ Lumberjacks and archers retreat at half health or below. They resume their dutie
 Voice conversations require Simple Voice Chat on the player’s client and permission from the server. The feature is off by default. Install suitable local builds of [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on the client and [llama.cpp](https://github.com/ggml-org/llama.cpp) on the server, including any libraries required by the builds. Single-player uses both on the same machine.
 
 1. Start Minecraft once to create the config files. On the server, set `enabled = true` in `config/livingvillages-voice-server.toml`. In `config/livingvillages-voice-model.toml`, set `llamaExecutable` to the `llama-server` binary and `functionModel` to a FunctionGemma GGUF with its tool-calling chat template. Restart the server or reopen the single-player world after editing the server config.
-2. On the client, open **Mods → Living Villages → Config → Microphone and recognition**. Set the `whisper-server` binary and a multilingual Whisper model such as `ggml-tiny.bin`. Leave the microphone field blank to use the system input. Choose a language such as `en` or `ru`, or use `auto`. Save the settings and turn on resident conversations.
+2. On the client, open **Mods → Living Villages → Config → Microphone and recognition**. Set the `whisper-server` binary and a multilingual Whisper model such as `ggml-tiny.bin`. Use **Next input** to cycle through capture devices, or leave the microphone field blank to use the system input. Choose a language such as `en` or `ru`, or use `auto`. Save the settings and turn on resident conversations.
 3. Look at an available resident and wait for the microphone indicator. Ask “Do you have food?”, “What kind?” and “Can you give me one?”. The resident responds with gestures, sounds or an action. Whisper, normal voice and shout reach up to 1, 4 and 10 blocks respectively. Use the dBFS readout to tune the three thresholds for your microphone.
 
 The optional `allowFoodGifts` setting is off by default. When enabled, a resident can give one unit of food they just showed if they have a spare unit and the player has room. Each resident can give one gift every 24,000 game ticks.
 
 The player’s Minecraft client sends recognized text to the server. It processes audio locally. Simple Voice Chat follows its own transmit setting, so other players may hear conversations with residents when voice activation is on. Use the [voice acceptance checklist](docs/TESTING.md#manual-checks-for-040) to verify the release candidate on your setup.
+
+If a model fails to start, check `logs/latest.log` on the side that runs it. The log records a startup error or native exit code. Conversation text and audio stay out of the log.
 
 ## Testing and settings
 

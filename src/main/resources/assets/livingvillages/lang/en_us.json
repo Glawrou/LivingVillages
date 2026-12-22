@@ -4,6 +4,7 @@
   "livingvillages.voice.executable": "whisper-server executable",
   "livingvillages.voice.model_file": "Whisper model file",
   "livingvillages.voice.microphone": "Microphone name (blank for default)",
+  "livingvillages.voice.next_microphone": "Next input",
   "livingvillages.voice.language": "Recognition language (auto, en, ru)",
   "livingvillages.voice.floor": "Speech (dBFS)",
   "livingvillages.voice.normal": "Normal (dBFS)",

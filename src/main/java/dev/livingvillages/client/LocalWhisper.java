@@ -1,5 +1,6 @@
 package dev.livingvillages.client;
 
+import com.mojang.logging.LogUtils;
 import dev.livingvillages.ResidentVoiceConfig;
 import dev.livingvillages.ResidentModelProcess;
 import java.io.IOException;
@@ -17,6 +18,7 @@ import java.util.concurrent.Future;
 
 /** Поддерживает один прогретый экземпляр whisper.cpp на клиенте, передавая WAV по loopback. */
 final class LocalWhisper implements AutoCloseable {
+    private static final org.slf4j.Logger LOG = LogUtils.getLogger();
     private final ExecutorService worker = Executors.newSingleThreadExecutor(Thread.ofVirtual().name("Living Villages Whisper").factory());
     private final ResidentModelProcess process = new ResidentModelProcess();
     private final Future<URI> startup;
@@ -47,14 +49,18 @@ final class LocalWhisper implements AutoCloseable {
 
     private URI start(ResidentVoiceConfig.Input input) throws IOException, InterruptedException {
         String route = "/" + UUID.randomUUID();
-        var uri = process.start(input.executable(), input.model(), route, List.of("--request-path", route,
-            "--language", input.language(), "--translate", "--threads", "2", "--no-gpu"));
         try {
-            recognize(uri, new byte[ResidentMicrophone.SAMPLE_RATE * 2]);
+            var uri = process.start(input.executable(), input.model(), route, List.of("--request-path", route,
+                "--language", input.language(), "--translate", "--threads", "2", "--no-gpu"));
+            recognize(uri, new byte[ResidentAudioInput.SAMPLE_RATE * Short.BYTES]);
             return uri;
-        } catch (IOException | InterruptedException error) {
+        } catch (InterruptedException cancelled) {
             process.close();
-            throw error;
+            throw cancelled;
+        } catch (IOException | RuntimeException startupError) {
+            process.close();
+            LOG.warn("Resident speech recognition did not start: {}", startupError.getMessage());
+            throw startupError;
         }
     }
 
@@ -74,7 +80,7 @@ final class LocalWhisper implements AutoCloseable {
     private static byte[] wavHeader(int bytes) {
         return ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).put(ascii("RIFF")).putInt(bytes + 36)
             .put(ascii("WAVEfmt ")).putInt(16).putShort((short) 1).putShort((short) 1)
-            .putInt(ResidentMicrophone.SAMPLE_RATE).putInt(ResidentMicrophone.SAMPLE_RATE * 2)
+            .putInt(ResidentAudioInput.SAMPLE_RATE).putInt(ResidentAudioInput.SAMPLE_RATE * Short.BYTES)
             .putShort((short) 2).putShort((short) 16).put(ascii("data")).putInt(bytes).array();
     }
 

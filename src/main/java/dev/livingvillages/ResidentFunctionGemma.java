@@ -3,6 +3,7 @@ package dev.livingvillages;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.logging.LogUtils;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpRequest;
@@ -18,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 
 /** Выбирает одно ограниченное игровое намерение через FunctionGemma и llama.cpp. */
 final class ResidentFunctionGemma implements AutoCloseable {
+    private static final org.slf4j.Logger LOG = LogUtils.getLogger();
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
         new ArrayBlockingQueue<>(4), Thread.ofVirtual().name("Living Villages FunctionGemma").factory());
     private final ResidentModelProcess process = new ResidentModelProcess();
@@ -31,9 +33,13 @@ final class ResidentFunctionGemma implements AutoCloseable {
                     "--parallel", "1", "--n-gpu-layers", "0", "--threads", Integer.toString(config.threads()), "--api-key", token));
                 if (decide(uri, "Do you have food?", "none").isEmpty()) throw new IOException("FunctionGemma tool format is unavailable");
                 return uri;
-            } catch (IOException | InterruptedException | RuntimeException error) {
+            } catch (InterruptedException cancelled) {
                 process.close();
-                throw error;
+                throw cancelled;
+            } catch (IOException | RuntimeException startupError) {
+                process.close();
+                LOG.warn("Resident voice model did not start: {}", startupError.getMessage());
+                throw startupError;
             }
         });
     }

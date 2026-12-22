@@ -104,6 +104,7 @@ public final class ResidentModelProcess implements AutoCloseable {
             }
             Thread.sleep(150);
         }
-        throw new IOException("Model did not become ready");
+        if (!child.isAlive()) throw new IOException("Model process exited with code " + child.exitValue());
+        throw new IOException("Model did not become ready within 45 seconds");
     }
 }
