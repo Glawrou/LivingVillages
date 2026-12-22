@@ -1,6 +1,7 @@
 package dev.livingvillages;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Pose;
@@ -18,7 +19,7 @@ final class Needs {
         data.remove("eating");
         worker.stopUsingItem();
         var food = worker.getMainHandItem();
-        if (!food.is(Items.APPLE) && !food.is(Items.BREAD)) return;
+        if (!meal(food)) return;
         worker.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         var left = worker.getInventory().addItem(food);
         if (!left.isEmpty()) worker.spawnAtLocation(level, left);
@@ -40,11 +41,17 @@ final class Needs {
         if (data.contains("eating")) {
             if (now < data.getLongOr("eating", 0)) return true;
             worker.stopUsingItem();
-            if (worker.getMainHandItem().is(Items.APPLE) || worker.getMainHandItem().is(Items.BREAD)) {
-                worker.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            var held = worker.getMainHandItem();
+            if (meal(held)) {
+                worker.setItemInHand(InteractionHand.MAIN_HAND,
+                    held.getCount() > 1 ? held.copyWithCount(held.getCount() - 1) : ItemStack.EMPTY);
                 worker.heal(5);
                 data.putInt("energy", Math.min(24000, data.getIntOr("energy", 0) + 8000));
                 data.putInt("apples", data.getIntOr("apples", 0) + 1);
+                if (ResidentDiagnostics.enabled(level)) {
+                    ResidentDiagnostics.meal(worker, level, BuiltInRegistries.ITEM.getKey(held.getItem()).toString(),
+                        data.getIntOr("energy", 0));
+                }
             }
             data.remove("eating");
         }
@@ -58,10 +65,10 @@ final class Needs {
         data.putInt("energy", energy);
         if (sleeping || !data.contains("recovering") && energy > Integer.getInteger("livingvillages.hunger", 16000)
             || data.getIntOr("apples", 0) >= 3
-            || worker.getPose() == Pose.SLEEPING || !worker.getMainHandItem().isEmpty()) return false;
-        var bag = worker.getInventory();
-        var food = bag.removeItemType(Items.APPLE, 1);
-        if (food.isEmpty()) food = bag.removeItemType(Items.BREAD, 1);
+            || worker.getPose() == Pose.SLEEPING || worker.isUsingItem()) return false;
+        var held = worker.getMainHandItem();
+        var food = meal(held) ? held : takeMeal(worker, held);
+        if (food.isEmpty() && !held.isEmpty()) return false;
         if (food.isEmpty() && data.contains("plot") && canFetch) {
             if (Trade.of(data) == Trade.WHEAT_FARMER) {
                 var bread = new PersonalStorage(level, worker).find(HouseSites.stores(data), Items.BREAD);
@@ -88,5 +95,29 @@ final class Needs {
         worker.startUsingItem(InteractionHand.MAIN_HAND);
         data.putLong("eating", now + 20);
         return true;
+    }
+
+    private static boolean meal(ItemStack stack) { return stack.is(Items.APPLE) || stack.is(Items.BREAD); }
+
+    private static ItemStack takeMeal(Villager worker, ItemStack held) {
+        var bag = worker.getInventory();
+        if (held.isEmpty()) {
+            var apple = bag.removeItemType(Items.APPLE, 1);
+            return apple.isEmpty() ? bag.removeItemType(Items.BREAD, 1) : apple;
+        }
+        if (!bag.hasAnyMatching(Needs::meal)) return ItemStack.EMPTY;
+        var stock = new Stock(bag);
+        int slot = -1;
+        for (int index = 0; index < bag.getContainerSize(); index++) {
+            if (bag.getItem(index).is(Items.APPLE)) {
+                slot = index;
+                break;
+            }
+            if (slot < 0 && bag.getItem(index).is(Items.BREAD)) slot = index;
+        }
+        var food = stock.takeOne(slot);
+        if (!stock.add(java.util.List.of(held))) return ItemStack.EMPTY;
+        stock.commit();
+        return food;
     }
 }

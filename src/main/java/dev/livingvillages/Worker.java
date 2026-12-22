@@ -230,8 +230,9 @@ public final class Worker {
     }
 
     static boolean outsideWork(Villager worker, ServerLevel level, CompoundTag data, Plots plots) {
-        return greeting(worker, level, data) || Routine.nightRest(worker, level, data, plots)
-            || dangerOrMeal(worker, level, data, plots);
+        if (greeting(worker, level, data) || Routine.nightRest(worker, level, data, plots)) return true;
+        Routine.wakeForWork(worker, level, data);
+        return dangerOrMeal(worker, level, data, plots);
     }
 
     static Workshop workshop(Villager worker, ServerLevel level, CompoundTag data) {
@@ -259,6 +260,7 @@ public final class Worker {
         try {
             CompoundTag data = state(worker, level);
             if (data.getIntOr("schema", 0) != 1) return;
+            if (data.contains("earlySleep") && !Routine.night(level)) data.remove("earlySleep");
             var plots = Plots.of(level);
             Recovery.check(worker, data, plots);
             Needs.recover(worker, data);

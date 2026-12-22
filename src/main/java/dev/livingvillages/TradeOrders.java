@@ -11,6 +11,18 @@ import net.minecraft.world.item.Item;
 
 /** Назначает подготовленный заказ одному свободному строителю и возвращает его после прерывания. */
 final class TradeOrders {
+    static CompoundTag assignedWork(Villager builder, ServerLevel level, String id) {
+        if (id.isEmpty()) return null;
+        var vacant = Plots.of(level).tradePlots().project(id);
+        if (vacant != null) return owns(builder, vacant.work()) ? vacant.work() : null;
+        UUID ownerId;
+        try { ownerId = UUID.fromString(id); }
+        catch (IllegalArgumentException invalid) { return null; }
+        if (!(level.getEntity(ownerId) instanceof Villager owner) || !owner.isAlive()) return null;
+        var project = owner.getPersistentData().getCompoundOrEmpty("livingvillages").getCompoundOrEmpty("tradeProject");
+        return owns(builder, project) ? project : null;
+    }
+
     static void keepAssignment(Villager builder, ServerLevel level, CompoundTag action) {
         String saved = action.getStringOr("tradeOrder", "");
         if (saved.isEmpty()) return;

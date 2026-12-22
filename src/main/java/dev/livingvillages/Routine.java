@@ -96,6 +96,12 @@ final class Routine {
             || night(level) && (level.isRaining() || level.isThundering() || data.getBooleanOr("earlySleep", false));
     }
 
+    static void wakeForWork(Villager worker, ServerLevel level, CompoundTag data) {
+        if (worker.getPose() != Pose.SLEEPING && !worker.isSleeping() && !data.contains("floorSleep")) return;
+        if (profile(worker, data).at(level.getOverworldClockTime()) == Schedule.Activity.WORK && !bedtime(worker, level, data))
+            Resting.wake(worker, data);
+    }
+
     static boolean workShift(Villager worker, ServerLevel level, CompoundTag data, Plots plots) {
         boolean meeting = !bedtime(worker, level, data) && plots.villages().meetings().visit(worker, level, data);
         return !meeting && working(worker, level, data);

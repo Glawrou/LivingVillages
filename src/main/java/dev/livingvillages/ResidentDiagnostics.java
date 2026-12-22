@@ -32,9 +32,9 @@ final class ResidentDiagnostics {
     private record Session(MinecraftServer server, WorldDiagnosticLog log, Map<Villager, Observation> residents) {}
     private record IssueKey(String area, BlockPos target) {}
     private record Issue(String reason, String detail, long reported) {}
-    private record ActivityState(String profession, String action, String blocked, long unreachable, long target) {}
+    private record ActivityState(String profession, String action, String blocked, long unreachable, long target, String order) {}
     private record Progress(BlockPos pos, int cut, int quarryRow, int quarryCell, int craft,
-                            int buildIndex, String projectPhase, int projectCursor) {}
+                            int buildIndex, String projectPhase, int projectCursor, long tradeWork) {}
 
     private static final class Observation {
         private ActivityState activity;
@@ -82,15 +82,17 @@ final class ResidentDiagnostics {
         var current = current(level);
         if (current == null || worker.tickCount % SAMPLE_TICKS != 0) return;
         var seen = current.residents.computeIfAbsent(worker, ignored -> new Observation());
-        var project = data.getCompoundOrEmpty("tradeProject");
+        String order = data.getStringOr("tradeOrder", "");
+        var assigned = TradeOrders.assignedWork(worker, level, order);
+        var project = assigned == null ? data.getCompoundOrEmpty("tradeProject") : assigned;
         long now = level.getGameTime();
         var nav = worker.getNavigation();
         long target = !nav.isDone() && nav.getTargetPos() != null ? nav.getTargetPos().asLong() : NO_POSITION;
         var state = new ActivityState(profession(worker), Activity.action(data), data.getStringOr("blocked", ""),
-            data.getLongOr("unreachable", NO_POSITION), target);
+            data.getLongOr("unreachable", NO_POSITION), target, assigned == null ? "" : order);
         var progress = new Progress(worker.blockPosition(), data.getIntOr("cut", 0), data.getIntOr("quarryRow", 0),
             data.getIntOr("quarryCell", 0), data.getIntOr("craft", 0), data.getIntOr("building", 0),
-            project.getStringOr("phase", ""), project.getIntOr("cursor", 0));
+            project.getStringOr("phase", ""), project.getIntOr("cursor", 0), data.getLongOr("tradeBreak", 0));
         boolean changed = !state.equals(seen.activity);
         if (changed || !progress.equals(seen.progress)) {
             seen.progressedAt = now;
@@ -147,7 +149,16 @@ final class ResidentDiagnostics {
         if (current != null) emit(current, level, worker, "voice_result", "intent=" + intent + " | result=" + outcome);
     }
 
+    static void meal(Villager worker, ServerLevel level, String food, int energy) {
+        var current = current(level);
+        if (current != null) emit(current, level, worker, "meal", "food=" + food + " | energy_after=" + energy);
+    }
+
     private static boolean working(ActivityState state, CompoundTag data) {
+        switch (state.action) {
+            case "sleeping", "resting", "relaxing", "listening", "eating", "recovering", "greeting" -> { return false; }
+        }
+        if (!state.order.isEmpty()) return true;
         if (!state.blocked.isEmpty() || state.unreachable != NO_POSITION || state.target != NO_POSITION) return true;
         return switch (state.action) {
             case "idle" -> data.contains("tradeProject") || data.contains("building") || data.contains("grade");
@@ -159,6 +170,7 @@ final class ResidentDiagnostics {
 
     private static String describe(ActivityState state) {
         return "activity=" + state.action + (state.blocked.isEmpty() ? "" : " | project=" + state.blocked)
+            + (state.order.isEmpty() ? "" : " | trade_order=" + state.order)
             + (state.unreachable == NO_POSITION ? "" : " | no_path=" + position(BlockPos.of(state.unreachable)))
             + (state.target == NO_POSITION ? "" : " | path_target=" + position(BlockPos.of(state.target)));
     }
