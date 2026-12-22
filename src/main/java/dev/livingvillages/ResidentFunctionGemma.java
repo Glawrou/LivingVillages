@@ -16,10 +16,12 @@ import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /** Выбирает одно ограниченное игровое намерение через FunctionGemma и llama.cpp. */
 final class ResidentFunctionGemma implements AutoCloseable {
     private static final org.slf4j.Logger LOG = LogUtils.getLogger();
+    private static final Pattern NATIVE_CALL = Pattern.compile("<start_function_call>call:([a-z_]+)\\{\\s*}<end_function_call>");
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
         new ArrayBlockingQueue<>(4), Thread.ofVirtual().name("Living Villages FunctionGemma").factory());
     private final ResidentModelProcess process = new ResidentModelProcess();
@@ -92,6 +94,9 @@ final class ResidentFunctionGemma implements AutoCloseable {
         body.addProperty("parallel_tool_calls", false);
         body.addProperty("temperature", 0);
         body.addProperty("max_tokens", 64);
+        var stop = new JsonArray();
+        stop.add("<start_function_response>");
+        body.add("stop", stop);
         var request = HttpRequest.newBuilder(URI.create(uri + "/v1/chat/completions")).timeout(Duration.ofSeconds(12))
             .header("Content-Type", "application/json").header("Authorization", "Bearer " + token)
             .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
@@ -124,13 +129,10 @@ final class ResidentFunctionGemma implements AutoCloseable {
         try {
             var choices = JsonParser.parseString(response).getAsJsonObject().getAsJsonArray("choices");
             if (choices.size() != 1) return Optional.empty();
-            var calls = choices.get(0).getAsJsonObject().getAsJsonObject("message").getAsJsonArray("tool_calls");
-            if (calls == null || calls.size() != 1) return Optional.empty();
-            var function = calls.get(0).getAsJsonObject().getAsJsonObject("function");
-            if (!JsonParser.parseString(function.get("arguments").getAsString()).getAsJsonObject().isEmpty()) {
-                return Optional.empty();
-            }
-            return Optional.ofNullable(switch (function.get("name").getAsString()) {
+            var message = choices.get(0).getAsJsonObject().getAsJsonObject("message");
+            String name = functionName(message);
+            if (name == null) return Optional.empty();
+            return Optional.ofNullable(switch (name) {
                 case "check_food" -> ResidentVoiceActions.Intent.CHECK_FOOD;
                 case "show_food" -> ResidentVoiceActions.Intent.SHOW_FOOD;
                 case "request_one_shown_food" -> hasShownFood ? ResidentVoiceActions.Intent.REQUEST_FOOD : null;
@@ -141,5 +143,20 @@ final class ResidentFunctionGemma implements AutoCloseable {
         } catch (RuntimeException malformed) {
             return Optional.empty();
         }
+    }
+
+    private static String functionName(JsonObject message) {
+        var calls = message.get("tool_calls");
+        if (calls != null && !calls.isJsonNull()) {
+            var entries = calls.getAsJsonArray();
+            if (entries.size() != 1) return null;
+            var function = entries.get(0).getAsJsonObject().getAsJsonObject("function");
+            var arguments = JsonParser.parseString(function.get("arguments").getAsString()).getAsJsonObject();
+            return arguments.isEmpty() ? function.get("name").getAsString() : null;
+        }
+        var content = message.get("content");
+        if (content == null || !content.isJsonPrimitive() || !content.getAsJsonPrimitive().isString()) return null;
+        var match = NATIVE_CALL.matcher(content.getAsString().strip());
+        return match.matches() ? match.group(1) : null;
     }
 }
