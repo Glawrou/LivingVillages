@@ -3,7 +3,7 @@ package dev.livingvillages.client;
 import dev.livingvillages.ResidentVoiceConfig;
 import dev.livingvillages.ResidentVoicePackets.Volume;
 import java.io.ByteArrayOutputStream;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.ArrayBlockingQueue;
 import javax.sound.sampled.LineUnavailableException;
 
 /** Читает локальный PCM и отделяет реплику от шума и пауз. */
@@ -17,25 +17,36 @@ final class ResidentMicrophone implements AutoCloseable {
     record Phrase(byte[] pcm, Volume volume, long startedAt, long endedAt) {}
 
     private final Thread worker;
-    private final AtomicReference<Phrase> phrase = new AtomicReference<>();
+    private final ArrayBlockingQueue<Phrase> phrases = new ArrayBlockingQueue<>(3);
+    private final ResidentVoiceConfig.Input input;
     private volatile boolean recording;
     private volatile boolean failed;
     private volatile double level = -100;
     private volatile long speechStartedAt;
 
     ResidentMicrophone(ResidentVoiceConfig.Input input) {
+        this.input = input;
         worker = Thread.ofVirtual().name("Living Villages microphone").start(() -> listen(input));
     }
 
-    Phrase takePhrase() { return phrase.getAndSet(null); }
+    Phrase takePhrase() { return phrases.poll(); }
     boolean recording() { return recording; }
     boolean failed() { return failed; }
     double level() { return level; }
 
+    Volume speechVolume() {
+        double current = level;
+        return speechStartedAt == 0 || current < input.floor() ? null : classify(current);
+    }
+
     boolean hasSpeechBefore(long deadline) {
         long start = speechStartedAt;
-        var completed = phrase.get();
+        var completed = phrases.peek();
         return start != 0 && start - deadline < 0 || completed != null && completed.startedAt() - deadline < 0;
+    }
+
+    private Volume classify(double volume) {
+        return volume >= input.shoutFrom() ? Volume.SHOUT : volume >= input.normalFrom() ? Volume.NORMAL : Volume.WHISPER;
     }
 
     @Override
@@ -118,8 +129,9 @@ final class ResidentMicrophone implements AutoCloseable {
         private void finish() {
             if (spoken >= MIN_SPEECH_FRAMES) {
                 double mean = sumDb / spoken;
-                var volume = mean >= input.shoutFrom() ? Volume.SHOUT : mean >= input.normalFrom() ? Volume.NORMAL : Volume.WHISPER;
-                phrase.compareAndSet(null, new Phrase(pcm.toByteArray(), volume, speechStartedAt, lastSpeech));
+                if (phrases.remainingCapacity() > 0) {
+                    phrases.offer(new Phrase(pcm.toByteArray(), classify(mean), speechStartedAt, lastSpeech));
+                }
             }
             speechStartedAt = 0;
             spoken = 0;

@@ -85,6 +85,16 @@ public final class ResidentVoicePackets {
         public Type<Line> type() { return ID; }
     }
 
+    /** Продлевает разговор, пока клиент обнаруживает слышимую речь. */
+    public record Speech(UUID session, int volume) implements CustomPacketPayload {
+        /** Идентификатор отметки о речи. */
+        public static final Type<Speech> ID = new Type<>(Identifier.parse("livingvillages:voice_speech"));
+
+        /** @return тип отметки о речи */
+        @Override
+        public Type<Speech> type() { return ID; }
+    }
+
     /** Подтверждает начало сессии или завершение реплики. Номер ноль означает начало. */
     public record Reply(UUID session, int sequence, boolean accepted, int gestureTicks) implements CustomPacketPayload {
         /** Идентификатор подтверждения. */
@@ -114,6 +124,10 @@ public final class ResidentVoicePackets {
             ByteBufCodecs.VAR_INT, Line::volume, ByteBufCodecs.stringUtf8(MAX_TEXT), Line::text, Line::new),
             (packet, context) -> {
                 if (context.player() instanceof ServerPlayer player) ResidentVoiceConversations.receive(player, packet);
+            });
+        registrar.playToServer(Speech.ID, StreamCodec.composite(UUIDUtil.STREAM_CODEC, Speech::session,
+            ByteBufCodecs.VAR_INT, Speech::volume, Speech::new), (packet, context) -> {
+                if (context.player() instanceof ServerPlayer player) ResidentVoiceConversations.speech(player, packet);
             });
         registrar.playToClient(Reply.ID, StreamCodec.composite(UUIDUtil.STREAM_CODEC, Reply::session,
             ByteBufCodecs.VAR_INT, Reply::sequence, ByteBufCodecs.BOOL, Reply::accepted,

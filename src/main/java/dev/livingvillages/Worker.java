@@ -264,6 +264,21 @@ public final class Worker {
             Needs.recover(worker, data);
             Access.closeLid(level, data, false);
             Activity.set(data, "idle");
+            var speaker = ResidentVoiceConversations.listener(worker, level);
+            if (speaker != null) {
+                if (recovering(worker, level, data) || Safety.react(worker, level, data)
+                    || LivingVillages.isWorker(worker) && FireResponse.react(worker, level, data)) {
+                    ResidentVoiceConversations.interrupt(speaker);
+                    if (Activity.action(data).equals("idle")) Activity.set(data, "danger");
+                } else {
+                    WorkDisplay.expire(worker, level.getGameTime());
+                    worker.getNavigation().stop();
+                    worker.getLookControl().setLookAt(speaker, 30, 30);
+                    Activity.set(data, "listening");
+                    if (worker.tickCount % 20 == 0) TradeOrders.keepAssignment(worker, level, data);
+                }
+                return;
+            }
             if (ConstructionSite.leave(worker, level, data)) {
                 plots.villages().meetings().cancel(worker.getUUID());
                 return;
@@ -330,7 +345,8 @@ public final class Worker {
             throw failure;
         } finally {
             var data = state(worker, level);
-            if (!DoorLane.steer(worker, level, data) && !data.contains("yieldTo") && !data.contains("recovering"))
+            if (!Activity.action(data).equals("listening") && !DoorLane.steer(worker, level, data)
+                && !data.contains("yieldTo") && !data.contains("recovering"))
                 ResidentPassing.steer(worker, level);
             Activity.publish(worker, data);
             ResidentDiagnostics.observe(worker, level, data);

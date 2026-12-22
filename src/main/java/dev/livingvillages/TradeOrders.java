@@ -11,6 +11,19 @@ import net.minecraft.world.item.Item;
 
 /** Назначает подготовленный заказ одному свободному строителю и возвращает его после прерывания. */
 final class TradeOrders {
+    static void keepAssignment(Villager builder, ServerLevel level, CompoundTag action) {
+        String saved = action.getStringOr("tradeOrder", "");
+        if (saved.isEmpty()) return;
+        var vacant = Plots.of(level).tradePlots().project(saved);
+        if (vacant != null && owns(builder, vacant.work())) {
+            renew(level, vacant.work());
+            Plots.of(level).tradePlots().saveProject(vacant, false);
+        } else if (level.getEntity(UUID.fromString(saved)) instanceof Villager owner) {
+            var project = Worker.state(owner, level).getCompoundOrEmpty("tradeProject");
+            if (owns(builder, project)) renew(level, project);
+        }
+    }
+
     static boolean advance(Villager builder, ServerLevel level, CompoundTag action) {
         var plots = Plots.of(level).tradePlots();
         var saved = action.getStringOr("tradeOrder", "");
@@ -92,6 +105,7 @@ final class TradeOrders {
         project.putString("builder", builder.getStringUUID());
         project.putLong("lease", level.getGameTime() + 200);
         action.putString("tradeOrder", id);
+        Activity.set(action, "building");
         OrderSupplies.clear(action);
     }
 

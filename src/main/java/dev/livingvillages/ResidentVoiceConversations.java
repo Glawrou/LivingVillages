@@ -2,6 +2,7 @@ package dev.livingvillages;
 
 import dev.livingvillages.ResidentVoicePackets.Readiness;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
@@ -22,10 +23,11 @@ import net.neoforged.neoforge.network.PacketDistributor;
 @EventBusSubscriber(modid = "livingvillages")
 final class ResidentVoiceConversations {
     private static final Map<ServerPlayer, Conversation> ACTIVE = new WeakHashMap<>();
+    private static final Map<UUID, ServerPlayer> SPEAKERS = new HashMap<>();
     private static final Map<ServerPlayer, Long> NEXT_OPEN = new WeakHashMap<>();
     private static final Map<ServerPlayer, Readiness> CLIENTS = new WeakHashMap<>();
     private static final int MIN_REQUEST_TICKS = 10;
-    private static final int SESSION_EXPIRY_TICKS = 20 * 75;
+    private static final long SILENCE = Duration.ofSeconds(30).toNanos();
     private static final long MODEL_TIMEOUT = Duration.ofSeconds(15).toNanos();
     private static ResidentFunctionGemma model;
     private static ResidentVoiceConfig.Model configuration;
@@ -40,8 +42,10 @@ final class ResidentVoiceConversations {
         private final ServerLevel level;
         private long expiresAt;
         private long nextRequest;
+        private long nextSpeech;
         private int lastSequence;
         private ItemStack shown = ItemStack.EMPTY;
+        private boolean foodDiscussed;
         private Pending pending;
         private Response response;
 
@@ -49,7 +53,7 @@ final class ResidentVoiceConversations {
             this.id = id;
             this.resident = resident;
             this.level = level;
-            this.expiresAt = level.getGameTime() + SESSION_EXPIRY_TICKS;
+            this.expiresAt = System.nanoTime() + SILENCE;
         }
     }
 
@@ -80,10 +84,13 @@ final class ResidentVoiceConversations {
         }
         NEXT_OPEN.put(player, now + 4);
         var resident = ResidentVoiceTarget.lookingAt(player);
-        boolean accepted = resident != null && resident.getUUID().equals(packet.resident());
+        var speaker = SPEAKERS.get(packet.resident());
+        boolean accepted = resident != null && resident.getUUID().equals(packet.resident()) && (speaker == null || speaker == player);
         if (accepted) {
             close(player);
             ACTIVE.put(player, new Conversation(packet.session(), packet.resident(), player.level()));
+            SPEAKERS.put(packet.resident(), player);
+            resident.getNavigation().stop();
         }
         reply(player, packet.session(), 0, accepted, 0);
     }
@@ -106,9 +113,9 @@ final class ResidentVoiceConversations {
         }
         state.lastSequence = packet.sequence();
         state.nextRequest = now + MIN_REQUEST_TICKS;
-        state.expiresAt = now + SESSION_EXPIRY_TICKS;
+        state.expiresAt = System.nanoTime() + SILENCE;
         String shown = state.shown.isEmpty() ? "none" : BuiltInRegistries.ITEM.getKey(state.shown.getItem()).toString();
-        var decision = model == null ? null : model.submit(packet.text(), shown);
+        var decision = model == null ? null : model.submit(packet.text(), shown, state.foodDiscussed);
         if (decision == null) {
             reply(player, state.id, packet.sequence(), false, 0);
             return;
@@ -116,9 +123,37 @@ final class ResidentVoiceConversations {
         state.pending = new Pending(packet.sequence(), volumes[packet.volume()], System.nanoTime() + MODEL_TIMEOUT, model, decision);
     }
 
+    static void speech(ServerPlayer player, ResidentVoicePackets.Speech packet) {
+        var state = ACTIVE.get(player);
+        long now = System.nanoTime();
+        if (state == null || !state.id.equals(packet.session()) || now < state.nextSpeech) return;
+        state.nextSpeech = now + Duration.ofMillis(400).toNanos();
+        var volumes = ResidentVoicePackets.Volume.values();
+        if (packet.volume() < 0 || packet.volume() >= volumes.length) return;
+        var resident = target(player, state);
+        if (resident != null && player.distanceToSqr(resident) <= volumes[packet.volume()].rangeSquared()) {
+            state.expiresAt = now + SILENCE;
+        }
+    }
+
+    static ServerPlayer listener(Villager worker, ServerLevel level) {
+        var player = SPEAKERS.get(worker.getUUID());
+        var state = player == null ? null : ACTIVE.get(player);
+        return state != null && state.level == level && player.level() == level && player.isAlive()
+            && !worker.isSleeping() && !worker.isTrading() && ResidentVoiceConfig.serverEnabled()
+            && System.nanoTime() < state.expiresAt ? player : null;
+    }
+
+    static void interrupt(ServerPlayer player) {
+        var state = ACTIVE.get(player);
+        if (state == null) return;
+        close(player);
+        reply(player, state.id, -1, false, 0);
+    }
+
     private static Villager target(ServerPlayer player, Conversation state) {
         if (!ResidentVoiceConfig.serverEnabled() || player.level() != state.level
-            || state.expiresAt <= state.level.getGameTime()) return null;
+            || state.expiresAt <= System.nanoTime()) return null;
         var resident = ResidentVoiceTarget.lookingAt(player);
         return resident != null && state.resident.equals(resident.getUUID()) ? resident : null;
     }
@@ -138,6 +173,7 @@ final class ResidentVoiceConversations {
         } else if (state.response != null && state.response.gestureEndsAt <= state.level.getGameTime()) {
             reply(player, state.id, state.response.sequence, true, 0);
             state.response = null;
+            state.expiresAt = System.nanoTime() + SILENCE;
         }
     }
 
@@ -157,17 +193,31 @@ final class ResidentVoiceConversations {
             return;
         }
         var intent = pending.decision.resultNow();
+        if (intent == ResidentVoiceActions.Intent.CHECK_FOOD || intent == ResidentVoiceActions.Intent.SHOW_FOOD
+            || intent == ResidentVoiceActions.Intent.REQUEST_FOOD) state.foodDiscussed = true;
         boolean gesture;
+        String outcome;
         if (intent == ResidentVoiceActions.Intent.REQUEST_FOOD) {
             boolean given = ResidentVoiceActions.giveShownFood(resident, player, state.shown);
             state.shown = ItemStack.EMPTY;
             gesture = given ? ResidentActions.agree(resident) : ResidentActions.disagree(resident);
+            outcome = given ? "food_given" : "gift_refused";
         } else if (intent == ResidentVoiceActions.Intent.SHOW_FOOD) {
             state.shown = ResidentVoiceActions.showFood(resident);
-            gesture = state.shown.isEmpty() ? ResidentActions.disagree(resident) : ResidentActions.agree(resident);
-        } else gesture = ResidentVoiceActions.react(resident, intent);
+            gesture = state.shown.isEmpty() && ResidentActions.disagree(resident);
+            outcome = state.shown.isEmpty() ? "nothing_shown" : "food_shown";
+        } else {
+            gesture = ResidentVoiceActions.react(resident, intent);
+            outcome = gesture ? "gesture" : "ignored";
+        }
+        if (ResidentDiagnostics.enabled(state.level)) {
+            ResidentDiagnostics.voice(resident, state.level, intent.name(), outcome);
+        }
         if (gesture) state.response = new Response(pending.sequence, state.level.getGameTime() + ResidentGestures.DURATION);
-        else reply(player, state.id, pending.sequence, true, 0);
+        else {
+            state.expiresAt = System.nanoTime() + SILENCE;
+            reply(player, state.id, pending.sequence, true, 0);
+        }
     }
 
     private static void refreshModel(ServerPlayer player) {
@@ -202,6 +252,7 @@ final class ResidentVoiceConversations {
             if (state.pending != null) state.pending.model.cancel(state.pending.decision);
         }
         ACTIVE.clear();
+        SPEAKERS.clear();
         CLIENTS.clear();
         NEXT_OPEN.clear();
         stopModel();
@@ -209,7 +260,9 @@ final class ResidentVoiceConversations {
 
     private static void close(ServerPlayer player) {
         var state = ACTIVE.remove(player);
-        if (state != null && state.pending != null) state.pending.model.cancel(state.pending.decision);
+        if (state == null) return;
+        SPEAKERS.remove(state.resident, player);
+        if (state.pending != null) state.pending.model.cancel(state.pending.decision);
     }
 
     private static void stopModel() {

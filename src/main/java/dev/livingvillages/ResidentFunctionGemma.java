@@ -9,10 +9,12 @@ import java.net.URI;
 import java.net.http.HttpRequest;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Future;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -33,7 +35,7 @@ final class ResidentFunctionGemma implements AutoCloseable {
             try {
                 var uri = process.start(config.executable(), config.weights(), "", List.of("--jinja", "--ctx-size", "2048",
                     "--parallel", "1", "--n-gpu-layers", "0", "--threads", Integer.toString(config.threads()), "--api-key", token));
-                if (decide(uri, "Do you have food?", "none").isEmpty()) throw new IOException("FunctionGemma tool format is unavailable");
+                if (decide(uri, "Do you have food?", "none", false).isEmpty()) throw new IOException("FunctionGemma tool format is unavailable");
                 return uri;
             } catch (InterruptedException cancelled) {
                 process.close();
@@ -53,10 +55,13 @@ final class ResidentFunctionGemma implements AutoCloseable {
             || startup.state() == Future.State.SUCCESS && !process.alive();
     }
 
-    Future<ResidentVoiceActions.Intent> submit(String utterance, String shown) {
+    Future<ResidentVoiceActions.Intent> submit(String utterance, String shown, boolean foodDiscussed) {
         if (!ready()) return null;
+        var followUp = foodFollowUp(utterance, shown, foodDiscussed);
+        if (followUp != null) return CompletableFuture.completedFuture(followUp);
         try {
-            return worker.submit(() -> decide(startup.resultNow(), utterance, shown).orElse(ResidentVoiceActions.Intent.IGNORE));
+            return worker.submit(() -> decide(startup.resultNow(), utterance, shown, foodDiscussed)
+                .orElse(ResidentVoiceActions.Intent.IGNORE));
         } catch (RejectedExecutionException full) {
             return null;
         }
@@ -74,9 +79,24 @@ final class ResidentFunctionGemma implements AutoCloseable {
         process.close();
     }
 
-    private Optional<ResidentVoiceActions.Intent> decide(URI uri, String utterance, String shown) throws IOException, InterruptedException {
+    private static ResidentVoiceActions.Intent foodFollowUp(String utterance, String shown, boolean foodDiscussed) {
+        String phrase = utterance.strip().toLowerCase(Locale.ROOT).replaceFirst("[.!?…]+$", "");
+        return switch (phrase) {
+            case "show me food", "show me your food", "покажи еду", "какая еда", "what food do you have" ->
+                ResidentVoiceActions.Intent.SHOW_FOOD;
+            case "what kind", "which one", "show me", "какая", "какую", "покажи" ->
+                foodDiscussed ? ResidentVoiceActions.Intent.SHOW_FOOD : null;
+            case "give me one", "can you give me one", "дай одну", "дай один", "дай мне одно" ->
+                !shown.equals("none") ? ResidentVoiceActions.Intent.REQUEST_FOOD : null;
+            default -> null;
+        };
+    }
+
+    private Optional<ResidentVoiceActions.Intent> decide(URI uri, String utterance, String shown, boolean foodDiscussed)
+            throws IOException, InterruptedException {
         var messages = new JsonArray();
-        messages.add(message("system", "Choose one function for a village resident. The last shown food is " + shown
+        messages.add(message("system", "Choose one function for a village resident. Food was discussed: " + foodDiscussed
+            + ". The last shown food is " + shown
             + ". Choose ignore for unrelated or unclear speech. Never grant items directly. A request for more than one item is not supported."));
         messages.add(message("user", utterance));
         var tools = new JsonArray();

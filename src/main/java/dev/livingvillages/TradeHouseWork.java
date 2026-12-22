@@ -205,8 +205,16 @@ final class TradeHouseWork {
     }
 
     boolean advance() {
+        if (builder.getPose() == net.minecraft.world.entity.Pose.SLEEPING || builder.isSleeping() || action.contains("floorSleep"))
+            Resting.wake(builder, action);
         var changes = changes();
         String phase = project.getStringOr("phase", "");
+        Activity.set(action, switch (phase) {
+            case "trees" -> "searching_trees";
+            case "remove" -> "dismantling";
+            case "soil" -> "grading";
+            default -> "building";
+        });
         boolean newHouse = project.getIntOr("from", 0) == 0;
         if (!project.getBooleanOr("professionStation", false)) {
             if (phase.equals("remove") || phase.equals("place")) project.putInt("cursor", 0);
@@ -358,7 +366,13 @@ final class TradeHouseWork {
     }
 
     private boolean workAt(BlockPos pos, AABB clearance) {
-        return Territory.enter(builder, level, pos) && Territory.around(pos).approachBlock(builder, origin, pos, clearance);
+        boolean ready = Territory.enter(builder, level, pos) && Territory.around(pos).approachBlock(builder, origin, pos, clearance);
+        if (!ready) {
+            boolean unreachable = action.getLongOr("unreachable", Long.MIN_VALUE) == pos.asLong();
+            Activity.set(action, unreachable ? "waiting_path" : "going_to_site");
+            if (unreachable) ResidentDiagnostics.issue(builder, level, "construction", pos, "no_path", "");
+        } else ResidentDiagnostics.resolved(builder, level, "construction", pos);
+        return ready;
     }
 
     private boolean remove(Blueprint.Part part) {

@@ -3,7 +3,10 @@ package dev.livingvillages.client;
 import dev.livingvillages.ResidentVoiceConfig;
 import dev.livingvillages.ResidentVoicePackets;
 import dev.livingvillages.ResidentVoiceTarget;
+import java.text.BreakIterator;
 import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.Future;
 import net.minecraft.client.Minecraft;
@@ -28,6 +31,8 @@ final class ResidentVoiceClient {
     private static final long HANDSHAKE_TIMEOUT = Duration.ofSeconds(4).toNanos();
     private static final long OPEN_RETRY_DELAY = Duration.ofMillis(250).toNanos();
     private static final long REPLY_TIMEOUT = Duration.ofSeconds(20).toNanos();
+    private static final long SPEECH_INTERVAL = Duration.ofMillis(650).toNanos();
+    private static final int MAX_SENTENCES = 8;
     private static final boolean SHOW_TIMING = Boolean.getBoolean("livingvillages.voice.timing");
     private static final ResidentVoiceClient CLIENT = new ResidentVoiceClient();
 
@@ -43,6 +48,8 @@ final class ResidentVoiceClient {
         private ResidentVoicePackets.Volume volume;
         private int sequence;
         private long speechEndedAt;
+        private long nextSpeech;
+        private final ArrayDeque<String> sentences = new ArrayDeque<>();
 
         private Conversation(UUID resident) { this.resident = resident; }
     }
@@ -133,8 +140,16 @@ final class ResidentVoiceClient {
                 && (rejected == null || System.nanoTime() - nextOpen >= 0)) open(resident);
             return;
         }
+        double distance = game.player.distanceToSqr(target);
+        if (active.microphone != null && active.microphone.failed()) {
+            blocked = active.resident;
+            close(true);
+            status = "microphone_error";
+            return;
+        }
+        signalSpeech(distance);
         if (active.phase == Phase.LISTENING) {
-            listen(game.player.distanceToSqr(target));
+            listen(distance);
         } else if (System.nanoTime() - active.deadline >= 0) {
             blocked = active.resident;
             close(true);
@@ -144,7 +159,8 @@ final class ResidentVoiceClient {
     private static boolean available(Minecraft game) {
         return game.player != null && game.level != null && game.getConnection() != null
             && ResidentVoiceConfig.clientEnabled() && ResidentVoiceConfig.serverEnabled()
-            && NetworkRegistry.hasChannel(game.getConnection(), ResidentVoicePackets.Availability.ID.id());
+            && NetworkRegistry.hasChannel(game.getConnection(), ResidentVoicePackets.Availability.ID.id())
+            && NetworkRegistry.hasChannel(game.getConnection(), ResidentVoicePackets.Speech.ID.id());
     }
 
     private void open(UUID resident) {
@@ -154,12 +170,6 @@ final class ResidentVoiceClient {
     }
 
     private void listen(double distanceSquared) {
-        if (active.microphone.failed()) {
-            blocked = active.resident;
-            close(true);
-            status = "microphone_error";
-            return;
-        }
         var phrase = active.microphone.takePhrase();
         if (phrase == null || phrase.startedAt() - active.deadline >= 0 || distanceSquared > phrase.volume().rangeSquared()) {
             if (System.nanoTime() - active.deadline >= 0 && !active.microphone.hasSpeechBefore(active.deadline)) {
@@ -168,13 +178,25 @@ final class ResidentVoiceClient {
             }
             return;
         }
-        active.microphone.close();
-        active.microphone = null;
         active.phase = Phase.RECOGNIZING;
         active.deadline = System.nanoTime() + REPLY_TIMEOUT;
         active.speechEndedAt = phrase.endedAt();
         active.volume = phrase.volume();
         active.transcript = whisper.recognize(phrase.pcm());
+    }
+
+    private void signalSpeech(double distanceSquared) {
+        if (active.microphone == null) return;
+        long now = System.nanoTime();
+        if (now < active.nextSpeech) return;
+        if (active.phase == Phase.LISTENING && now - active.deadline >= 0
+            && !active.microphone.hasSpeechBefore(active.deadline)) return;
+        var volume = active.microphone.speechVolume();
+        if (volume != null && distanceSquared <= volume.rangeSquared()) {
+            active.nextSpeech = now + SPEECH_INTERVAL;
+            if (active.phase == Phase.LISTENING) active.deadline = now + SILENCE;
+            ClientPacketDistributor.sendToServer(new ResidentVoicePackets.Speech(active.id, volume.ordinal()));
+        }
     }
 
     private void sendTranscript() {
@@ -187,8 +209,20 @@ final class ResidentVoiceClient {
         }
         String text = active.transcript.resultNow();
         active.transcript = null;
-        if (text.isBlank()) {
-            reopenMicrophone(0);
+        var iterator = BreakIterator.getSentenceInstance(Locale.ENGLISH);
+        iterator.setText(text);
+        for (int start = iterator.first(), end = iterator.next(); end != BreakIterator.DONE && active.sentences.size() < MAX_SENTENCES;
+             start = end, end = iterator.next()) {
+            var sentence = text.substring(start, end).strip();
+            if (!sentence.isBlank() && !(sentence.startsWith("[") && sentence.endsWith("]"))) active.sentences.addLast(sentence);
+        }
+        sendNextSentence();
+    }
+
+    private void sendNextSentence() {
+        String text = active.sentences.pollFirst();
+        if (text == null) {
+            listenAgain();
             return;
         }
         active.sequence++;
@@ -225,15 +259,20 @@ final class ResidentVoiceClient {
                 if (SHOW_TIMING && reply.sequence() > 0 && reply.accepted()) {
                     lastResponseMillis = Duration.ofNanos(System.nanoTime() - active.speechEndedAt).toMillis();
                 }
-                reopenMicrophone(reply.gestureTicks());
+                if (reply.sequence() == 0) {
+                    active.microphone = new ResidentMicrophone(input);
+                    listenAgain();
+                } else {
+                    if (!reply.accepted()) active.sentences.clear();
+                    sendNextSentence();
+                }
             }
         }
     }
 
-    private void reopenMicrophone(int gestureTicks) {
-        active.microphone = new ResidentMicrophone(input);
+    private void listenAgain() {
         active.phase = Phase.LISTENING;
-        active.deadline = System.nanoTime() + SILENCE + Duration.ofMillis(gestureTicks * 50L).toNanos();
+        active.deadline = System.nanoTime() + SILENCE;
     }
 
     private void close(boolean notify) {
@@ -272,6 +311,9 @@ final class ResidentVoiceClient {
 
     private Component label() {
         if (active != null && active.microphone != null && active.microphone.recording()) {
+            if (active.phase == Phase.RECOGNIZING || active.phase == Phase.WAITING_REPLY) {
+                return Component.translatable("livingvillages.voice.listening_processing");
+            }
             if (SHOW_TIMING && lastResponseMillis >= 0) return Component.translatable("livingvillages.voice.listening_timing",
                 Math.round(active.microphone.level()), lastResponseMillis);
             return Component.translatable("livingvillages.voice.listening", Math.round(active.microphone.level()));

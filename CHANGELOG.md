@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Prepare 0.4.0-rc.7. Wake builders before resuming trade house orders, show their work stage, and keep residents facing the speaker for voice conversations. Keep listening during recognition and send completed sentences in order.
 - Prepare 0.4.0-rc.6. Read a single native FunctionGemma call from llama.cpp builds that return it as message text.
 - Prepare 0.4.0-rc.5 with an optional per-world resident log, real and game timestamps, quarry and construction blockers, and bounded background writing.
 - Let miners dig grass blocks below the quarry entrance and continue from saved quarry positions.

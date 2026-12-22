@@ -142,12 +142,17 @@ final class ResidentDiagnostics {
         emit(current, level, worker, "error", detail.toString());
     }
 
+    static void voice(Villager worker, ServerLevel level, String intent, String outcome) {
+        var current = current(level);
+        if (current != null) emit(current, level, worker, "voice_result", "intent=" + intent + " | result=" + outcome);
+    }
+
     private static boolean working(ActivityState state, CompoundTag data) {
         if (!state.blocked.isEmpty() || state.unreachable != NO_POSITION || state.target != NO_POSITION) return true;
         return switch (state.action) {
             case "idle" -> data.contains("tradeProject") || data.contains("building") || data.contains("grade");
             case "walking", "mining", "chopping", "clearing_leaves", "shearing", "building", "repairing", "dismantling",
-                "grading", "waiting_storage", "waiting_path" -> true;
+                "grading", "going_to_site", "waiting_storage", "waiting_path" -> true;
             default -> false;
         };
     }
