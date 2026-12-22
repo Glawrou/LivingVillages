@@ -4,12 +4,12 @@ Living Villages is an experimental Minecraft Java Edition mod. Villagers harvest
 
 ## Project status
 
-Version 0.4.0-rc.8 targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `.\gradlew.bat jar` on Windows or `./gradlew jar` on Linux to build the mod. Add `--offline` once dependencies are cached. See the [checks](docs/TESTING.md) for test commands and coverage. The server profiler includes a `livingvillages` section.
+Version 0.4.0-rc.9 targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `.\gradlew.bat jar` on Windows or `./gradlew jar` on Linux to build the mod. Add `--offline` once dependencies are cached. See the [checks](docs/TESTING.md) for test commands and coverage. The server profiler includes a `livingvillages` section.
 
 ## Installation
 
 1. Install Java 25 and NeoForge 26.3.0.88 for Minecraft 26.3.
-2. Replace any older Living Villages JAR with `build/libs/livingvillages-0.4.0-rc.8.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
+2. Replace any older Living Villages JAR with `build/libs/livingvillages-0.4.0-rc.9.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
 3. Start a test world. Place a lumberjack's chopping block near an unemployed adult villager in a flat area with oak trees. Leave space for the plot and its entrance. Wait for work hours.
 4. The worker makes a wooden axe for levels 1–3. Put a stone axe in the personal chest for level 4, a copper axe for level 7, an iron axe for level 10 and a diamond axe for level 13. A better axe works at any level. Use new, unnamed and unenchanted axes.
 5. Supply a straw bed for level 2 and torches for level 3. See the [house supplies](docs/BLUEPRINTS.md#lumberjack-supplies) for later levels. Shears help gather leaves. The last lumberjack house is level 16.
@@ -73,9 +73,13 @@ Voice conversations require Simple Voice Chat on the player’s client and permi
 
 1. Start Minecraft once to create the config files. On the server, set `enabled = true` in `config/livingvillages-voice-server.toml`. In `config/livingvillages-voice-model.toml`, set `llamaExecutable` to the `llama-server` binary and `functionModel` to a FunctionGemma GGUF with its tool-calling chat template. Restart the server or reopen the single-player world after editing the server config.
 2. On the client, open **Mods → Living Villages → Config → Microphone and recognition**. Set the `whisper-server` binary and a multilingual Whisper model such as `ggml-tiny.bin`. Use **Next input** to cycle through capture devices, or leave the microphone field blank to use the system input. Choose a language such as `en` or `ru`, or use `auto`. Save the settings and turn on resident conversations.
-3. Look at an available resident and wait for the microphone indicator. Ask “Do you have food?”, “What kind?” and “Can you give me one?”. The resident responds with gestures, sounds or an action. They face you and pause their regular work until you look away or stay silent for 30 seconds. The microphone keeps listening while the previous sentence is being processed. Whisper, normal voice and shout reach up to 1, 4 and 10 blocks respectively. Use the dBFS readout to tune the three thresholds for your microphone.
+3. Look at an available resident and wait for the microphone indicator. Ask “Do you have food?”, “What kind?” and “Can you give me one?”. The resident responds with gestures, sounds or an action. They face you and pause their regular work until they are out of range, their line of sight is blocked or you stay silent for 30 seconds. The microphone keeps listening while the previous sentence is being processed. Whisper, normal voice and shout reach up to 1, 4 and 10 blocks respectively. Use the dBFS readout to tune the three thresholds for your microphone.
+
+Look steadily at a block for at least one second, then turn to the resident and ask “Break this block.” You can also point while the conversation is open. For a natural tree, look at a log and ask “Cut down this tree.” The server remembers recent gaze targets for 30 seconds and provides the last eligible target and your armor points to the model. An accepted work command ends the conversation and starts the task. It uses the usual area and block permissions.
 
 The optional `allowFoodGifts` setting is off by default. When enabled, a resident can give one unit of food they just showed if the same food is still in their hand or bag, they have a spare unit and the player has room. Each resident can give one gift every 24,000 game ticks.
+
+Each village saves a separate reputation for each player. Scores range from −1,000,000,000 to 1,000,000,000 and start at the maximum. The voice model receives the score and its rank from the village of the resident you are talking to. Look at a resident and enter `/lvreputation` to see your score in their village. An operator can use `/lvreputation set <player> <score>` while looking at a resident to change an online player's score in that village.
 
 The player’s Minecraft client sends recognized text to the server. It processes audio locally. Simple Voice Chat follows its own transmit setting, so other players may hear conversations with residents when voice activation is on. Use the [voice acceptance checklist](docs/TESTING.md#manual-checks-for-040) to verify the release candidate on your setup.
 
@@ -87,7 +91,9 @@ If a model fails to start, check `logs/latest.log` on the side that runs it. The
 
 Open a single-player world and use **Esc → Mods → Living Villages → Config → Resident diagnostics log**. On a dedicated server, set `enabled = true` in `config/livingvillages-diagnostics.toml` and restart. A file of the same name in the save's `syncedconfig` directory takes precedence. Logging is off by default.
 
-The current UTF-8 text file is `<world save>/logs/livingvillages/residents.txt`. If the file has rotated, the previous file is `residents.1.txt`. A line shows the local real date and time with its UTC offset, the in-game day and time, world tick, resident name and UUID, profession, dimension and position. The journal covers activity changes sampled once a second, stalled work, assigned construction stages and cursors, missing materials, recovered tasks and exceptions during resident AI. Meal entries show what the resident ate and how much energy they had afterwards. Voice entries show the selected action and outcome. They exclude microphone audio and transcripts.
+The current UTF-8 text file is `<world save>/logs/livingvillages/residents.txt`. Each new file starts with the world name and folder. If the file has rotated, the previous file is `residents.1.txt`. A line shows the local real date and time with its UTC offset, the in-game day and time, world tick, resident name and UUID, profession, dimension and position. The journal covers activity changes, blocked work, meal energy and exceptions. Voice entries share a session ID and line number for gaze context, armor points, village reputation, the chosen action and its outcome.
+
+Enable **Log recognized speech** in the same menu to include the exact recognized text sent to the resident, which may be translated into English. For a dedicated server, set `recordVoiceText = true` in `livingvillages-diagnostics.toml`. This option is off by default and applies while the world log is enabled. The mod writes no microphone audio to the journal.
 
 To file a report, enable logging before reproducing the issue and send `residents.txt` together with `residents.1.txt` if the relevant time spans a rotation. Disable the setting after the reproduction to stop recording. The writer runs in the background and keeps at most five files of 2 MiB each. Existing files can be sent after logging is turned off.
 

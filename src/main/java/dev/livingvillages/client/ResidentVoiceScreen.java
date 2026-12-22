@@ -37,13 +37,13 @@ public final class ResidentVoiceScreen {
             var toggle = addRenderableWidget(Button.builder(label(), button -> {
                 ResidentVoiceConfig.setClientEnabled(!ResidentVoiceConfig.clientEnabled());
                 button.setMessage(label());
-            }).bounds((width - 300) / 2, height / 2 - 49, 300, 20).build());
+            }).bounds((width - 300) / 2, height / 2 - 62, 300, 20).build());
             toggle.active = ResidentVoiceConfig.hasVoiceChat();
             if (toggle.active) toggle.setTooltip(Tooltip.create(Component.translatable(
                 minecraft.level != null && !ResidentVoiceConfig.serverEnabled()
                     ? "livingvillages.voice.server_disabled" : "livingvillages.voice.help")));
             var inputs = addRenderableWidget(Button.builder(text("input_settings"), button -> minecraft.gui.setScreen(new Inputs(this)))
-                .bounds((width - 210) / 2, height / 2 - 23, 210, 20).build());
+                .bounds((width - 210) / 2, height / 2 - 36, 210, 20).build());
             inputs.active = toggle.active;
             var localServer = minecraft.getSingleplayerServer();
             var diagnostics = addRenderableWidget(Button.builder(diagnosticsLabel(), button -> {
@@ -52,12 +52,26 @@ public final class ResidentVoiceScreen {
                     ResidentDiagnosticsConfig.setEnabled(!ResidentDiagnosticsConfig.enabled());
                     minecraft.execute(() -> button.setMessage(diagnosticsLabel()));
                 });
-            }).bounds((width - 250) / 2, height / 2 + 3, 250, 20).build());
+            }).bounds((width - 250) / 2, height / 2 - 10, 250, 20).build());
             diagnostics.active = localServer != null;
             diagnostics.setTooltip(Tooltip.create(Component.translatable("livingvillages.diagnostics."
                 + (diagnostics.active ? "path" : "server_settings"))));
+            var voiceLog = addRenderableWidget(Button.builder(voiceLogLabel(), button -> {
+                if (localServer == null) return;
+                localServer.execute(() -> {
+                    ResidentDiagnosticsConfig.setVoiceText(!ResidentDiagnosticsConfig.voiceText());
+                    minecraft.execute(() -> button.setMessage(voiceLogLabel()));
+                });
+            }).bounds((width - 250) / 2, height / 2 + 16, 250, 20).build());
+            voiceLog.active = localServer != null;
+            voiceLog.setTooltip(Tooltip.create(Component.translatable("livingvillages.diagnostics.voice_text_help")));
             addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> onClose())
-                .bounds((width - 150) / 2, height / 2 + 29, 150, 20).build());
+                .bounds((width - 150) / 2, height / 2 + 42, 150, 20).build());
+        }
+
+        private Component voiceLogLabel() {
+            return Component.translatable(ResidentDiagnosticsConfig.voiceText() ? "livingvillages.diagnostics.voice_text_on"
+                : "livingvillages.diagnostics.voice_text_off");
         }
 
         private Component diagnosticsLabel() {

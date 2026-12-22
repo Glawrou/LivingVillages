@@ -18,13 +18,15 @@ final class WorldDiagnosticLog {
     private static final int MAX_FILES = 5;
     private static final long MAX_BYTES = 2 * 1024 * 1024;
     private final Path directory;
+    private final String header;
     private final ArrayBlockingQueue<String> queue = new ArrayBlockingQueue<>(1024);
     private final AtomicInteger dropped = new AtomicInteger();
     private final Thread thread;
     private volatile boolean running = true;
 
-    WorldDiagnosticLog(Path directory) {
+    WorldDiagnosticLog(Path directory, String header) {
         this.directory = directory;
+        this.header = header;
         thread = Thread.ofPlatform().daemon().name("Living Villages world log").start(this::write);
     }
 
@@ -69,25 +71,45 @@ final class WorldDiagnosticLog {
         private BufferedOutputStream stream;
         private long size;
 
-        private Output() throws IOException { open(); }
+        private Output() throws IOException {
+            var path = file(0);
+            if (Files.exists(path) && Files.size(path) != 0 && !matchesHeader(path)) rotate();
+            open();
+        }
+
+        private boolean matchesHeader(Path path) throws IOException {
+            if (Files.size(path) > MAX_BYTES) return false;
+            try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+                return header.equals(reader.readLine());
+            }
+        }
 
         private void open() throws IOException {
             var path = file(0);
             size = Files.exists(path) ? Files.size(path) : 0;
             stream = new BufferedOutputStream(Files.newOutputStream(path, StandardOpenOption.CREATE, StandardOpenOption.APPEND));
+            if (size == 0) {
+                byte[] bytes = (header + "\n").getBytes(StandardCharsets.UTF_8);
+                stream.write(bytes);
+                size = bytes.length;
+            }
         }
 
         private void line(String value) throws IOException {
             byte[] bytes = (value + "\n").getBytes(StandardCharsets.UTF_8);
             if (size + bytes.length > MAX_BYTES) {
                 stream.close();
-                for (int index = MAX_FILES - 2; index >= 0; index--) {
-                    if (Files.exists(file(index))) Files.move(file(index), file(index + 1), StandardCopyOption.REPLACE_EXISTING);
-                }
+                rotate();
                 open();
             }
             stream.write(bytes);
             size += bytes.length;
+        }
+
+        private void rotate() throws IOException {
+            for (int index = MAX_FILES - 2; index >= 0; index--) {
+                if (Files.exists(file(index))) Files.move(file(index), file(index + 1), StandardCopyOption.REPLACE_EXISTING);
+            }
         }
 
         private void flush() throws IOException {

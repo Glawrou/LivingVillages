@@ -131,6 +131,19 @@ final class Villages {
 
     String nearestVillage(BlockPos pos) { return nearest(pos); }
 
+    VillageReputation.Rating reputation(String villageId, UUID player) {
+        return villages.getCompound(villageId).map(village -> VillageReputation.read(village, player)).orElse(null);
+    }
+
+    boolean setReputation(String villageId, UUID player, VillageReputation.Rating rating) {
+        var village = villages.getCompound(villageId).orElse(null);
+        if (village == null) return false;
+        if (VillageReputation.write(village, player, rating)) changed.run();
+        return true;
+    }
+
+    String name(String villageId) { return flag(villageId).getStringOr("name", villageId); }
+
     boolean hasHouses(String id) { return !houses(id).isEmpty(); }
 
     boolean hasTradeHouse(String id, Trade trade) {

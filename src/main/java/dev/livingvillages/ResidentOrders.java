@@ -25,6 +25,8 @@ final class ResidentOrders {
 
     private static final Map<Villager, Order> ACTIVE = new WeakHashMap<>();
 
+    static boolean active(Villager worker) { return ACTIVE.containsKey(worker); }
+
     static boolean start(Villager worker, ServerLevel level, Kind kind, UUID target, Vec3 point, long ticks) {
         return start(worker, level, kind, target, point, ticks, null);
     }

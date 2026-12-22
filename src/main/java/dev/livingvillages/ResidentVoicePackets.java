@@ -77,7 +77,7 @@ public final class ResidentVoicePackets {
     }
 
     /** Текст запроса, порядковый номер реплики и заявленная громкость. */
-    public record Line(UUID session, UUID resident, int sequence, int volume, String text) implements CustomPacketPayload {
+    public record Line(UUID session, UUID resident, int sequence, int phrase, int volume, String text) implements CustomPacketPayload {
         private static final Type<Line> ID = new Type<>(Identifier.parse("livingvillages:voice_line"));
 
         /** @return тип сообщения с репликой */
@@ -95,6 +95,16 @@ public final class ResidentVoicePackets {
         public Type<Speech> type() { return ID; }
     }
 
+    /** Фиксирует серверный контекст в момент отправки аудиофразы на распознавание. */
+    public record PhraseEnd(UUID session, int phrase, int volume) implements CustomPacketPayload {
+        /** Идентификатор отметки об окончании фразы. */
+        public static final Type<PhraseEnd> ID = new Type<>(Identifier.parse("livingvillages:voice_phrase_end"));
+
+        /** @return тип отметки об окончании фразы */
+        @Override
+        public Type<PhraseEnd> type() { return ID; }
+    }
+
     /** Подтверждает начало сессии или завершение реплики. Номер ноль означает начало. */
     public record Reply(UUID session, int sequence, boolean accepted, int gestureTicks) implements CustomPacketPayload {
         /** Идентификатор подтверждения. */
@@ -107,7 +117,7 @@ public final class ResidentVoicePackets {
 
     @SubscribeEvent
     static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("1").optional();
+        var registrar = event.registrar("2").optional();
         registrar.playToServer(Availability.ID, ByteBufCodecs.BOOL.map(Availability::new, Availability::enabled),
             (packet, context) -> {
                 if (context.player() instanceof ServerPlayer player) ResidentVoiceConversations.availability(player, packet.enabled());
@@ -121,9 +131,15 @@ public final class ResidentVoicePackets {
             });
         registrar.playToServer(Line.ID, StreamCodec.composite(UUIDUtil.STREAM_CODEC, Line::session,
             UUIDUtil.STREAM_CODEC, Line::resident, ByteBufCodecs.VAR_INT, Line::sequence,
-            ByteBufCodecs.VAR_INT, Line::volume, ByteBufCodecs.stringUtf8(MAX_TEXT), Line::text, Line::new),
+            ByteBufCodecs.VAR_INT, Line::phrase, ByteBufCodecs.VAR_INT, Line::volume,
+            ByteBufCodecs.stringUtf8(MAX_TEXT), Line::text, Line::new),
             (packet, context) -> {
                 if (context.player() instanceof ServerPlayer player) ResidentVoiceConversations.receive(player, packet);
+            });
+        registrar.playToServer(PhraseEnd.ID, StreamCodec.composite(UUIDUtil.STREAM_CODEC, PhraseEnd::session,
+            ByteBufCodecs.VAR_INT, PhraseEnd::phrase, ByteBufCodecs.VAR_INT, PhraseEnd::volume, PhraseEnd::new),
+            (packet, context) -> {
+                if (context.player() instanceof ServerPlayer player) ResidentVoiceConversations.phraseEnd(player, packet);
             });
         registrar.playToServer(Speech.ID, StreamCodec.composite(UUIDUtil.STREAM_CODEC, Speech::session,
             ByteBufCodecs.VAR_INT, Speech::volume, Speech::new), (packet, context) -> {

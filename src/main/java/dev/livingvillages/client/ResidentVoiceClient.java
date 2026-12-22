@@ -13,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -33,14 +34,19 @@ final class ResidentVoiceClient {
     private static final long REPLY_TIMEOUT = Duration.ofSeconds(20).toNanos();
     private static final long SPEECH_INTERVAL = Duration.ofMillis(650).toNanos();
     private static final int MAX_SENTENCES = 8;
+    private static final int MAX_CAPTURED = 3;
+    private static final long LINE_INTERVAL = Duration.ofMillis(550).toNanos();
+    private static final long MAX_CAPTURE_DELAY = Duration.ofSeconds(2).toNanos();
     private static final boolean SHOW_TIMING = Boolean.getBoolean("livingvillages.voice.timing");
     private static final ResidentVoiceClient CLIENT = new ResidentVoiceClient();
 
-    private enum Phase { OPENING, LISTENING, RECOGNIZING, WAITING_REPLY }
+    private enum Phase { OPENING, LISTENING, RECOGNIZING, WAITING_REPLY, WAITING_NEXT }
+    private record Captured(int number, ResidentMicrophone.Phrase audio) {}
 
     private static final class Conversation {
         private final UUID id = UUID.randomUUID();
         private final UUID resident;
+        private final Villager recipient;
         private Phase phase = Phase.OPENING;
         private long deadline = System.nanoTime() + HANDSHAKE_TIMEOUT;
         private ResidentMicrophone microphone;
@@ -49,9 +55,15 @@ final class ResidentVoiceClient {
         private int sequence;
         private long speechEndedAt;
         private long nextSpeech;
+        private long nextLine;
+        private int lastCapture;
+        private int recognizing;
+        private UUID switchTo;
+        private long switchSince;
         private final ArrayDeque<String> sentences = new ArrayDeque<>();
+        private final ArrayDeque<Captured> captured = new ArrayDeque<>();
 
-        private Conversation(UUID resident) { this.resident = resident; }
+        private Conversation(Villager resident) { this.recipient = resident; this.resident = resident.getUUID(); }
     }
 
     private ClientLevel level;
@@ -134,13 +146,14 @@ final class ResidentVoiceClient {
         var resident = target == null ? null : target.getUUID();
         if (blocked != null && !blocked.equals(resident)) blocked = null;
         if (rejected != null && !rejected.equals(resident)) rejected = null;
-        if (active != null && !active.resident.equals(resident)) close(true);
+        if (active != null && (game.gui.screen() != null || !ResidentVoiceTarget.available(game.player, active.recipient)
+            || switchingTo(resident))) close(true);
         if (active == null) {
             if (resident != null && !resident.equals(blocked)
-                && (rejected == null || System.nanoTime() - nextOpen >= 0)) open(resident);
+                && (rejected == null || System.nanoTime() - nextOpen >= 0)) open(target);
             return;
         }
-        double distance = game.player.distanceToSqr(target);
+        double distance = game.player.distanceToSqr(active.recipient);
         if (active.microphone != null && active.microphone.failed()) {
             blocked = active.resident;
             close(true);
@@ -148,30 +161,56 @@ final class ResidentVoiceClient {
             return;
         }
         signalSpeech(distance);
+        capture(distance);
         if (active.phase == Phase.LISTENING) {
-            listen(distance);
+            listen();
         } else if (System.nanoTime() - active.deadline >= 0) {
             blocked = active.resident;
             close(true);
         } else if (active.phase == Phase.RECOGNIZING) sendTranscript();
+        else if (active.phase == Phase.WAITING_NEXT && System.nanoTime() >= active.nextLine) sendNextSentence();
+    }
+
+    private boolean switchingTo(UUID resident) {
+        if (resident == null || active.resident.equals(resident)) {
+            active.switchTo = null;
+            return false;
+        }
+        long now = System.nanoTime();
+        if (!resident.equals(active.switchTo)) {
+            active.switchTo = resident;
+            active.switchSince = now;
+        }
+        return now - active.switchSince >= Duration.ofSeconds(1).toNanos();
     }
 
     private static boolean available(Minecraft game) {
         return game.player != null && game.level != null && game.getConnection() != null
             && ResidentVoiceConfig.clientEnabled() && ResidentVoiceConfig.serverEnabled()
             && NetworkRegistry.hasChannel(game.getConnection(), ResidentVoicePackets.Availability.ID.id())
-            && NetworkRegistry.hasChannel(game.getConnection(), ResidentVoicePackets.Speech.ID.id());
+            && NetworkRegistry.hasChannel(game.getConnection(), ResidentVoicePackets.PhraseEnd.ID.id());
     }
 
-    private void open(UUID resident) {
+    private void open(Villager resident) {
         active = new Conversation(resident);
         status = null;
-        ClientPacketDistributor.sendToServer(new ResidentVoicePackets.Conversation(active.id, resident, true));
+        ClientPacketDistributor.sendToServer(new ResidentVoicePackets.Conversation(active.id, active.resident, true));
     }
 
-    private void listen(double distanceSquared) {
+    private void capture(double distanceSquared) {
+        if (active.microphone == null) return;
         var phrase = active.microphone.takePhrase();
-        if (phrase == null || phrase.startedAt() - active.deadline >= 0 || distanceSquared > phrase.volume().rangeSquared()) {
+        if (phrase == null || active.captured.size() >= MAX_CAPTURED || System.nanoTime() - phrase.endedAt() > MAX_CAPTURE_DELAY
+            || distanceSquared > phrase.volume().rangeSquared()
+            || active.phase == Phase.LISTENING && phrase.startedAt() - active.deadline >= 0) return;
+        var captured = new Captured(++active.lastCapture, phrase);
+        active.captured.addLast(captured);
+        ClientPacketDistributor.sendToServer(new ResidentVoicePackets.PhraseEnd(active.id, captured.number(), phrase.volume().ordinal()));
+    }
+
+    private void listen() {
+        var captured = active.captured.pollFirst();
+        if (captured == null) {
             if (System.nanoTime() - active.deadline >= 0 && !active.microphone.hasSpeechBefore(active.deadline)) {
                 blocked = active.resident;
                 close(true);
@@ -179,6 +218,8 @@ final class ResidentVoiceClient {
             return;
         }
         active.phase = Phase.RECOGNIZING;
+        var phrase = captured.audio();
+        active.recognizing = captured.number();
         active.deadline = System.nanoTime() + REPLY_TIMEOUT;
         active.speechEndedAt = phrase.endedAt();
         active.volume = phrase.volume();
@@ -220,16 +261,23 @@ final class ResidentVoiceClient {
     }
 
     private void sendNextSentence() {
+        long now = System.nanoTime();
+        if (!active.sentences.isEmpty() && now < active.nextLine) {
+            active.phase = Phase.WAITING_NEXT;
+            active.deadline = now + REPLY_TIMEOUT;
+            return;
+        }
         String text = active.sentences.pollFirst();
         if (text == null) {
             listenAgain();
             return;
         }
         active.sequence++;
+        active.nextLine = now + LINE_INTERVAL;
         active.phase = Phase.WAITING_REPLY;
         active.deadline = System.nanoTime() + REPLY_TIMEOUT;
         ClientPacketDistributor.sendToServer(new ResidentVoicePackets.Line(active.id, active.resident,
-            active.sequence, active.volume.ordinal(), text));
+            active.sequence, active.recognizing, active.volume.ordinal(), text));
     }
 
     private void reply(ResidentVoicePackets.Reply reply) {
@@ -251,9 +299,8 @@ final class ResidentVoiceClient {
         if (reply.sequence() == 0 && active.phase == Phase.OPENING
             || reply.sequence() == active.sequence && active.phase == Phase.WAITING_REPLY) {
             var game = Minecraft.getInstance();
-            var resident = available(game) && game.level == level && game.gui.screen() == null
-                ? ResidentVoiceTarget.lookingAt(game.player) : null;
-            if (resident == null || !active.resident.equals(resident.getUUID())) close(true);
+            if (!available(game) || game.level != level || game.gui.screen() != null
+                || !ResidentVoiceTarget.available(game.player, active.recipient)) close(true);
             else {
                 rejected = null;
                 if (SHOW_TIMING && reply.sequence() > 0 && reply.accepted()) {

@@ -2,6 +2,8 @@
 
 ## 2026-12-22
 
+- Prepare 0.4.0-rc.9. Include armor and sustained gaze in resident voice requests, support commands to break a block or fell a tree, and add world headers and optional recognized speech to the journal.
+- Save a separate player reputation in each village and pass its score and rank to the voice model. Add commands to view and set the score.
 - Prepare 0.4.0-rc.8. Clear stale early bedtime flags, let hungry workers eat after waking or while holding food, and report stalls for assigned construction orders.
 - Prepare 0.4.0-rc.7. Wake builders before resuming trade house orders, show their work stage, and keep residents facing the speaker for voice conversations. Keep listening during recognition and send completed sentences in order.
 - Prepare 0.4.0-rc.6. Read a single native FunctionGemma call from llama.cpp builds that return it as message text.

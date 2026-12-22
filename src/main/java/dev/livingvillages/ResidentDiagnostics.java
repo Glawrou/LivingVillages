@@ -53,8 +53,11 @@ final class ResidentDiagnostics {
         if (!ResidentDiagnosticsConfig.enabled()) {
             if (session != null && session.server == server) stop(session, "disabled");
         } else if (session == null && draining == null) {
-            var directory = server.getWorldPath(LevelResource.ROOT).resolve("logs/livingvillages");
-            session = new Session(server, new WorldDiagnosticLog(directory), new WeakHashMap<>());
+            var world = server.getWorldPath(LevelResource.ROOT).normalize();
+            var directory = world.resolve("logs/livingvillages");
+            var header = "# Living Villages | save=" + quoted(server.getWorldData().getLevelName())
+                + " | folder=" + quoted(world.getFileName() == null ? world.toString() : world.getFileName().toString());
+            session = new Session(server, new WorldDiagnosticLog(directory, header), new WeakHashMap<>());
             session.log.offer(time(server.overworld()) + " | journal | enabled");
         }
     }
@@ -144,10 +147,25 @@ final class ResidentDiagnostics {
         emit(current, level, worker, "error", detail.toString());
     }
 
-    static void voice(Villager worker, ServerLevel level, String intent, String outcome) {
+    static void voiceInput(Villager worker, ServerLevel level, java.util.UUID id, int sequence, String text, ResidentVoiceContext context) {
         var current = current(level);
-        if (current != null) emit(current, level, worker, "voice_result", "intent=" + intent + " | result=" + outcome);
+        if (current == null) return;
+        String phrase = ResidentDiagnosticsConfig.voiceText() ? " | text=" + quoted(text) : "";
+        emit(current, level, worker, "voice_input", "session=" + id + " | line=" + sequence + " | " + context.journal() + phrase);
     }
+
+    static void voice(Villager worker, ServerLevel level, java.util.UUID id, int sequence, String intent, String outcome) {
+        var current = current(level);
+        if (current != null) emit(current, level, worker, "voice_result", "session=" + id + " | line=" + sequence
+            + " | intent=" + intent + " | result=" + outcome);
+    }
+
+    static void workDone(Villager worker, ServerLevel level, String kind, BlockPos target) {
+        var current = current(level);
+        if (current != null) emit(current, level, worker, "work_done", "action=" + kind + " | target=" + position(target));
+    }
+
+    private static String quoted(String text) { return new com.google.gson.JsonPrimitive(text).toString(); }
 
     static void meal(Villager worker, ServerLevel level, String food, int energy) {
         var current = current(level);

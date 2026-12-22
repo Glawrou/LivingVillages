@@ -316,6 +316,12 @@ public final class ResidentActions {
             && ResidentOrders.startWork(resident, level, new ResidentWork(kind, pos, type), ticks);
     }
 
+    static boolean breakBlock(Villager resident, BlockPos pos, net.minecraft.world.level.block.state.BlockState expected) {
+        var level = server(resident);
+        return level != null && ResidentWork.usable(resident, level, Plots.of(level), pos)
+            && ResidentOrders.startWork(resident, level, new ResidentWork(pos, expected), 600);
+    }
+
     private static boolean followTarget(Villager resident, LivingEntity target, long ticks) {
         var level = server(resident);
         return level != null && nearbyEntity(resident, target)

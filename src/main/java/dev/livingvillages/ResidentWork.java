@@ -32,6 +32,11 @@ final class ResidentWork extends ResidentTask {
         this(kind, target, type, pos -> true);
     }
 
+    ResidentWork(BlockPos target, BlockState expected) {
+        this(Kind.BREAK, target, expected.getBlock());
+        this.expected = expected;
+    }
+
     ResidentWork(Kind kind, BlockPos target, Block type, Predicate<BlockPos> workBounds) {
         this.kind = kind;
         this.target = target;
@@ -101,6 +106,7 @@ final class ResidentWork extends ResidentTask {
             if (!state.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(state))
                 Block.dropResources(state, level, target, entity, worker, tool);
             if (tool.isDamageableItem()) tool.hurtAndBreak(1, worker, EquipmentSlot.MAINHAND);
+            ResidentDiagnostics.workDone(worker, level, "break_block", target);
         }
         return false;
     }
@@ -141,7 +147,11 @@ final class ResidentWork extends ResidentTask {
             worker.getUUID(), worker.getInventory(), treeLease, workBounds);
         forest.harvest(100, false);
         Activity.set(home, Activity.action(progress));
-        if (!progress.getBooleanOr("full", false)) return Forestry.unfinishedTrunk(progress);
+        if (!progress.getBooleanOr("full", false)) {
+            boolean unfinished = Forestry.unfinishedTrunk(progress);
+            if (!unfinished && progress.contains("tree")) ResidentDiagnostics.workDone(worker, level, "fell_tree", root);
+            return unfinished;
+        }
         home.putBoolean("full", true);
         return false;
     }

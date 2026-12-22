@@ -14,7 +14,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Future;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -35,7 +34,9 @@ final class ResidentFunctionGemma implements AutoCloseable {
             try {
                 var uri = process.start(config.executable(), config.weights(), "", List.of("--jinja", "--ctx-size", "2048",
                     "--parallel", "1", "--n-gpu-layers", "0", "--threads", Integer.toString(config.threads()), "--api-key", token));
-                if (decide(uri, "Do you have food?", "none", false).isEmpty()) throw new IOException("FunctionGemma tool format is unavailable");
+                var example = new ResidentVoiceContext(new ResidentGaze.Context(0, null, 0), new VillageReputation.Rating(VillageReputation.MAX));
+                if (decide(uri, "Do you have food?", "none", false, example).isEmpty())
+                    throw new IOException("FunctionGemma tool format is unavailable");
                 return uri;
             } catch (InterruptedException cancelled) {
                 process.close();
@@ -55,13 +56,14 @@ final class ResidentFunctionGemma implements AutoCloseable {
             || startup.state() == Future.State.SUCCESS && !process.alive();
     }
 
-    Future<ResidentVoiceActions.Intent> submit(String utterance, String shown, boolean foodDiscussed) {
+    Future<ResidentVoiceActions.Intent> submit(String utterance, String shown, boolean foodDiscussed, ResidentVoiceContext context) {
         if (!ready()) return null;
-        var followUp = foodFollowUp(utterance, shown, foodDiscussed);
-        if (followUp != null) return CompletableFuture.completedFuture(followUp);
+        var followUp = context.usesDefaultTrust() ? directIntent(utterance, shown, foodDiscussed) : null;
         try {
-            return worker.submit(() -> decide(startup.resultNow(), utterance, shown, foodDiscussed)
-                .orElse(ResidentVoiceActions.Intent.IGNORE));
+            return worker.submit(() -> {
+                var suggested = decide(startup.resultNow(), utterance, shown, foodDiscussed, context);
+                return followUp == null ? suggested.orElse(ResidentVoiceActions.Intent.IGNORE) : followUp;
+            });
         } catch (RejectedExecutionException full) {
             return null;
         }
@@ -79,7 +81,7 @@ final class ResidentFunctionGemma implements AutoCloseable {
         process.close();
     }
 
-    private static ResidentVoiceActions.Intent foodFollowUp(String utterance, String shown, boolean foodDiscussed) {
+    private static ResidentVoiceActions.Intent directIntent(String utterance, String shown, boolean foodDiscussed) {
         String phrase = utterance.strip().toLowerCase(Locale.ROOT).replaceFirst("[.!?…]+$", "");
         return switch (phrase) {
             case "show me food", "show me your food", "покажи еду", "какая еда", "what food do you have" ->
@@ -88,16 +90,25 @@ final class ResidentFunctionGemma implements AutoCloseable {
                 foodDiscussed ? ResidentVoiceActions.Intent.SHOW_FOOD : null;
             case "give me one", "can you give me one", "дай одну", "дай один", "дай мне одно" ->
                 !shown.equals("none") ? ResidentVoiceActions.Intent.REQUEST_FOOD : null;
+            case "break this block", "cut this block", "cut down this block", "chop this block", "chop down this block",
+                "сломай этот блок", "сруби этот блок" ->
+                ResidentVoiceActions.Intent.BREAK_TARGET;
+            case "cut down this tree", "cut this tree", "chop down this tree", "chop this tree", "fell this tree",
+                "сруби это дерево", "спили это дерево" ->
+                ResidentVoiceActions.Intent.FELL_TARGET;
             default -> null;
         };
     }
 
-    private Optional<ResidentVoiceActions.Intent> decide(URI uri, String utterance, String shown, boolean foodDiscussed)
+    private Optional<ResidentVoiceActions.Intent> decide(URI uri, String utterance, String shown, boolean foodDiscussed,
+            ResidentVoiceContext context)
             throws IOException, InterruptedException {
         var messages = new JsonArray();
         messages.add(message("system", "Choose one function for a village resident. Food was discussed: " + foodDiscussed
-            + ". The last shown food is " + shown
-            + ". Choose ignore for unrelated or unclear speech. Never grant items directly. A request for more than one item is not supported."));
+            + ". The last shown food is " + shown + ". Server context: " + context.describe()
+            + ". 'This' refers to the player's sustained gaze target. Village reputation ranges from -1000000000 (hostile)"
+            + " to 1000000000 (trusted). Consider it when choosing whether to help or refuse."
+            + " Choose ignore for unclear speech. Never invent coordinates or grant items."));
         messages.add(message("user", utterance));
         var tools = new JsonArray();
         tool(tools, "check_food", "Check if the resident has food. The player asks about availability or says they are hungry.");
@@ -105,6 +116,9 @@ final class ResidentFunctionGemma implements AutoCloseable {
         if (!shown.equals("none")) {
             tool(tools, "request_one_shown_food", "The player explicitly asks to receive one of the previously shown food item.");
         }
+        if (context.gaze().canBreak()) tool(tools, "break_gazed_block", "Break the single block the player looked at, when explicitly requested.");
+        if (context.gaze().canFell()) tool(tools, "fell_gazed_tree", "Fell the tree the player looked at, when explicitly requested.");
+        if (!context.usesDefaultTrust()) tool(tools, "refuse", "Decline an understood request when the player's village reputation warrants it.");
         tool(tools, "acknowledge", "Acknowledge thanks or a greeting.");
         tool(tools, "ignore", "Ignore unrelated, unclear or unsupported speech, including requests for multiple items.");
         var body = new JsonObject();
@@ -120,7 +134,7 @@ final class ResidentFunctionGemma implements AutoCloseable {
         var request = HttpRequest.newBuilder(URI.create(uri + "/v1/chat/completions")).timeout(Duration.ofSeconds(12))
             .header("Content-Type", "application/json").header("Authorization", "Bearer " + token)
             .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
-        return parse(process.send(request), !shown.equals("none"));
+        return parse(process.send(request), !shown.equals("none"), context);
     }
 
     private static JsonObject message(String role, String text) {
@@ -145,7 +159,7 @@ final class ResidentFunctionGemma implements AutoCloseable {
         tools.add(tool);
     }
 
-    private static Optional<ResidentVoiceActions.Intent> parse(String response, boolean hasShownFood) {
+    private static Optional<ResidentVoiceActions.Intent> parse(String response, boolean hasShownFood, ResidentVoiceContext context) {
         try {
             var choices = JsonParser.parseString(response).getAsJsonObject().getAsJsonArray("choices");
             if (choices.size() != 1) return Optional.empty();
@@ -156,7 +170,10 @@ final class ResidentFunctionGemma implements AutoCloseable {
                 case "check_food" -> ResidentVoiceActions.Intent.CHECK_FOOD;
                 case "show_food" -> ResidentVoiceActions.Intent.SHOW_FOOD;
                 case "request_one_shown_food" -> hasShownFood ? ResidentVoiceActions.Intent.REQUEST_FOOD : null;
+                case "break_gazed_block" -> context.gaze().canBreak() ? ResidentVoiceActions.Intent.BREAK_TARGET : null;
+                case "fell_gazed_tree" -> context.gaze().canFell() ? ResidentVoiceActions.Intent.FELL_TARGET : null;
                 case "acknowledge" -> ResidentVoiceActions.Intent.AGREE;
+                case "refuse" -> context.usesDefaultTrust() ? null : ResidentVoiceActions.Intent.REFUSE;
                 case "ignore" -> ResidentVoiceActions.Intent.IGNORE;
                 default -> null;
             });
