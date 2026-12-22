@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Prepare 0.4.0-rc.4. Allow an authorized gift from the resident's bag after they put the shown food away.
 - Prepare 0.4.0-rc.3. Keep the start of speech and let phrases finish across the silence deadline. Retry a brief server rejection when switching residents.
 - Prepare 0.4.0-rc.2 with microphone selection, support for 44.1 and 48 kHz capture, and model startup diagnostics.
 - Prepare 0.4.0-rc.1 with in-game voice input settings, reply timing and manual acceptance instructions.

@@ -16,16 +16,20 @@ final class ResidentVoiceActions {
     static boolean react(Villager resident, Intent intent) {
         return switch (intent) {
             case CHECK_FOOD -> food(resident).isEmpty() ? ResidentActions.disagree(resident) : ResidentActions.agree(resident);
-            case SHOW_FOOD -> {
-                var food = food(resident);
-                yield !food.isEmpty() && ResidentActions.hold(resident, food.getItem())
-                    || ResidentActions.disagree(resident);
-            }
+            case SHOW_FOOD -> showFood(resident).isEmpty() ? ResidentActions.disagree(resident) : ResidentActions.agree(resident);
             case REQUEST_FOOD -> ResidentActions.disagree(resident);
             case AGREE -> ResidentActions.agree(resident);
             case REFUSE -> ResidentActions.disagree(resident);
             case IGNORE -> false;
         };
+    }
+
+    static ItemStack showFood(Villager resident) {
+        if (resident.isUsingItem()) return ItemStack.EMPTY;
+        var food = food(resident);
+        if (food.isEmpty() || !ResidentActions.hold(resident, food.getItem())) return ItemStack.EMPTY;
+        var displayed = resident.getMainHandItem();
+        return displayed.has(DataComponents.FOOD) ? displayed.copyWithCount(1) : ItemStack.EMPTY;
     }
 
     static boolean giveShownFood(Villager resident, ServerPlayer player, ItemStack shown) {
@@ -36,22 +40,33 @@ final class ResidentVoiceActions {
         var held = resident.getMainHandItem();
         var bag = resident.getInventory();
         boolean shownInHand = ItemStack.isSameItemSameComponents(held, shown);
-        if (!shownInHand || !held.has(DataComponents.FOOD)) return false;
-        int reserve = held.getCount();
+        int reserve = shownInHand ? held.getCount() : 0;
+        int bagSlot = -1;
         for (int slot = 0; slot < bag.getContainerSize(); slot++) {
             var stack = bag.getItem(slot);
-            if (ItemStack.isSameItemSameComponents(stack, shown)) reserve += stack.getCount();
+            if (ItemStack.isSameItemSameComponents(stack, shown)) {
+                reserve += stack.getCount();
+                if (bagSlot < 0) bagSlot = slot;
+            }
         }
-        var gift = held.copyWithCount(1);
         var inventory = player.getInventory();
-        if (reserve < 2 || inventory.getSlotWithRemainingSpace(gift) < 0 && inventory.getFreeSlot() < 0) return false;
-        if (!inventory.add(gift) || !gift.isEmpty()) return false;
-        resident.setItemSlot(EquipmentSlot.MAINHAND, held.getCount() == 1 ? ItemStack.EMPTY : held.copyWithCount(held.getCount() - 1));
+        if (reserve < 2 || inventory.getSlotWithRemainingSpace(shown) < 0 && inventory.getFreeSlot() < 0) return false;
+
+        if (shownInHand) {
+            var gift = held.copyWithCount(1);
+            if (!inventory.add(gift) || !gift.isEmpty()) return false;
+            var remainder = held.getCount() == 1 ? ItemStack.EMPTY : held.copyWithCount(held.getCount() - 1);
+            resident.setItemSlot(EquipmentSlot.MAINHAND, remainder);
+        } else {
+            var stock = new Stock(bag);
+            var gift = stock.takeOne(bagSlot);
+            if (!stock.commit(() -> inventory.add(gift) && gift.isEmpty())) return false;
+        }
         data.putLong("voiceGiftAfter", now + GIFT_INTERVAL_TICKS);
         return true;
     }
 
-    static ItemStack food(Villager resident) {
+    private static ItemStack food(Villager resident) {
         var held = resident.getMainHandItem();
         if (held.has(DataComponents.FOOD)) return held;
         var bag = resident.getInventory();

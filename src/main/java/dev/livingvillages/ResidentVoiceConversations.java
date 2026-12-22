@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.concurrent.Future;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -163,14 +162,10 @@ final class ResidentVoiceConversations {
             boolean given = ResidentVoiceActions.giveShownFood(resident, player, state.shown);
             state.shown = ItemStack.EMPTY;
             gesture = given ? ResidentActions.agree(resident) : ResidentActions.disagree(resident);
-        } else {
-            gesture = ResidentVoiceActions.react(resident, intent);
-            if (intent == ResidentVoiceActions.Intent.SHOW_FOOD) {
-                var displayed = resident.getMainHandItem();
-                state.shown = displayed.has(DataComponents.FOOD)
-                    ? displayed.copyWithCount(1) : ItemStack.EMPTY;
-            }
-        }
+        } else if (intent == ResidentVoiceActions.Intent.SHOW_FOOD) {
+            state.shown = ResidentVoiceActions.showFood(resident);
+            gesture = state.shown.isEmpty() ? ResidentActions.disagree(resident) : ResidentActions.agree(resident);
+        } else gesture = ResidentVoiceActions.react(resident, intent);
         if (gesture) state.response = new Response(pending.sequence, state.level.getGameTime() + ResidentGestures.DURATION);
         else reply(player, state.id, pending.sequence, true, 0);
     }
