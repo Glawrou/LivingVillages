@@ -4,6 +4,7 @@ import dev.livingvillages.navigation.RouteCooldown;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -48,7 +49,11 @@ record Quarry(Villager worker, ServerLevel level, CompoundTag data, BlockPos cor
 
     void advance() {
         var pick = tool(worker);
-        if (pick.isEmpty()) return;
+        if (pick.isEmpty()) {
+            ResidentDiagnostics.issue(worker, level, "quarry", corner, "missing_pickaxe", "");
+            return;
+        }
+        ResidentDiagnostics.resolved(worker, level, "quarry", corner);
         int row = data.getIntOr("quarryRow", 0);
         int step = data.getIntOr("quarryStairRow", 0);
         if (step < row && advanceStairs(step)) return;
@@ -62,23 +67,59 @@ record Quarry(Villager worker, ServerLevel level, CompoundTag data, BlockPos cor
             data.putInt("quarryCell", 0);
             return;
         }
-        if (!level.isLoaded(target) || level.isOutsideBuildHeight(target)) return;
+        if (level.isOutsideBuildHeight(target)) {
+            ResidentDiagnostics.issue(worker, level, "quarry", target, "outside_build_height", "");
+            return;
+        }
+        if (!level.isLoaded(target)) {
+            ResidentDiagnostics.issue(worker, level, "quarry", target, "chunk_unloaded", "");
+            return;
+        }
         var state = level.getBlockState(target);
         if (state.isAir()) {
+            ResidentDiagnostics.resolved(worker, level, "quarry", target);
             next(cursor);
             return;
         }
         boolean surfaceCover = target.getY() == corner.getY() && Territory.replaceable(level, target);
-        if ((!surfaceCover && !natural(state)) || state.requiresCorrectToolForDrops() && !pick.isCorrectToolForDrops(state)
-            || !dry(level, target)) return;
+        if (!surfaceCover && !natural(state)) {
+            logBlockedBlock(target, state, "unsupported_block", pick);
+            return;
+        }
+        if (state.requiresCorrectToolForDrops() && !pick.isCorrectToolForDrops(state)) {
+            logBlockedBlock(target, state, "wrong_pickaxe", pick);
+            return;
+        }
+        if (!dry(level, target)) {
+            logBlockedBlock(target, state, "wet_or_unloaded_neighbor", pick);
+            return;
+        }
         Activity.set(data, "mining");
-        if (!clearWorkspace(target, new AABB(target).expandTowards(0, 1, 0))) return;
+        if (!clearWorkspace(target, new AABB(target).expandTowards(0, 1, 0))) {
+            if (data.getLongOr("unreachable", Long.MIN_VALUE) == target.asLong()) {
+                ResidentDiagnostics.issue(worker, level, "quarry", target, "no_path", "");
+            }
+            return;
+        }
         var tool = digTool(state, pick);
         WorkDisplay.show(worker, tool);
         var removal = new BlockRemoval(worker, data, target, state);
-        if (removal.ready("quarryTime", Needs.speed(data), removal.duration(tool))
-            && removal.collect(worker.getInventory(), Block.getDrops(state, level, target, null, worker, tool),
-                Block.UPDATE_ALL) == BlockRemoval.Result.REMOVED) next(cursor);
+        if (!removal.ready("quarryTime", Needs.speed(data), removal.duration(tool))) return;
+        var result = removal.collect(worker.getInventory(), Block.getDrops(state, level, target, null, worker, tool),
+            Block.UPDATE_ALL);
+        if (result == BlockRemoval.Result.REMOVED) {
+            ResidentDiagnostics.resolved(worker, level, "quarry", target);
+            next(cursor);
+        } else if (result == BlockRemoval.Result.FULL) {
+            ResidentDiagnostics.issue(worker, level, "quarry", target, "inventory_full", "");
+        }
+    }
+
+    private void logBlockedBlock(BlockPos target, BlockState state, String reason, ItemStack pick) {
+        if (!ResidentDiagnostics.enabled(level)) return;
+        ResidentDiagnostics.issue(worker, level, "quarry", target, reason,
+            "block=" + BuiltInRegistries.BLOCK.getKey(state.getBlock())
+                + " | pickaxe=" + BuiltInRegistries.ITEM.getKey(pick.getItem()));
     }
 
     private ItemStack digTool(BlockState state, ItemStack pick) {

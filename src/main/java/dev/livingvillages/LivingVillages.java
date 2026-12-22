@@ -109,6 +109,7 @@ public final class LivingVillages {
      */
     public LivingVillages(IEventBus bus, ModContainer container) {
         ResidentVoiceConfig.register(container);
+        ResidentDiagnosticsConfig.register(container);
         bus.addListener(LivingVillages::creativeTab);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(LivingVillages::spawnAppearance);
         BLOCKS.register(bus);

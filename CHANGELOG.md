@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Prepare 0.4.0-rc.5 with an optional per-world resident log, real and game timestamps, quarry and construction blockers, and bounded background writing.
 - Let miners dig grass blocks below the quarry entrance and continue from saved quarry positions.
 - Prepare 0.4.0-rc.4. Allow an authorized gift from the resident's bag after they put the shown food away.
 - Prepare 0.4.0-rc.3. Keep the start of speech and let phrases finish across the silence deadline. Retry a brief server rejection when switching residents.

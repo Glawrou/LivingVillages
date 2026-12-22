@@ -1,5 +1,6 @@
 package dev.livingvillages.client;
 
+import dev.livingvillages.ResidentDiagnosticsConfig;
 import dev.livingvillages.ResidentVoiceConfig;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -12,7 +13,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 
-/** Регистрирует клиентский экран настройки голосовых разговоров. */
+/** Регистрирует клиентский экран настроек Living Villages. */
 @Mod(value = "livingvillages", dist = Dist.CLIENT)
 public final class ResidentVoiceScreen {
     /**
@@ -27,7 +28,7 @@ public final class ResidentVoiceScreen {
         private final Screen parent;
 
         private Settings(Screen parent) {
-            super(Component.translatable("livingvillages.voice.title"));
+            super(Component.literal("Living Villages"));
             this.parent = parent;
         }
 
@@ -36,16 +37,32 @@ public final class ResidentVoiceScreen {
             var toggle = addRenderableWidget(Button.builder(label(), button -> {
                 ResidentVoiceConfig.setClientEnabled(!ResidentVoiceConfig.clientEnabled());
                 button.setMessage(label());
-            }).bounds((width - 300) / 2, height / 2 - 36, 300, 20).build());
+            }).bounds((width - 300) / 2, height / 2 - 49, 300, 20).build());
             toggle.active = ResidentVoiceConfig.hasVoiceChat();
             if (toggle.active) toggle.setTooltip(Tooltip.create(Component.translatable(
                 minecraft.level != null && !ResidentVoiceConfig.serverEnabled()
                     ? "livingvillages.voice.server_disabled" : "livingvillages.voice.help")));
             var inputs = addRenderableWidget(Button.builder(text("input_settings"), button -> minecraft.gui.setScreen(new Inputs(this)))
-                .bounds((width - 210) / 2, height / 2 - 10, 210, 20).build());
+                .bounds((width - 210) / 2, height / 2 - 23, 210, 20).build());
             inputs.active = toggle.active;
+            var localServer = minecraft.getSingleplayerServer();
+            var diagnostics = addRenderableWidget(Button.builder(diagnosticsLabel(), button -> {
+                if (localServer == null) return;
+                localServer.execute(() -> {
+                    ResidentDiagnosticsConfig.setEnabled(!ResidentDiagnosticsConfig.enabled());
+                    minecraft.execute(() -> button.setMessage(diagnosticsLabel()));
+                });
+            }).bounds((width - 250) / 2, height / 2 + 3, 250, 20).build());
+            diagnostics.active = localServer != null;
+            diagnostics.setTooltip(Tooltip.create(Component.translatable("livingvillages.diagnostics."
+                + (diagnostics.active ? "path" : "server_settings"))));
             addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> onClose())
-                .bounds((width - 150) / 2, height / 2 + 16, 150, 20).build());
+                .bounds((width - 150) / 2, height / 2 + 29, 150, 20).build());
+        }
+
+        private Component diagnosticsLabel() {
+            return Component.translatable(minecraft.level == null ? "livingvillages.diagnostics.title"
+                : ResidentDiagnosticsConfig.enabled() ? "livingvillages.diagnostics.on" : "livingvillages.diagnostics.off");
         }
 
         private Component label() {

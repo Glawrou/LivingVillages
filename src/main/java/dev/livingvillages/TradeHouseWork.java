@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -112,6 +113,7 @@ final class TradeHouseWork {
         var phase = project.getStringOr("phase", "");
         if (phase.isEmpty() && !canStart(changes, project.getIntOr("from", 0) == 0)) {
             resident.putString("blocked", "site not ready");
+            ResidentDiagnostics.issue(builder, level, "construction", origin, "site_not_ready", "");
             return false;
         }
         if (phase.isEmpty() && project.getIntOr("from", 0) == 0) {
@@ -121,6 +123,7 @@ final class TradeHouseWork {
             plots.villages().planNetwork(level, plots, village);
             if (!plots.villages().connectFront(level, plots, village, house, TradeHousing.frontExit(house, plan))) {
                 resident.putString("blocked", "road access");
+                ResidentDiagnostics.issue(builder, level, "construction", origin, "road_access", "");
                 return false;
             }
         }
@@ -136,7 +139,16 @@ final class TradeHouseWork {
         if (!needed.isEmpty()) {
             needed.forEach((item, count) -> demand.merge(item, count, Math::max));
             resident.putString("blocked", "missing " + needed.keySet().iterator().next());
-        } else resident.remove("blocked");
+            if (ResidentDiagnostics.enabled(level)) {
+                String items = needed.entrySet().stream()
+                    .map(entry -> BuiltInRegistries.ITEM.getKey(entry.getKey()) + " x" + entry.getValue())
+                    .sorted().collect(java.util.stream.Collectors.joining(", "));
+                ResidentDiagnostics.issue(builder, level, "construction", origin, "missing_materials", "missing=" + items);
+            }
+        } else {
+            resident.remove("blocked");
+            ResidentDiagnostics.resolved(builder, level, "construction", origin);
+        }
         return needed.isEmpty();
     }
 

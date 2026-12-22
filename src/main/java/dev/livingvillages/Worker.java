@@ -325,11 +325,15 @@ public final class Worker {
             var plot = net.minecraft.core.BlockPos.of(data.getLongOr("plot", 0));
             if (!data.contains("grade") && !Territory.moveBench(worker, level, data, plot)) return;
             economy(worker, level, data, Needs.speed(data));
+        } catch (RuntimeException failure) {
+            ResidentDiagnostics.failure(worker, level, failure);
+            throw failure;
         } finally {
             var data = state(worker, level);
             if (!DoorLane.steer(worker, level, data) && !data.contains("yieldTo") && !data.contains("recovering"))
                 ResidentPassing.steer(worker, level);
             Activity.publish(worker, data);
+            ResidentDiagnostics.observe(worker, level, data);
             profiler.pop();
         }
     }

@@ -198,8 +198,11 @@ final class Forestry implements Economy {
             }
         }
         var pos = BlockPos.of(tree[index]);
-        if (!accessible(pos) || !claimRoots(tree) || !claim(pos)
-            || data.getIntOr("approachTicks", 0) > 1200) {
+        String unavailable = !accessible(pos) ? "target_unavailable"
+            : !claimRoots(tree) || !claim(pos) ? "tree_reserved"
+            : data.getIntOr("approachTicks", 0) > 1200 ? "approach_timeout" : null;
+        if (unavailable != null) {
+            ResidentDiagnostics.issue(worker, level, "forestry", pos, unavailable, "");
             clearTree(false);
             return false;
         }
@@ -254,8 +257,12 @@ final class Forestry implements Economy {
         } else WorkAction.look(worker, data, pos);
         var result = removal.collect(destination, Block.getDrops(state, level, pos, null, worker, tool),
             Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
-        if (result == BlockRemoval.Result.FULL) data.putBoolean("full", true);
+        if (result == BlockRemoval.Result.FULL) {
+            data.putBoolean("full", true);
+            ResidentDiagnostics.issue(worker, level, "forestry", pos, "inventory_full", "");
+        }
         if (result != BlockRemoval.Result.REMOVED) return false;
+        ResidentDiagnostics.resolved(worker, level, "forestry", pos);
         if (log) LeafHarvest.of(level).felled(level, pos, worker.getUUID());
         if (passage) {
             TreeApproach.reset(data);

@@ -4,12 +4,12 @@ Living Villages is an experimental Minecraft Java Edition mod. Villagers harvest
 
 ## Project status
 
-Version 0.4.0-rc.4 targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `.\gradlew.bat jar` on Windows or `./gradlew jar` on Linux to build the mod. Add `--offline` once dependencies are cached. See the [checks](docs/TESTING.md) for test commands and coverage. The server profiler includes a `livingvillages` section.
+Version 0.4.0-rc.5 targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `.\gradlew.bat jar` on Windows or `./gradlew jar` on Linux to build the mod. Add `--offline` once dependencies are cached. See the [checks](docs/TESTING.md) for test commands and coverage. The server profiler includes a `livingvillages` section.
 
 ## Installation
 
 1. Install Java 25 and NeoForge 26.3.0.88 for Minecraft 26.3.
-2. Replace any older Living Villages JAR with `build/libs/livingvillages-0.4.0-rc.4.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
+2. Replace any older Living Villages JAR with `build/libs/livingvillages-0.4.0-rc.5.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
 3. Start a test world. Place a lumberjack's chopping block near an unemployed adult villager in a flat area with oak trees. Leave space for the plot and its entrance. Wait for work hours.
 4. The worker makes a wooden axe for levels 1–3. Put a stone axe in the personal chest for level 4, a copper axe for level 7, an iron axe for level 10 and a diamond axe for level 13. A better axe works at any level. Use new, unnamed and unenchanted axes.
 5. Supply a straw bed for level 2 and torches for level 3. See the [house supplies](docs/BLUEPRINTS.md#lumberjack-supplies) for later levels. Shears help gather leaves. The last lumberjack house is level 16.
@@ -82,6 +82,14 @@ The player’s Minecraft client sends recognized text to the server. It processe
 If a model fails to start, check `logs/latest.log` on the side that runs it. The log records a startup error or native exit code. Conversation text and audio stay out of the log.
 
 ## Testing and settings
+
+### Resident diagnostics log
+
+Open a single-player world and use **Esc → Mods → Living Villages → Config → Resident diagnostics log**. On a dedicated server, set `enabled = true` in `config/livingvillages-diagnostics.toml` and restart. A file of the same name in the save's `syncedconfig` directory takes precedence. Logging is off by default.
+
+The current UTF-8 text file is `<world save>/logs/livingvillages/residents.txt`. If the file has rotated, the previous file is `residents.1.txt`. A line shows the local real date and time with its UTC offset, the in-game day and time, world tick, resident name and UUID, profession, dimension and position. The journal covers activity changes sampled once a second, stalled work, forestry, quarry and construction blockers, missing materials, recovered tasks and exceptions during resident AI. It excludes microphone audio and transcripts.
+
+To file a report, enable logging before reproducing the issue and send `residents.txt` together with `residents.1.txt` if the relevant time spans a rotation. Disable the setting after the reproduction to stop recording. The writer runs in the background and keeps at most five files of 2 MiB each. Existing files can be sent after logging is turned off.
 
 Run `gradlew.bat runGameTestServer -Pscenario=cycle` for the outdoor test or `gradlew.bat runGameTestServer -Pscenario=profile` for a short server benchmark. Run them one at a time. The [two-process restart test](docs/TESTING.md) checks saved work after a server shutdown.
 

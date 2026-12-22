@@ -1,4 +1,9 @@
 {
+  "livingvillages.diagnostics.title": "Resident diagnostics log",
+  "livingvillages.diagnostics.on": "Resident diagnostics log: On",
+  "livingvillages.diagnostics.off": "Resident diagnostics log: Off",
+  "livingvillages.diagnostics.path": "Saved in the world folder under logs/livingvillages/residents.txt.",
+  "livingvillages.diagnostics.server_settings": "Open a local world to change this setting. On a dedicated server, the administrator controls it.",
   "livingvillages.voice.title": "Voice interactions with residents",
   "livingvillages.voice.input_settings": "Microphone and recognition",
   "livingvillages.voice.executable": "whisper-server executable",

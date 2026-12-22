@@ -1,4 +1,9 @@
 {
+  "livingvillages.diagnostics.title": "Журнал жителей",
+  "livingvillages.diagnostics.on": "Журнал жителей: вкл.",
+  "livingvillages.diagnostics.off": "Журнал жителей: выкл.",
+  "livingvillages.diagnostics.path": "Сохраняется в папке мира: logs/livingvillages/residents.txt.",
+  "livingvillages.diagnostics.server_settings": "Откройте локальный мир, чтобы изменить настройку. На выделенном сервере её меняет администратор.",
   "livingvillages.voice.title": "Голосовое общение с жителями",
   "livingvillages.voice.input_settings": "Микрофон и распознавание",
   "livingvillages.voice.executable": "Исполняемый файл whisper-server",

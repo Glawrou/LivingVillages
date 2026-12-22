@@ -10,6 +10,7 @@ Java sources live in [dev.livingvillages](../src/main/java/dev/livingvillages). 
 | Daily life | Schedule, Routine, Stroll, GroundItems, Resting, mixin/SleepCollisionMixin, Needs, Safety, FireWatch, FireResponse. Worker and TradeResident share work shifts, night rest and recovery. Archer has a guard schedule. |
 | Explicit resident commands | ResidentActions, ResidentOrders, ResidentTask, ResidentMovement, ResidentCombat, ResidentGestures, ResidentWork, ResidentTerrain |
 | Resident voice interactions | ResidentVoiceConfig, ResidentVoiceTarget, ResidentVoicePackets, ResidentVoiceConversations, ResidentVoiceActions, ResidentVoiceDebug, ResidentModelProcess, ResidentFunctionGemma, client/ResidentVoiceScreen, client/ResidentVoiceClient, client/ResidentAudioInput, client/ResidentMicrophone, client/LocalWhisper |
+| Resident diagnostics | ResidentDiagnosticsConfig, ResidentDiagnostics, WorldDiagnosticLog. Worker supplies activity and errors. Forestry, Quarry and TradeHouseWork record explicit blockers. |
 | Land and short-range movement | Access, DryRoute, navigation/RouteProgress, navigation/RouteCooldown, SiteSurvey, PlotClearing, SiteTrees, ForestrySite, BenchMove, HomeEntry, Territory, PlotLayout, Groundwork, DirtGathering, SiteClearance |
 | Walking preferences and climbing | WalkingMap (per-dimension SavedData `livingvillages:walking_map`), HousePassage, Plots, Territory, mixin/WorkerPathMixin, mixin/ClimbingMixin, mixin/TerrainChangeMixin |
 | Forestry | Forestry, TreeSearch, TreeApproach, LeafPassage, TreeSurvey, LeafHarvest, Wood, Seedlings |
