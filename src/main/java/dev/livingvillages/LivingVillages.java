@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import java.util.Set;
@@ -102,10 +103,12 @@ public final class LivingVillages {
         resident.setVillagerData(resident.getVillagerData().withProfession(resident.registryAccess(), job.key()));
     }
 
-    /** Подключает реестры к шине событий мода.
+    /** Подключает реестры и настройки мода.
      * @param bus шина NeoForge для этого мода
+     * @param container контейнер настроек мода
      */
-    public LivingVillages(IEventBus bus) {
+    public LivingVillages(IEventBus bus, ModContainer container) {
+        ResidentVoiceConfig.register(container);
         bus.addListener(LivingVillages::creativeTab);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(LivingVillages::spawnAppearance);
         BLOCKS.register(bus);

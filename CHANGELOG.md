@@ -2,6 +2,8 @@
 
 ## 2026-12-22
 
+- Add resident voice settings, Simple Voice Chat detection, gaze targeting, and debug text actions for food and gestures.
+- Plan optional voice interactions with residents from 0.3.3 to 0.4.0, including Simple Voice Chat compatibility and release checks.
 - Clear natural trees up to five blocks beyond house sites and remove leftover natural leaves from construction cells.
 - Update the first lumberjack house with a double chest. Let existing houses add the missing half and keep stored items.
 - Connect village roads to the existing lumberjack frontage instead of laying a second strip beside it. Give safe cells along the full planned road priority in pathfinding and in the path overlay.

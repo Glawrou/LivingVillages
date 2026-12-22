@@ -9,6 +9,7 @@ Java sources live in [dev.livingvillages](../src/main/java/dev/livingvillages). 
 | Client screens and rendering | [client](../src/main/java/dev/livingvillages/client) contains DebugOverlay, VillageOverlay, DensityMap, HouseScreen, HouseSignLanguage, WorkerRendering, ArmPose and ArmbandLayer. |
 | Daily life | Schedule, Routine, Stroll, GroundItems, Resting, mixin/SleepCollisionMixin, Needs, Safety, FireWatch, FireResponse. Worker and TradeResident share work shifts, night rest and recovery. Archer has a guard schedule. |
 | Explicit resident commands | ResidentActions, ResidentOrders, ResidentTask, ResidentMovement, ResidentCombat, ResidentGestures, ResidentWork, ResidentTerrain |
+| Resident voice interactions | ResidentVoiceConfig, ResidentVoiceTarget, ResidentVoiceActions, ResidentVoiceDebug, client/ResidentVoiceScreen |
 | Land and short-range movement | Access, DryRoute, navigation/RouteProgress, navigation/RouteCooldown, SiteSurvey, PlotClearing, SiteTrees, ForestrySite, BenchMove, HomeEntry, Territory, PlotLayout, Groundwork, DirtGathering, SiteClearance |
 | Walking preferences and climbing | WalkingMap (per-dimension SavedData `livingvillages:walking_map`), HousePassage, Plots, Territory, mixin/WorkerPathMixin, mixin/ClimbingMixin, mixin/TerrainChangeMixin |
 | Forestry | Forestry, TreeSearch, TreeApproach, LeafPassage, TreeSurvey, LeafHarvest, Wood, Seedlings |

@@ -1,4 +1,10 @@
 {
+  "livingvillages.voice.title": "Голосовое общение с жителями",
+  "livingvillages.voice.requires_chat": "Для общения с жителями установите Simple Voice Chat",
+  "livingvillages.voice.on": "Голосовое общение с жителями: вкл.",
+  "livingvillages.voice.off": "Голосовое общение с жителями: выкл.",
+  "livingvillages.voice.help": "Разрешает доступ к микрофону для разговоров с жителями, если сервер разрешил эту функцию.",
+  "livingvillages.voice.server_disabled": "На этом сервере голосовое общение с жителями отключено.",
   "livingvillages.any_bed": "Кровать любого цвета",
   "livingvillages.any_carpet": "Ковёр любого цвета",
   "livingvillages.action.waiting_path": "Ждёт свободный проход",

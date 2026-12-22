@@ -1,4 +1,10 @@
 {
+  "livingvillages.voice.title": "Voice interactions with residents",
+  "livingvillages.voice.requires_chat": "Install Simple Voice Chat for resident conversations",
+  "livingvillages.voice.on": "Resident conversations: On",
+  "livingvillages.voice.off": "Resident conversations: Off",
+  "livingvillages.voice.help": "Allows microphone input for resident conversations when the server permits it.",
+  "livingvillages.voice.server_disabled": "This server has disabled voice interactions with residents.",
   "livingvillages.any_bed": "Bed (any color)",
   "livingvillages.any_carpet": "Carpet (any color)",
   "livingvillages.action.waiting_path": "Waiting for a route",
