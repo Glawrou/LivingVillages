@@ -105,6 +105,36 @@ public final class ResidentVoicePackets {
         public Type<PhraseEnd> type() { return ID; }
     }
 
+    /** Ограниченный набор диагностических состояний клиента без текста или аудио. */
+    public enum SpeechEvent {
+        /** Клиентское распознавание готово. */
+        READY,
+        /** Не указаны исполняемый файл или модель Whisper. */
+        NOT_CONFIGURED,
+        /** Локальная модель не запустилась или остановилась. */
+        ENGINE_FAILED,
+        /** Клиент не смог открыть или читать микрофон. */
+        MICROPHONE_FAILED,
+        /** Распознавание не вернуло ни одного предложения. */
+        EMPTY_TRANSCRIPT,
+        /** Вызов локальной модели завершился ошибкой. */
+        RECOGNITION_FAILED,
+        /** Истекло время ожидания результата распознавания. */
+        RECOGNITION_TIMEOUT,
+        /** Клиент отбросил реплику из-за очереди или задержки захвата. */
+        CAPTURE_DROPPED
+    }
+
+    /** Диагностика локального распознавания. Нулевая фраза означает событие без номера реплики. */
+    public record SpeechDiagnostic(UUID session, int phrase, SpeechEvent event) implements CustomPacketPayload {
+        /** Идентификатор необязательного диагностического канала. */
+        public static final Type<SpeechDiagnostic> ID = new Type<>(Identifier.parse("livingvillages:speech_diagnostic"));
+
+        /** @return тип сообщения о состоянии распознавания */
+        @Override
+        public Type<SpeechDiagnostic> type() { return ID; }
+    }
+
     /** Подтверждает начало сессии или завершение реплики. Номер ноль означает начало. */
     public record Reply(UUID session, int sequence, boolean accepted, int gestureTicks) implements CustomPacketPayload {
         /** Идентификатор подтверждения. */
@@ -140,6 +170,12 @@ public final class ResidentVoicePackets {
             ByteBufCodecs.VAR_INT, PhraseEnd::phrase, ByteBufCodecs.VAR_INT, PhraseEnd::volume, PhraseEnd::new),
             (packet, context) -> {
                 if (context.player() instanceof ServerPlayer player) ResidentVoiceConversations.phraseEnd(player, packet);
+            });
+        registrar.playToServer(SpeechDiagnostic.ID, StreamCodec.composite(UUIDUtil.STREAM_CODEC, SpeechDiagnostic::session,
+            ByteBufCodecs.VAR_INT, SpeechDiagnostic::phrase,
+            ByteBufCodecs.idMapper(index -> SpeechEvent.values()[index], SpeechEvent::ordinal), SpeechDiagnostic::event,
+            SpeechDiagnostic::new), (packet, context) -> {
+                if (context.player() instanceof ServerPlayer player) ResidentVoiceConversations.diagnose(player, packet);
             });
         registrar.playToServer(Speech.ID, StreamCodec.composite(UUIDUtil.STREAM_CODEC, Speech::session,
             ByteBufCodecs.VAR_INT, Speech::volume, Speech::new), (packet, context) -> {

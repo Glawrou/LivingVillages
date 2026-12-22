@@ -1,7 +1,10 @@
 package dev.livingvillages.client;
 
+import com.mojang.logging.LogUtils;
+import dev.livingvillages.ResidentDiagnosticsConfig;
 import dev.livingvillages.ResidentVoiceConfig;
 import dev.livingvillages.ResidentVoicePackets;
+import dev.livingvillages.ResidentVoicePackets.SpeechEvent;
 import dev.livingvillages.ResidentVoiceTarget;
 import java.text.BreakIterator;
 import java.time.Duration;
@@ -28,6 +31,8 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 /** Ведёт голосовую сессию от выбора жителя до получения серверного ответа. */
 @EventBusSubscriber(modid = "livingvillages", value = Dist.CLIENT)
 final class ResidentVoiceClient {
+    private static final org.slf4j.Logger LOG = LogUtils.getLogger();
+    private static final UUID NO_SESSION = new UUID(0, 0);
     private static final long SILENCE = Duration.ofSeconds(30).toNanos();
     private static final long HANDSHAKE_TIMEOUT = Duration.ofSeconds(4).toNanos();
     private static final long OPEN_RETRY_DELAY = Duration.ofMillis(250).toNanos();
@@ -77,6 +82,7 @@ final class ResidentVoiceClient {
     private long lastResponseMillis = -1;
     private boolean announced;
     private ResidentVoicePackets.Readiness modelStatus;
+    private SpeechEvent engineReport;
 
     @SubscribeEvent
     static void register(RegisterClientPayloadHandlersEvent event) {
@@ -127,10 +133,12 @@ final class ResidentVoiceClient {
             }
         }
         if (whisper == null || whisper.failed()) {
+            reportEngine(whisper == null ? SpeechEvent.NOT_CONFIGURED : SpeechEvent.ENGINE_FAILED);
             close(true);
             status = "unavailable";
             return;
         }
+        if (whisper.ready()) reportEngine(SpeechEvent.READY);
         if (!whisper.ready() || modelStatus == null || modelStatus == ResidentVoicePackets.Readiness.WARMING) {
             close(true);
             status = "warming";
@@ -155,6 +163,7 @@ final class ResidentVoiceClient {
         }
         double distance = game.player.distanceToSqr(active.recipient);
         if (active.microphone != null && active.microphone.failed()) {
+            report(SpeechEvent.MICROPHONE_FAILED, active.id, 0);
             blocked = active.resident;
             close(true);
             status = "microphone_error";
@@ -165,6 +174,7 @@ final class ResidentVoiceClient {
         if (active.phase == Phase.LISTENING) {
             listen();
         } else if (System.nanoTime() - active.deadline >= 0) {
+            if (active.phase == Phase.RECOGNIZING) report(SpeechEvent.RECOGNITION_TIMEOUT, active.id, active.recognizing);
             blocked = active.resident;
             close(true);
         } else if (active.phase == Phase.RECOGNIZING) sendTranscript();
@@ -200,8 +210,12 @@ final class ResidentVoiceClient {
     private void capture(double distanceSquared) {
         if (active.microphone == null) return;
         var phrase = active.microphone.takePhrase();
-        if (phrase == null || active.captured.size() >= MAX_CAPTURED || System.nanoTime() - phrase.endedAt() > MAX_CAPTURE_DELAY
-            || distanceSquared > phrase.volume().rangeSquared()
+        if (phrase == null) return;
+        if (active.captured.size() >= MAX_CAPTURED || System.nanoTime() - phrase.endedAt() > MAX_CAPTURE_DELAY) {
+            report(SpeechEvent.CAPTURE_DROPPED, active.id, 0);
+            return;
+        }
+        if (distanceSquared > phrase.volume().rangeSquared()
             || active.phase == Phase.LISTENING && phrase.startedAt() - active.deadline >= 0) return;
         var captured = new Captured(++active.lastCapture, phrase);
         active.captured.addLast(captured);
@@ -243,6 +257,11 @@ final class ResidentVoiceClient {
     private void sendTranscript() {
         if (!active.transcript.isDone()) return;
         if (active.transcript.state() != Future.State.SUCCESS) {
+            if (active.transcript.state() == Future.State.FAILED) {
+                LOG.error("[Speech recognition] recognition_failed | session={} | phrase={}",
+                    active.id, active.recognizing, active.transcript.exceptionNow());
+                report(SpeechEvent.RECOGNITION_FAILED, active.id, active.recognizing);
+            }
             blocked = active.resident;
             close(true);
             status = "unavailable";
@@ -257,6 +276,7 @@ final class ResidentVoiceClient {
             var sentence = text.substring(start, end).strip();
             if (!sentence.isBlank() && !(sentence.startsWith("[") && sentence.endsWith("]"))) active.sentences.addLast(sentence);
         }
+        if (active.sentences.isEmpty()) report(SpeechEvent.EMPTY_TRANSCRIPT, active.id, active.recognizing);
         sendNextSentence();
     }
 
@@ -347,6 +367,25 @@ final class ResidentVoiceClient {
         rejected = null;
         status = null;
         lastResponseMillis = -1;
+        engineReport = null;
+    }
+
+    private void reportEngine(SpeechEvent event) {
+        if (!ResidentDiagnosticsConfig.enabled()) {
+            engineReport = null;
+            return;
+        }
+        if (engineReport == event) return;
+        engineReport = event;
+        report(event, NO_SESSION, 0);
+    }
+
+    private static void report(SpeechEvent event, UUID session, int phrase) {
+        if (!ResidentDiagnosticsConfig.enabled()) return;
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection != null && NetworkRegistry.hasChannel(connection, ResidentVoicePackets.SpeechDiagnostic.ID.id())) {
+            ClientPacketDistributor.sendToServer(new ResidentVoicePackets.SpeechDiagnostic(session, phrase, event));
+        }
     }
 
     private void sendAvailability(boolean enabled) {

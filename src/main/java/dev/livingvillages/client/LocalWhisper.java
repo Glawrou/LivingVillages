@@ -59,7 +59,7 @@ final class LocalWhisper implements AutoCloseable {
             throw cancelled;
         } catch (IOException | RuntimeException startupError) {
             process.close();
-            LOG.warn("Resident speech recognition did not start: {}", startupError.getMessage());
+            LOG.error("[Speech recognition] engine_failed", startupError);
             throw startupError;
         }
     }

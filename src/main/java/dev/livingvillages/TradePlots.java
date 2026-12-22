@@ -171,7 +171,7 @@ final class TradePlots {
             for (var chest : HouseSites.allStores(data)) PersonalStorage.inherit(level, chest, previous, successor);
             if (readyOnly) LivingVillages.appoint(resident, trade);
             Workplace.bind(resident, level, data, BlockPos.of(data.getLongOr("bench", 0)));
-            Plots.of(level).villages().registerTradeHouse(PlotLayout.of(data).origin(), data, resident.getUUID());
+            Plots.of(level).villages().registerTradeHouse(level, PlotLayout.of(data).origin(), data, resident.getUUID());
         }
         var project = data.getCompoundOrEmpty("tradeProject");
         if (project.contains("target")) {

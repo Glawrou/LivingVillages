@@ -44,7 +44,7 @@ final class VillageReputationCommand {
             source.sendFailure(Component.translatable("commands.livingvillages.reputation.no_village"));
             return 0;
         }
-        if (requested != null) villages.setReputation(villageId, player.getUUID(), requested);
+        if (requested != null) villages.setReputation(level, villageId, player.getUUID(), requested);
         var rating = requested == null ? current : requested;
         var rank = rating.rank();
         source.sendSuccess(() -> Component.translatable("commands.livingvillages.reputation.score", villages.name(villageId),

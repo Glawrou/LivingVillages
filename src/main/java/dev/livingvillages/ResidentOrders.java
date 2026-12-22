@@ -1,5 +1,6 @@
 package dev.livingvillages;
 
+import dev.livingvillages.ResidentDiagnostics.Severity;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
@@ -43,27 +44,40 @@ final class ResidentOrders {
         worker.getNavigation().stop();
         Resting.wake(worker, Worker.state(worker, level));
         var old = ACTIVE.put(worker, new Order(kind, target, point, level.dimension(), until, new CompoundTag(), work));
-        if (old != null) old.finish(level);
+        if (old != null) {
+            old.finish(level);
+            ResidentDiagnostics.order(worker, level, Severity.INFO, "order_ended", "kind=" + old.kind + " | reason=replaced");
+        }
+        if (ResidentDiagnostics.enabled(level)) ResidentDiagnostics.order(worker, level, Severity.INFO, "order_started",
+            "kind=" + kind + " | deadline_tick=" + until + (target == null ? "" : " | target_entity=" + target)
+                + (point == null ? "" : " | target_point=" + point));
         return true;
     }
 
     static boolean tick(Villager worker, ServerLevel level, CompoundTag home) {
         var order = ACTIVE.get(worker);
         if (order == null) return false;
-        if (order.dimension.equals(level.dimension()) && level.getGameTime() < order.until
-            && advance(worker, level, home, order)) {
+        boolean sameDimension = order.dimension.equals(level.dimension());
+        boolean timedOut = level.getGameTime() >= order.until;
+        if (sameDimension && !timedOut && advance(worker, level, home, order)) {
             Worker.prepareMovement(worker, level, home);
             return true;
         }
-        cancel(worker, level);
+        end(worker, level, !sameDimension ? "dimension_changed" : timedOut ? "timeout" : "task_stopped",
+            sameDimension && timedOut ? Severity.WARNING : Severity.INFO);
         return false;
     }
 
     static void cancel(Villager worker, ServerLevel level) {
+        end(worker, level, "cancelled", Severity.INFO);
+    }
+
+    private static void end(Villager worker, ServerLevel level, String reason, Severity severity) {
         var old = ACTIVE.remove(worker);
         if (old == null) return;
         old.finish(level);
         worker.getNavigation().stop();
+        ResidentDiagnostics.order(worker, level, severity, "order_ended", "kind=" + old.kind + " | reason=" + reason);
     }
 
     private static boolean advance(Villager worker, ServerLevel level, CompoundTag home, Order order) {

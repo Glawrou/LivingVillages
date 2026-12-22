@@ -1,5 +1,6 @@
 package dev.livingvillages.client;
 
+import com.mojang.logging.LogUtils;
 import dev.livingvillages.ResidentVoiceConfig;
 import dev.livingvillages.ResidentVoicePackets.Volume;
 import java.io.ByteArrayOutputStream;
@@ -8,6 +9,7 @@ import javax.sound.sampled.LineUnavailableException;
 
 /** Читает локальный PCM и отделяет реплику от шума и пауз. */
 final class ResidentMicrophone implements AutoCloseable {
+    private static final org.slf4j.Logger LOG = LogUtils.getLogger();
     private static final int FRAME_BYTES = ResidentAudioInput.FRAME_BYTES;
     private static final int MAX_FRAMES = 400;
     private static final int END_SILENCE_FRAMES = 24;
@@ -70,6 +72,7 @@ final class ResidentMicrophone implements AutoCloseable {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         } catch (LineUnavailableException | IllegalArgumentException | SecurityException error) {
+            LOG.error("[Speech recognition] microphone_failed", error);
             failed = true;
         } finally {
             speechStartedAt = 0;

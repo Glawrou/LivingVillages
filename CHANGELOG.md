@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Prepare 0.4.0-rc.10. Tag journal entries by severity and category. Record village changes, resident goals and blockers, speech recognition problems, and voice model results.
 - Prepare 0.4.0-rc.9. Include armor and sustained gaze in resident voice requests, support commands to break a block or fell a tree, and add world headers and optional recognized speech to the journal.
 - Save a separate player reputation in each village and pass its score and rank to the voice model. Add commands to view and set the score.
 - Prepare 0.4.0-rc.8. Clear stale early bedtime flags, let hungry workers eat after waking or while holding food, and report stalls for assigned construction orders.

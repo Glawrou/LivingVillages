@@ -178,7 +178,7 @@ final class TradeHousing {
         if (plots.home(id) != null) {
             if (data.getIntOr("tier", 0) > 0) {
                 plots.vacate(id, data);
-                Plots.of(level).villages().registerTradeHouse(PlotLayout.of(data).origin(), data, null);
+                Plots.of(level).villages().registerTradeHouse(level, PlotLayout.of(data).origin(), data, null);
             } else {
                 TradeOrders.offer(data, 1, false);
                 plots.startProject(id, data.copy());

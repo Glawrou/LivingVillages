@@ -6,11 +6,13 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -21,6 +23,15 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 /** Собирает серверные события жителей только при включённом журнале текущего мира. */
 @EventBusSubscriber(modid = "livingvillages")
 final class ResidentDiagnostics {
+    enum Severity { INFO, WARNING, ERROR }
+
+    enum Category {
+        VILLAGER("The villager"), VILLAGE("Village"), SPEECH("Speech recognition"), MODEL("Voice model"), JOURNAL("Journal");
+
+        private final String tag;
+        Category(String tag) { this.tag = tag; }
+    }
+
     private static final int SAMPLE_TICKS = 20;
     private static final int STALL_TICKS = 600;
     private static final int REPEAT_TICKS = 1200;
@@ -29,7 +40,9 @@ final class ResidentDiagnostics {
     private static Session session;
     private static WorldDiagnosticLog draining;
 
-    private record Session(MinecraftServer server, WorldDiagnosticLog log, Map<Villager, Observation> residents) {}
+    private record Session(MinecraftServer server, WorldDiagnosticLog log, Map<Villager, Observation> residents,
+                           LinkedHashMap<VillageWarning, Long> warnings) {}
+    private record VillageWarning(String dimension, String village, String event, BlockPos pos) {}
     private record IssueKey(String area, BlockPos target) {}
     private record Issue(String reason, String detail, long reported) {}
     private record ActivityState(String profession, String action, String blocked, long unreachable, long target, String order) {}
@@ -56,9 +69,9 @@ final class ResidentDiagnostics {
             var world = server.getWorldPath(LevelResource.ROOT).normalize();
             var directory = world.resolve("logs/livingvillages");
             var header = "# Living Villages | save=" + quoted(server.getWorldData().getLevelName())
-                + " | folder=" + quoted(world.getFileName() == null ? world.toString() : world.getFileName().toString());
-            session = new Session(server, new WorldDiagnosticLog(directory, header), new WeakHashMap<>());
-            session.log.offer(time(server.overworld()) + " | journal | enabled");
+                + " | folder=" + quoted(world.getFileName() == null ? world.toString() : world.getFileName().toString()) + " | format=2";
+            session = new Session(server, new WorldDiagnosticLog(directory, header), new WeakHashMap<>(), new LinkedHashMap<>());
+            emit(session, server.overworld(), Severity.INFO, Category.JOURNAL, "enabled", "");
         }
     }
 
@@ -69,7 +82,7 @@ final class ResidentDiagnostics {
     }
 
     private static void stop(Session current, String reason) {
-        current.log.offer(time(current.server.overworld()) + " | journal | " + reason);
+        emit(current, current.server.overworld(), Severity.INFO, Category.JOURNAL, reason, "");
         current.log.stop();
         draining = current.log;
         session = null;
@@ -104,11 +117,12 @@ final class ResidentDiagnostics {
         seen.activity = state;
         seen.progress = progress;
         if (changed) {
-            emit(current, level, worker, "activity", describe(state) + " | energy=" + data.getIntOr("energy", 24000));
+            resident(current, level, worker, Severity.INFO, Category.VILLAGER, "activity", describe(state) + vitals(worker, data));
         } else if (now - seen.progressedAt >= STALL_TICKS && working(state, data)
             && (seen.reportedStall == Long.MIN_VALUE || now - seen.reportedStall >= REPEAT_TICKS)) {
             seen.reportedStall = now;
-            emit(current, level, worker, "no_progress", "ticks=" + (now - seen.progressedAt) + " | " + describe(state)
+            resident(current, level, worker, Severity.WARNING, Category.VILLAGER, "no_progress", "ticks=" + (now - seen.progressedAt) + " | " + describe(state)
+                + vitals(worker, data)
                 + " | cut=" + progress.cut + " | quarry=" + progress.quarryRow + "/" + progress.quarryCell
                 + " | build=" + progress.buildIndex + " | project_stage=" + progress.projectPhase + "/" + progress.projectCursor);
         }
@@ -125,7 +139,7 @@ final class ResidentDiagnostics {
             && now - previous.reported < REPEAT_TICKS) return;
         if (previous == null && seen.issues.size() >= ISSUE_LIMIT) seen.issues.remove(seen.issues.keySet().iterator().next());
         seen.issues.put(key, new Issue(reason, detail, now));
-        emit(current, level, worker, "blocked", "area=" + area + " | target=" + position(target)
+        resident(current, level, worker, Severity.WARNING, Category.VILLAGER, "blocked", "area=" + area + " | target=" + position(target)
             + " | reason=" + reason + (detail.isEmpty() ? "" : " | " + detail));
     }
 
@@ -134,42 +148,95 @@ final class ResidentDiagnostics {
         if (current == null) return;
         var seen = current.residents.get(worker);
         if (seen != null && seen.issues.remove(new IssueKey(area, target)) != null) {
-            emit(current, level, worker, "unblocked", "area=" + area + " | target=" + position(target));
+            resident(current, level, worker, Severity.INFO, Category.VILLAGER, "unblocked", "area=" + area + " | target=" + position(target));
         }
     }
 
     static void failure(Villager worker, ServerLevel level, Throwable failure) {
         var current = current(level);
         if (current == null) return;
+        resident(current, level, worker, Severity.ERROR, Category.VILLAGER, "behavior_exception", exception(failure));
+    }
+
+    static String exception(Throwable failure) {
         var detail = new StringBuilder(failure.getClass().getName()).append(": ").append(failure.getMessage());
         var frames = failure.getStackTrace();
         for (int index = 0; index < Math.min(5, frames.length); index++) detail.append(" <- ").append(frames[index]);
-        emit(current, level, worker, "error", detail.toString());
+        return "failure=" + quoted(detail.toString());
     }
 
-    static void voiceInput(Villager worker, ServerLevel level, java.util.UUID id, int sequence, String text, ResidentVoiceContext context) {
+    static void voiceInput(Villager worker, ServerPlayer player, UUID id, int sequence, int phraseId, String text, ResidentVoiceContext context) {
+        var level = player.level();
         var current = current(level);
         if (current == null) return;
         String phrase = ResidentDiagnosticsConfig.voiceText() ? " | text=" + quoted(text) : "";
-        emit(current, level, worker, "voice_input", "session=" + id + " | line=" + sequence + " | " + context.journal() + phrase);
+        resident(current, level, worker, Severity.INFO, Category.SPEECH, "voice_input", conversation(player, id, phraseId)
+            + " | line=" + sequence + " | chars=" + text.length() + " | " + context.journal() + phrase);
     }
 
-    static void voice(Villager worker, ServerLevel level, java.util.UUID id, int sequence, String intent, String outcome) {
+    static void voice(Villager worker, ServerLevel level, UUID id, int sequence, String intent, String outcome,
+                      Severity severity, String detail) {
         var current = current(level);
-        if (current != null) emit(current, level, worker, "voice_result", "session=" + id + " | line=" + sequence
-            + " | intent=" + intent + " | result=" + outcome);
+        if (current != null) resident(current, level, worker, severity, Category.MODEL, "voice_result", "session=" + id
+            + " | line=" + sequence + " | intent=" + intent + " | result=" + outcome + (detail.isEmpty() ? "" : " | " + detail));
     }
 
     static void workDone(Villager worker, ServerLevel level, String kind, BlockPos target) {
         var current = current(level);
-        if (current != null) emit(current, level, worker, "work_done", "action=" + kind + " | target=" + position(target));
+        if (current != null) resident(current, level, worker, Severity.INFO, Category.VILLAGER, "work_done",
+            "action=" + kind + " | target=" + position(target));
     }
 
     private static String quoted(String text) { return new com.google.gson.JsonPrimitive(text).toString(); }
 
     static void meal(Villager worker, ServerLevel level, String food, int energy) {
         var current = current(level);
-        if (current != null) emit(current, level, worker, "meal", "food=" + food + " | energy_after=" + energy);
+        if (current != null) resident(current, level, worker, Severity.INFO, Category.VILLAGER, "meal",
+            "food=" + food + " | energy_after=" + energy);
+    }
+
+    static void order(Villager worker, ServerLevel level, Severity severity, String event, String detail) {
+        var current = current(level);
+        if (current != null) resident(current, level, worker, severity, Category.VILLAGER, event, detail);
+    }
+
+    static void village(ServerLevel level, Severity severity, String event, String id, String name, BlockPos pos, String detail) {
+        var current = current(level);
+        if (current == null) return;
+        if (severity == Severity.WARNING) {
+            var key = new VillageWarning(level.dimension().identifier().toString(), id, event, pos == null ? null : pos.immutable());
+            long now = level.getGameTime();
+            var previous = current.warnings.get(key);
+            if (previous != null && now - previous < REPEAT_TICKS) return;
+            if (previous == null && current.warnings.size() >= 256) current.warnings.pollFirstEntry();
+            current.warnings.put(key, now);
+        }
+        emit(current, level, severity, Category.VILLAGE, event, "village=" + id + " | name=" + quoted(name)
+            + (pos == null ? "" : " | target=" + position(pos)) + (detail.isEmpty() ? "" : " | " + detail));
+    }
+
+    static void model(ServerLevel level, Severity severity, String event, String detail) {
+        var current = current(level);
+        if (current != null) emit(current, level, severity, Category.MODEL, event, detail);
+    }
+
+    static void speech(ServerPlayer player, Villager resident, UUID id, int phrase, Severity severity, String event, String detail) {
+        var level = resident != null && resident.level() instanceof ServerLevel world ? world : player.level();
+        var current = current(level);
+        if (current == null) return;
+        var context = conversation(player, id, phrase) + (detail.isEmpty() ? "" : " | " + detail);
+        if (resident == null) emit(current, level, severity, Category.SPEECH, event, context);
+        else resident(current, level, resident, severity, Category.SPEECH, event, context);
+    }
+
+    private static String conversation(ServerPlayer player, UUID id, int phrase) {
+        return "player=" + player.getStringUUID() + (id == null ? "" : " | session=" + id)
+            + (phrase <= 0 ? "" : " | phrase=" + phrase);
+    }
+
+    private static String vitals(Villager worker, CompoundTag data) {
+        return " | task=" + data.getStringOr("task", "idle") + " | pose=" + worker.getPose()
+            + " | health=" + worker.getHealth() + " | energy=" + data.getIntOr("energy", 24000);
     }
 
     private static boolean working(ActivityState state, CompoundTag data) {
@@ -193,11 +260,24 @@ final class ResidentDiagnostics {
             + (state.target == NO_POSITION ? "" : " | path_target=" + position(BlockPos.of(state.target)));
     }
 
-    private static void emit(Session current, ServerLevel level, Villager worker, String type, String message) {
-        var line = time(level) + " | " + type + " | " + worker.getName().getString() + " | " + worker.getStringUUID()
-            + " | " + profession(worker) + " | " + level.dimension().identifier() + " " + position(worker.blockPosition())
-            + " | " + message;
-        current.log.offer(line.substring(0, Math.min(line.length(), 2048)).replace('\n', ' ').replace('\r', ' '));
+    private static void resident(Session current, ServerLevel level, Villager worker, Severity severity, Category category,
+                                 String event, String message) {
+        String id = worker.getPersistentData().getCompoundOrEmpty("livingvillages").getStringOr("village", "");
+        emit(current, level, severity, category, event, "resident=" + worker.getStringUUID() + " | name=" + quoted(worker.getName().getString())
+            + " | profession=" + profession(worker) + " | pos=" + position(worker.blockPosition())
+            + (id.isEmpty() ? "" : " | village=" + id) + " | " + message);
+    }
+
+    private static void emit(Session current, ServerLevel level, Severity severity, Category category, String event, String message) {
+        current.log.offer(line(time(level), severity, category, event, "dimension=" + level.dimension().identifier()
+            + (message.isEmpty() ? "" : " | " + message)));
+    }
+
+    static String line(String time, Severity severity, Category category, String event, String detail) {
+        var line = time + " | [" + severity.name() + "] [" + category.tag + "] | event=" + event + " | " + detail;
+        int end = Math.min(line.length(), 4096);
+        if (end < line.length() && Character.isHighSurrogate(line.charAt(end - 1))) end--;
+        return line.substring(0, end).replace('\n', ' ').replace('\r', ' ');
     }
 
     private static String profession(Villager worker) { return worker.getVillagerData().profession().getRegisteredName(); }

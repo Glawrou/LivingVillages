@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
 
 /** Выбирает одно ограниченное игровое намерение через FunctionGemma и llama.cpp. */
 final class ResidentFunctionGemma implements AutoCloseable {
+    record Decision(ResidentVoiceActions.Intent intent, boolean validToolCall) {}
     private static final org.slf4j.Logger LOG = LogUtils.getLogger();
     private static final Pattern NATIVE_CALL = Pattern.compile("<start_function_call>call:([a-z_]+)\\{\\s*}<end_function_call>");
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
@@ -56,13 +57,19 @@ final class ResidentFunctionGemma implements AutoCloseable {
             || startup.state() == Future.State.SUCCESS && !process.alive();
     }
 
-    Future<ResidentVoiceActions.Intent> submit(String utterance, String shown, boolean foodDiscussed, ResidentVoiceContext context) {
+    String failureDetail() {
+        return startup.state() == Future.State.FAILED ? ResidentDiagnostics.exception(startup.exceptionNow())
+            : "reason=model_process_stopped";
+    }
+
+    Future<Decision> submit(String utterance, String shown, boolean foodDiscussed, ResidentVoiceContext context) {
         if (!ready()) return null;
         var followUp = context.usesDefaultTrust() ? directIntent(utterance, shown, foodDiscussed) : null;
         try {
             return worker.submit(() -> {
                 var suggested = decide(startup.resultNow(), utterance, shown, foodDiscussed, context);
-                return followUp == null ? suggested.orElse(ResidentVoiceActions.Intent.IGNORE) : followUp;
+                var intent = followUp == null ? suggested.orElse(ResidentVoiceActions.Intent.IGNORE) : followUp;
+                return new Decision(intent, suggested.isPresent());
             });
         } catch (RejectedExecutionException full) {
             return null;

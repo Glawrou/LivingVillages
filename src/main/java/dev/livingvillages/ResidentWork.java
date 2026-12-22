@@ -79,7 +79,7 @@ final class ResidentWork extends ResidentTask {
             if (progress.getBooleanOr("full", false)) home.putBoolean("full", true);
             return working;
         }
-        if (!usable(worker, level, Plots.of(level), target)) return false;
+        if (!usable(worker, level, Plots.of(level), target)) return blocked(worker, level, "target_unavailable");
         if (kind == Kind.TREE) return fell(worker, level, home);
         if (!Territory.enter(worker, level, target) || !Access.reach(worker, progress, target, Territory.around(target), 1)) {
             Activity.set(home, "walking");
@@ -91,8 +91,9 @@ final class ResidentWork extends ResidentTask {
     private boolean breakBlock(Villager worker, ServerLevel level, CompoundTag home) {
         var state = level.getBlockState(target);
         if (expected == null) expected = state;
-        if (state != expected || type != null && !state.is(type) || !breakable(level, target, state)
-            || new PersonalStorage(level, worker.getUUID()).inUse(target)) return false;
+        if (state != expected || type != null && !state.is(type)) return blocked(worker, level, "target_block_changed");
+        if (!breakable(level, target, state)) return blocked(worker, level, "target_block_unbreakable");
+        if (new PersonalStorage(level, worker.getUUID()).inUse(target)) return blocked(worker, level, "storage_in_use");
         var tool = worker.getMainHandItem();
         Activity.set(home, "dismantling");
         var removal = new BlockRemoval(worker, progress, target, state);
@@ -107,7 +108,7 @@ final class ResidentWork extends ResidentTask {
                 Block.dropResources(state, level, target, entity, worker, tool);
             if (tool.isDamageableItem()) tool.hurtAndBreak(1, worker, EquipmentSlot.MAINHAND);
             ResidentDiagnostics.workDone(worker, level, "break_block", target);
-        }
+        } else return blocked(worker, level, "block_removal_failed");
         return false;
     }
 
@@ -129,7 +130,7 @@ final class ResidentWork extends ResidentTask {
     private boolean fell(Villager worker, ServerLevel level, CompoundTag home) {
         if (root == null) {
             root = SiteTrees.rootAt(level, target, Territory.around(target), worker.getUUID());
-            if (root == null) return false;
+            if (root == null) return blocked(worker, level, "tree_root_not_found");
             survey = new TreeSurvey(level, root, Territory.around(root), false, worker.getUUID());
             if (home.contains("axe")) progress.putInt("axe", home.getIntOr("axe", -1));
         }
@@ -140,7 +141,8 @@ final class ResidentWork extends ResidentTask {
         if (survey != null) {
             Activity.set(home, "searching_trees");
             if (!survey.step(level)) return true;
-            if (!survey.includes(target) || !survey.within(workBounds) || !survey.reserve(level, treeLease, progress)) return false;
+            if (!survey.includes(target) || !survey.within(workBounds)) return blocked(worker, level, "tree_outside_work_area");
+            if (!survey.reserve(level, treeLease, progress)) return blocked(worker, level, "tree_reservation_failed");
             survey = null;
         }
         var forest = new Forestry(worker, level, progress, Territory.around(root), Wood.of(home),
@@ -153,6 +155,11 @@ final class ResidentWork extends ResidentTask {
             return unfinished;
         }
         home.putBoolean("full", true);
+        return blocked(worker, level, "inventory_full");
+    }
+
+    private boolean blocked(Villager worker, ServerLevel level, String reason) {
+        ResidentDiagnostics.issue(worker, level, "explicit_work", target, reason, "kind=" + kind);
         return false;
     }
 

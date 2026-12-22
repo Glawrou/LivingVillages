@@ -54,7 +54,7 @@ final class WorldDiagnosticLog {
                 file.flush();
             }
         } catch (IOException | SecurityException failure) {
-            LOG.warn("Could not write Living Villages diagnostics in {}", directory, failure);
+            LOG.error("[Journal] write_failed | directory={}", directory, failure);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         } finally {
@@ -114,7 +114,8 @@ final class WorldDiagnosticLog {
 
         private void flush() throws IOException {
             int count = dropped.getAndSet(0);
-            if (count != 0) line(java.time.OffsetDateTime.now() + " | journal | dropped=" + count + " reason=queue_full");
+            if (count != 0) line(ResidentDiagnostics.line(java.time.OffsetDateTime.now().toString(),
+                ResidentDiagnostics.Severity.WARNING, ResidentDiagnostics.Category.JOURNAL, "queue_full", "dropped=" + count));
             stream.flush();
         }
 

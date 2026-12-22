@@ -11,7 +11,7 @@ Java sources live in [dev.livingvillages](../src/main/java/dev/livingvillages). 
 | Explicit resident commands | ResidentActions, ResidentOrders, ResidentTask, ResidentMovement, ResidentCombat, ResidentGestures, ResidentWork, ResidentTerrain |
 | Village reputation | VillageReputation, VillageReputationCommand, Villages. ResidentVoiceContext carries the current resident's village rating into a model request. |
 | Resident voice interactions | ResidentVoiceConfig, ResidentVoiceTarget, ResidentGaze, ResidentVoicePackets, ResidentVoiceConversations, ResidentVoiceActions, ResidentVoiceDebug, ResidentModelProcess, ResidentFunctionGemma, client/ResidentVoiceScreen, client/ResidentVoiceClient, client/ResidentAudioInput, client/ResidentMicrophone, client/LocalWhisper |
-| Resident diagnostics | ResidentDiagnosticsConfig, ResidentDiagnostics, WorldDiagnosticLog. Worker supplies activity and errors. Forestry, Quarry and TradeHouseWork record explicit blockers. |
+| Resident diagnostics | ResidentDiagnosticsConfig, ResidentDiagnostics, WorldDiagnosticLog. Worker, resident orders and village records supply gameplay events. ResidentVoicePackets carries client speech diagnostic states to the world log. |
 | Land and short-range movement | Access, DryRoute, navigation/RouteProgress, navigation/RouteCooldown, SiteSurvey, PlotClearing, SiteTrees, ForestrySite, BenchMove, HomeEntry, Territory, PlotLayout, Groundwork, DirtGathering, SiteClearance |
 | Walking preferences and climbing | WalkingMap (per-dimension SavedData `livingvillages:walking_map`), HousePassage, Plots, Territory, mixin/WorkerPathMixin, mixin/ClimbingMixin, mixin/TerrainChangeMixin |
 | Forestry | Forestry, TreeSearch, TreeApproach, LeafPassage, TreeSurvey, LeafHarvest, Wood, Seedlings |

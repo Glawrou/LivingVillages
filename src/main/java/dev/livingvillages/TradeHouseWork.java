@@ -473,7 +473,7 @@ final class TradeHouseWork {
         var station = origin.offset(plan.table().offset());
         resident.putLong("bench", station.asLong());
         if (!plan.beds().isEmpty()) resident.putLong("assignedBed", origin.offset(plan.beds().getFirst()).asLong());
-        Plots.of(level).villages().registerTradeHouse(origin, resident, owner == null ? null : plotId);
+        Plots.of(level).villages().registerTradeHouse(level, origin, resident, owner == null ? null : plotId);
         if (owner != null) Workplace.bind(owner, level, resident, station);
         return true;
     }

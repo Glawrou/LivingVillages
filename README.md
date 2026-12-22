@@ -4,12 +4,12 @@ Living Villages is an experimental Minecraft Java Edition mod. Villagers harvest
 
 ## Project status
 
-Version 0.4.0-rc.9 targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `.\gradlew.bat jar` on Windows or `./gradlew jar` on Linux to build the mod. Add `--offline` once dependencies are cached. See the [checks](docs/TESTING.md) for test commands and coverage. The server profiler includes a `livingvillages` section.
+Version 0.4.0-rc.10 targets Minecraft Java Edition 26.3, NeoForge 26.3.0.88 and JDK 25. Run `.\gradlew.bat jar` on Windows or `./gradlew jar` on Linux to build the mod. Add `--offline` once dependencies are cached. See the [checks](docs/TESTING.md) for test commands and coverage. The server profiler includes a `livingvillages` section.
 
 ## Installation
 
 1. Install Java 25 and NeoForge 26.3.0.88 for Minecraft 26.3.
-2. Replace any older Living Villages JAR with `build/libs/livingvillages-0.4.0-rc.9.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
+2. Replace any older Living Villages JAR with `build/libs/livingvillages-0.4.0-rc.10.jar` in the `mods` folder of the server and each client. For a single-player world, install it on the client.
 3. Start a test world. Place a lumberjack's chopping block near an unemployed adult villager in a flat area with oak trees. Leave space for the plot and its entrance. Wait for work hours.
 4. The worker makes a wooden axe for levels 1–3. Put a stone axe in the personal chest for level 4, a copper axe for level 7, an iron axe for level 10 and a diamond axe for level 13. A better axe works at any level. Use new, unnamed and unenchanted axes.
 5. Supply a straw bed for level 2 and torches for level 3. See the [house supplies](docs/BLUEPRINTS.md#lumberjack-supplies) for later levels. Shears help gather leaves. The last lumberjack house is level 16.
@@ -91,7 +91,17 @@ If a model fails to start, check `logs/latest.log` on the side that runs it. The
 
 Open a single-player world and use **Esc → Mods → Living Villages → Config → Resident diagnostics log**. On a dedicated server, set `enabled = true` in `config/livingvillages-diagnostics.toml` and restart. A file of the same name in the save's `syncedconfig` directory takes precedence. Logging is off by default.
 
-The current UTF-8 text file is `<world save>/logs/livingvillages/residents.txt`. Each new file starts with the world name and folder. If the file has rotated, the previous file is `residents.1.txt`. A line shows the local real date and time with its UTC offset, the in-game day and time, world tick, resident name and UUID, profession, dimension and position. The journal covers activity changes, blocked work, meal energy and exceptions. Voice entries share a session ID and line number for gaze context, armor points, village reputation, the chosen action and its outcome.
+The current UTF-8 text file is `<world save>/logs/livingvillages/residents.txt`. Each new file starts with the world name, folder and format version. If the file has rotated, the previous file is `residents.1.txt`. Game events include real and in-game timestamps, a dimension, and the IDs and positions relevant to the event. Every entry starts with a level and category such as `[WARNING] [The villager]`. Search the bracketed tags together or use `event=`, `resident=`, `village=` or `session=` to narrow the results.
+
+| Category | Recorded events |
+| --- | --- |
+| `[The villager]` | Activity and pose, health and energy, meals, task start and end, blocked work, stalls, death and behavior exceptions |
+| `[Village]` | Founding, plot and house registration, road plans and blockers, reputation changes |
+| `[Speech recognition]` | Session and phrase markers, missing or failed Whisper, microphone failures, empty text, rejected phrases and recognition timeouts |
+| `[Voice model]` | Model startup, request time, chosen action, refused requests and failed tool calls |
+| `[Journal]` | Logging start, stop and dropped entries when the queue is full |
+
+Voice entries share a `session=` ID. Match `phrase=` between `phrase_captured` and `voice_input`, then `line=` between `voice_input` and `voice_result`. Dedicated servers receive client speech diagnostics from clients with the updated mod. Technical details of local microphone and Whisper exceptions appear in the client's `logs/latest.log`.
 
 Enable **Log recognized speech** in the same menu to include the exact recognized text sent to the resident, which may be translated into English. For a dedicated server, set `recordVoiceText = true` in `livingvillages-diagnostics.toml`. This option is off by default and applies while the world log is enabled. The mod writes no microphone audio to the journal.
 

@@ -27,16 +27,21 @@ final class ResidentVoiceActions {
 
     static boolean hasFood(Villager resident) { return !food(resident).isEmpty(); }
 
-    static boolean workAtGaze(Villager resident, ServerPlayer player, ResidentGaze.Context context, Intent intent) {
+    static String tryGazedWork(Villager resident, ServerPlayer player, ResidentGaze.Context context, Intent intent) {
         var target = context.target();
-        if (target == null || target.block() == null || !player.mayBuild()) return false;
+        if (target == null || target.block() == null) return "no_block_target";
+        if (!player.mayBuild()) return "player_cannot_build";
         var level = player.level();
         var pos = target.pos();
         if (pos.distToCenterSqr(player.position()) > 144 || pos.distToCenterSqr(resident.position()) > 400
-            || !level.isLoaded(pos) || !level.mayInteract(player, pos) || level.getBlockState(pos) != target.block()
-            || !ResidentWork.breakable(level, pos, target.block())) return false;
-        if (intent == Intent.FELL_TARGET) return target.tree() && ResidentActions.fellTree(resident, Vec3.atCenterOf(pos));
-        return ResidentActions.breakBlock(resident, pos, target.block());
+            || !level.isLoaded(pos)) return "target_outside_loaded_reach";
+        if (!level.mayInteract(player, pos)) return "player_cannot_edit_target";
+        if (level.getBlockState(pos) != target.block()) return "target_block_changed";
+        if (!ResidentWork.breakable(level, pos, target.block())) return "target_block_unbreakable";
+        if (intent == Intent.FELL_TARGET && !target.tree()) return "target_not_log";
+        boolean started = intent == Intent.FELL_TARGET ? ResidentActions.fellTree(resident, Vec3.atCenterOf(pos))
+            : ResidentActions.breakBlock(resident, pos, target.block());
+        return started ? null : "resident_cannot_work_at_target";
     }
 
     static ItemStack showFood(Villager resident) {
@@ -47,11 +52,13 @@ final class ResidentVoiceActions {
         return displayed.has(DataComponents.FOOD) ? displayed.copyWithCount(1) : ItemStack.EMPTY;
     }
 
-    static boolean giveShownFood(Villager resident, ServerPlayer player, ItemStack shown) {
-        if (!ResidentVoiceConfig.foodGifts() || shown.isEmpty() || resident.isUsingItem()) return false;
+    static String tryGiveShownFood(Villager resident, ServerPlayer player, ItemStack shown) {
+        if (!ResidentVoiceConfig.foodGifts()) return "food_gifts_disabled";
+        if (shown.isEmpty()) return "no_shown_food";
+        if (resident.isUsingItem()) return "resident_using_item";
         var data = Worker.state(resident, player.level());
         long now = player.level().getGameTime();
-        if (now < data.getLongOr("voiceGiftAfter", 0)) return false;
+        if (now < data.getLongOr("voiceGiftAfter", 0)) return "gift_cooldown";
         var held = resident.getMainHandItem();
         var bag = resident.getInventory();
         boolean shownInHand = ItemStack.isSameItemSameComponents(held, shown);
@@ -65,20 +72,21 @@ final class ResidentVoiceActions {
             }
         }
         var inventory = player.getInventory();
-        if (reserve < 2 || inventory.getSlotWithRemainingSpace(shown) < 0 && inventory.getFreeSlot() < 0) return false;
+        if (reserve < 2) return "no_spare_food";
+        if (inventory.getSlotWithRemainingSpace(shown) < 0 && inventory.getFreeSlot() < 0) return "player_inventory_full";
 
         if (shownInHand) {
             var gift = held.copyWithCount(1);
-            if (!inventory.add(gift) || !gift.isEmpty()) return false;
+            if (!inventory.add(gift) || !gift.isEmpty()) return "gift_transfer_failed";
             var remainder = held.getCount() == 1 ? ItemStack.EMPTY : held.copyWithCount(held.getCount() - 1);
             resident.setItemSlot(EquipmentSlot.MAINHAND, remainder);
         } else {
             var stock = new Stock(bag);
             var gift = stock.takeOne(bagSlot);
-            if (!stock.commit(() -> inventory.add(gift) && gift.isEmpty())) return false;
+            if (!stock.commit(() -> inventory.add(gift) && gift.isEmpty())) return "gift_transfer_failed";
         }
         data.putLong("voiceGiftAfter", now + GIFT_INTERVAL_TICKS);
-        return true;
+        return null;
     }
 
     private static ItemStack food(Villager resident) {

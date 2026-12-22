@@ -1,5 +1,6 @@
 package dev.livingvillages;
 
+import dev.livingvillages.ResidentDiagnostics.Severity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -80,6 +81,7 @@ final class Villages {
         data.putString("village", id);
         data.putString("wood", Wood.of(village).type());
         changed.run();
+        log(level, Severity.INFO, "plot_reserved", id, lot.origin(), "");
     }
 
     void cancelPlan(CompoundTag data) {
@@ -135,14 +137,23 @@ final class Villages {
         return villages.getCompound(villageId).map(village -> VillageReputation.read(village, player)).orElse(null);
     }
 
-    boolean setReputation(String villageId, UUID player, VillageReputation.Rating rating) {
+    boolean setReputation(ServerLevel level, String villageId, UUID player, VillageReputation.Rating rating) {
         var village = villages.getCompound(villageId).orElse(null);
         if (village == null) return false;
-        if (VillageReputation.write(village, player, rating)) changed.run();
+        var previous = VillageReputation.read(village, player);
+        if (VillageReputation.write(village, player, rating)) {
+            changed.run();
+            log(level, Severity.INFO, "reputation_changed", villageId, null,
+                "player=" + player + " | old_score=" + previous.score() + " | score=" + rating.score());
+        }
         return true;
     }
 
-    String name(String villageId) { return flag(villageId).getStringOr("name", villageId); }
+    String name(String villageId) { return villages.getCompoundOrEmpty(villageId).getCompoundOrEmpty("flag").getStringOr("name", villageId); }
+
+    private void log(ServerLevel level, Severity severity, String event, String id, BlockPos pos, String detail) {
+        if (ResidentDiagnostics.enabled(level)) ResidentDiagnostics.village(level, severity, event, id, name(id), pos, detail);
+    }
 
     boolean hasHouses(String id) { return !houses(id).isEmpty(); }
 
@@ -231,9 +242,13 @@ final class Villages {
         boolean planned = lumberjack
             ? roads.planFrontage(level, plots, village, entrance, density.center(), lumberjackLots(id))
             : roads.plan(level, plots, village, entrance, density.center());
-        if (!planned) return;
+        if (!planned) {
+            log(level, Severity.WARNING, "road_plan_blocked", id, entrance, "");
+            return;
+        }
         roadRetry.remove(id);
         changed.run();
+        log(level, Severity.INFO, "road_network_planned", id, entrance, "");
     }
 
     void replanOldRoads(ServerLevel level, Plots plots) {
@@ -264,6 +279,7 @@ final class Villages {
             connected = density != null && roads.plan(level, plots, village, exit, density.center());
         } else connected = roads.attach(level, plots, village, house, exit, lumberjackLots(id));
         if (connected) changed.run();
+        log(level, connected ? Severity.INFO : Severity.WARNING, connected ? "road_front_connected" : "road_front_blocked", id, exit, "");
         return connected;
     }
 
@@ -304,7 +320,7 @@ final class Villages {
         return new BlockPos(center.getX() + dx * radius / spread, near.getY(), center.getZ() + dz * radius / spread);
     }
 
-    void registerTradeHouse(BlockPos plot, CompoundTag data, UUID owner) {
+    void registerTradeHouse(ServerLevel level, BlockPos plot, CompoundTag data, UUID owner) {
         String id = data.getStringOr("village", "");
         if (!villages.contains(id)) return;
         var homes = houses(id);
@@ -316,7 +332,9 @@ final class Villages {
             index(plot, id);
         }
         var tag = homes.getCompoundOrEmpty(key);
-        tag.putInt("tier", data.getIntOr("tier", 1));
+        int tier = data.getIntOr("tier", 1);
+        boolean updated = tag.getIntOr("tier", 0) != tier || !tag.getStringOr("owner", "").equals(owner == null ? "" : owner.toString());
+        tag.putInt("tier", tier);
         tag.putInt("rotation", data.getIntOr("rotation", 0));
         Blueprint.copyCatalog(data, tag);
         tag.putString("trade", data.getStringOr("trade", ""));
@@ -324,6 +342,8 @@ final class Villages {
         else tag.putString("owner", owner.toString());
         tag.putLong("station", data.getLongOr("bench", 0));
         stock.relocate(id, tag, new LinkedHashSet<>(HouseSites.allStores(data)));
+        if (updated) log(level, Severity.INFO, "trade_house_registered", id, plot,
+            "tier=" + tier + " | trade=" + data.getStringOr("trade", "") + " | owner=" + (owner == null ? "none" : owner));
     }
 
     CompoundTag overview(BlockPos player, boolean geometry) {
@@ -399,6 +419,7 @@ final class Villages {
         pending.clear();
         villages.put(id, village);
         changed.run();
+        log(level, Severity.INFO, "village_founded", id, center, "biome=" + biome);
         return id;
     }
 
@@ -466,6 +487,7 @@ final class Villages {
         var seat = home.getCompoundOrEmpty(VillageHouse.Role.LUMBERJACK.name());
         if (seat.contains("bed")) data.putLong("assignedBed", seat.getLongOr("bed", 0));
         changed.run();
+        log(level, Severity.INFO, "lumberjack_house_registered", id, plot, "tier=" + tier + " | owner=" + owner);
     }
 
     void release(UUID owner, CompoundTag data) {

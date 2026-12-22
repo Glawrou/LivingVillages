@@ -155,6 +155,7 @@ public final class Worker {
      */
     public static void died(Villager worker, ServerLevel level) {
         var data = state(worker, level);
+        ResidentDiagnostics.order(worker, level, ResidentDiagnostics.Severity.WARNING, "resident_died", "activity=" + Activity.action(data));
         Access.closeLid(level, data, true);
         var villages = Plots.of(level).villages();
         villages.meetings().cancel(worker.getUUID());
@@ -301,6 +302,7 @@ public final class Worker {
             }
             var inheritance = plots.inherit(worker.getUUID(), data, level);
             if (inheritance == Plots.Inheritance.OCCUPIED) {
+                ResidentDiagnostics.order(worker, level, ResidentDiagnostics.Severity.WARNING, "workplace_lost", "reason=occupied");
                 // Билет верстака остаётся за жильцом дома. Пришлый житель ищет другую работу.
                 data.remove("bench");
                 worker.getBrain().eraseMemory(MemoryModuleType.JOB_SITE);
