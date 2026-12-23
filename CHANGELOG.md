@@ -7,6 +7,13 @@
 ## 2026-12-22
 
 - Prepare 0.4.0-rc.12. Stop FunctionGemma after its first completed tool call so that a fine-tuned model can finish without repeating it.
+- Use compatible Hugging Face dependencies in Colab and prompt for a session token when the notebook secret is unavailable.
+- Add a Colab notebook to validate the FunctionGemma dataset, compare the model before and after training, and save the trained weights.
+- Add 100 unrelated speech examples for the FunctionGemma ignore function.
+
+- Add English FunctionGemma training and evaluation examples for all resident voice functions.
+
+- Document a reusable prompt for building and extending the FunctionGemma training and evaluation datasets.
 - Prepare 0.4.0-rc.11. Connect all shared resident actions to voice commands. Resolve targets from sustained gaze, validate spoken parameters, and log accepted and refused orders.
 - Prepare 0.4.0-rc.10. Tag journal entries by severity and category. Record village changes, resident goals and blockers, speech recognition problems, and voice model results.
 - Prepare 0.4.0-rc.9. Include armor and sustained gaze in resident voice requests, support commands to break a block or fell a tree, and add world headers and optional recognized speech to the journal.
