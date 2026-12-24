@@ -8,7 +8,7 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
     public static final Vector2Byte UNIT_X = new Vector2Byte(1, 0);
     public static final Vector2Byte UNIT_Y = new Vector2Byte(0, 1);
 
-    private static final double SQRT_2 = Math.sqrt(2.0);
+    private static final double _diagonalFactor = Math.sqrt(2.0) - 1.0;
 
     /// Создаёт вектор с нулевыми значениями компонентов.
     public Vector2Byte()
@@ -68,8 +68,10 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
 
         for (var i = 1; i < vectors.length; i++)
         {
-            x += vectors[i].x;
-            y += vectors[i].y;
+            var vector = vectors[i];
+
+            x += vector.x;
+            y += vector.y;
         }
 
         return new Vector2Byte(x, y);
@@ -78,6 +80,7 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
     /// Вычитает другой вектор из текущего.
     /// @param other Вектор, который необходимо вычесть.
     /// @return Новый вектор, являющийся результатом вычитания.
+    @Override
     public Vector2Byte subtract(Vector2Byte other)
     {
         return subtract(this, other);
@@ -115,8 +118,10 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
 
         for (var i = 1; i < vectors.length; i++)
         {
-            x -= vectors[i].x;
-            y -= vectors[i].y;
+            var vector = vectors[i];
+
+            x -= vector.x;
+            y -= vector.y;
         }
 
         return new Vector2Byte(x, y);
@@ -133,9 +138,10 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
         );
     }
 
-    /// Выполняет поэлементное умножение двух векторов.
+    /// Выполняет покомпонентное умножение двух векторов.
     /// @param other Вектор, компоненты которого используются в качестве множителей.
-    /// @return Новый вектор, являющийся результатом поэлементного умножения.
+    /// @return Новый вектор, являющийся результатом умножения.
+    @Override
     public Vector2Byte multiply(Vector2Byte other)
     {
         return new Vector2Byte(
@@ -156,10 +162,11 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
         );
     }
 
-    /// Выполняет поэлементное целочисленное деление двух векторов.
+    /// Выполняет покомпонентное целочисленное деление двух векторов.
     /// @param other Вектор, компоненты которого используются в качестве делителей.
-    /// @return Новый вектор, являющийся результатом поэлементного деления.
+    /// @return Новый вектор, являющийся результатом деления.
     /// @throws ArithmeticException Если один из делителей равен нулю.
+    @Override
     public Vector2Byte divide(Vector2Byte other)
     {
         return new Vector2Byte(
@@ -192,7 +199,7 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
         );
     }
 
-    /// Вычисляет остаток от деления относительно положительного делителя.
+    /// Вычисляет неотрицательный остаток от деления каждого компонента.
     /// @param divisor Положительный делитель от 1 до 128.
     /// @return Новый вектор с компонентами от 0 до divisor - 1.
     /// @throws IllegalArgumentException Если делитель выходит за допустимый диапазон.
@@ -209,8 +216,9 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
         );
     }
 
-    /// Инвертирует направление вектора путём изменения знаков его компонентов.
-    /// @return Новый вектор, направленный противоположно текущему.
+    /// Инвертирует знаки компонентов с циклическим переполнением.
+    /// @return Новый вектор с инвертированными компонентами.
+    @Override
     public Vector2Byte negate()
     {
         return new Vector2Byte(-x, -y);
@@ -221,6 +229,7 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
     /// Получает абсолютные значения компонентов вектора.
     /// @return Новый вектор с абсолютными значениями компонентов.
     /// @throws ArithmeticException Если компонент равен Byte.MIN_VALUE.
+    @Override
     public Vector2Byte abs()
     {
         if (x == Byte.MIN_VALUE || y == Byte.MIN_VALUE)
@@ -236,6 +245,7 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
 
     /// Получает знаки компонентов вектора.
     /// @return Новый вектор с компонентами -1, 0 или 1.
+    @Override
     public Vector2Byte sign()
     {
         return new Vector2Byte(
@@ -247,6 +257,7 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
     /// Выбирает минимальное значение каждой пары соответствующих компонентов.
     /// @param other Вектор, с которым необходимо сравнить компоненты.
     /// @return Новый вектор с минимальными значениями компонентов.
+    @Override
     public Vector2Byte min(Vector2Byte other)
     {
         return new Vector2Byte(
@@ -258,6 +269,7 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
     /// Выбирает максимальное значение каждой пары соответствующих компонентов.
     /// @param other Вектор, с которым необходимо сравнить компоненты.
     /// @return Новый вектор с максимальными значениями компонентов.
+    @Override
     public Vector2Byte max(Vector2Byte other)
     {
         return new Vector2Byte(
@@ -270,14 +282,14 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
     /// @return Минимальное значение компонента.
     public byte minComponent()
     {
-        return (byte)Math.min(x, y);
+        return x <= y ? x : y;
     }
 
     /// Получает максимальное значение среди компонентов вектора.
     /// @return Максимальное значение компонента.
     public byte maxComponent()
     {
-        return (byte)Math.max(x, y);
+        return x >= y ? x : y;
     }
 
     /// Ограничивает значения всех компонентов заданным диапазоном.
@@ -303,6 +315,7 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
     /// @param max Вектор максимальных допустимых значений.
     /// @return Новый вектор с ограниченными значениями компонентов.
     /// @throws IllegalArgumentException Если границы одного из диапазонов некорректны.
+    @Override
     public Vector2Byte clamp(Vector2Byte min, Vector2Byte max)
     {
         return new Vector2Byte(
@@ -331,16 +344,18 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
     /// @return Нормализованный вещественный вектор или нулевой вектор.
     public Vector2Double normalize()
     {
-        var length = length();
+        var lengthSquared = lengthSquared();
 
-        if (length == 0.0)
+        if (lengthSquared == 0)
         {
             return Vector2Double.ZERO;
         }
 
+        var inverseLength = 1.0 / Math.sqrt(lengthSquared);
+
         return new Vector2Double(
-                x / length,
-                y / length
+                x * inverseLength,
+                y * inverseLength
         );
     }
 
@@ -440,7 +455,7 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
         var dy = Math.abs(v1.y - v2.y);
 
         return Math.max(dx, dy)
-                + (SQRT_2 - 1.0) * Math.min(dx, dy);
+                + _diagonalFactor * Math.min(dx, dy);
     }
 
     // ==================== Vector Algebra ====================
@@ -545,14 +560,18 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
     // ==================== Rotation ====================
 
     /// Поворачивает вектор на 90 градусов против часовой стрелки.
+    /// При выходе за диапазон byte происходит циклическое переполнение.
     /// @return Новый перпендикулярный вектор.
+    @Override
     public Vector2Byte perpendicularLeft()
     {
         return new Vector2Byte(-y, x);
     }
 
     /// Поворачивает вектор на 90 градусов по часовой стрелке.
+    /// При выходе за диапазон byte происходит циклическое переполнение.
     /// @return Новый перпендикулярный вектор.
+    @Override
     public Vector2Byte perpendicularRight()
     {
         return new Vector2Byte(y, -x);
@@ -622,10 +641,7 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
     /// @param v2 Конечный вектор интерполяции.
     /// @param t Коэффициент интерполяции.
     /// @return Новый вещественный вектор, являющийся результатом интерполяции.
-    public static Vector2Double lerp(
-            Vector2Byte v1,
-            Vector2Byte v2,
-            double t)
+    public static Vector2Double lerp(Vector2Byte v1, Vector2Byte v2, double t)
     {
         return new Vector2Double(
                 v1.x + (v2.x - v1.x) * t,
@@ -685,10 +701,7 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
     /// @return Целое число, содержащее оба компонента вектора.
     public short pack()
     {
-        return (short)(
-                ((x & 0xFF) << 8)
-                        | (y & 0xFF)
-        );
+        return (short)((x << 8) | (y & 0xFF));
     }
 
     /// Восстанавливает вектор из упакованного 16-битного числа.
@@ -697,7 +710,7 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
     public static Vector2Byte unpack(short packed)
     {
         return new Vector2Byte(
-                (byte)(packed >>> 8),
+                (byte)(packed >> 8),
                 (byte)packed
         );
     }
@@ -706,9 +719,10 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
 
     /// Проверяет, равны ли все компоненты вектора нулю.
     /// @return true, если вектор является нулевым, иначе false.
+    @Override
     public boolean isZero()
     {
-        return x == 0 && y == 0;
+        return (x | y) == 0;
     }
 
     /// Проверяет, параллелен ли ненулевой вектор одной из координатных осей.
@@ -722,8 +736,7 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
     /// @return true, если абсолютные значения компонентов равны и не равны нулю, иначе false.
     public boolean isDiagonal()
     {
-        return x != 0
-                && Math.abs(x) == Math.abs(y);
+        return x != 0 && (x == y || x == -y);
     }
 
     /// Проверяет, является ли вектор единичным в метрике Чебышёва.
@@ -741,7 +754,6 @@ public record Vector2Byte(byte x, byte y) implements Vector2<Vector2Byte>
     /// @return true, если оба компонента помещаются в допустимый диапазон, иначе false.
     public static boolean fits(int x, int y)
     {
-        return x >= Byte.MIN_VALUE && x <= Byte.MAX_VALUE
-                && y >= Byte.MIN_VALUE && y <= Byte.MAX_VALUE;
+        return x == (byte)x && y == (byte)y;
     }
 }

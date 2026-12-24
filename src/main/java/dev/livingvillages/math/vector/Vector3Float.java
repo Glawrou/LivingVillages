@@ -9,8 +9,8 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     public static final Vector3Float UNIT_Y = new Vector3Float(0f, 1f, 0f);
     public static final Vector3Float UNIT_Z = new Vector3Float(0f, 0f, 1f);
 
-    private static final double SQRT_2 = Math.sqrt(2.0);
-    private static final double SQRT_3 = Math.sqrt(3.0);
+    private static final double _faceDiagonalFactor = Math.sqrt(2.0) - 1.0;
+    private static final double _spaceDiagonalFactor = Math.sqrt(3.0) - Math.sqrt(2.0);
 
     /// Создаёт вектор с нулевыми значениями компонентов.
     public Vector3Float()
@@ -30,8 +30,8 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     }
 
     /// Складывает два вектора.
-    /// @param v1 Вектор, к которому необходимо прибавить.
-    /// @param v2 Вектор, который необходимо прибавить.
+    /// @param v1 Первый вектор.
+    /// @param v2 Второй вектор.
     /// @return Новый вектор, являющийся результатом сложения.
     public static Vector3Float add(Vector3Float v1, Vector3Float v2)
     {
@@ -44,12 +44,17 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
 
     /// Складывает все переданные векторы в один.
     /// @param vectors Векторы, которые необходимо сложить.
-    /// @return Результат сложения или нулевой вектор, если последовательность пуста.
+    /// @return Результат сложения или ZERO, если последовательность пуста.
     public static Vector3Float sum(Vector3Float... vectors)
     {
         if (vectors.length == 0)
         {
             return ZERO;
+        }
+
+        if (vectors.length == 1)
+        {
+            return vectors[0];
         }
 
         var x = (double)vectors[0].x;
@@ -58,17 +63,24 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
 
         for (var i = 1; i < vectors.length; i++)
         {
-            x += vectors[i].x;
-            y += vectors[i].y;
-            z += vectors[i].z;
+            var vector = vectors[i];
+
+            x += vector.x;
+            y += vector.y;
+            z += vector.z;
         }
 
-        return new Vector3Float((float)x, (float)y, (float)z);
+        return new Vector3Float(
+                (float)x,
+                (float)y,
+                (float)z
+        );
     }
 
     /// Вычитает другой вектор из текущего.
     /// @param other Вектор, который необходимо вычесть.
     /// @return Новый вектор, являющийся результатом вычитания.
+    @Override
     public Vector3Float subtract(Vector3Float other)
     {
         return subtract(this, other);
@@ -89,12 +101,17 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
 
     /// Последовательно вычитает все последующие векторы из первого.
     /// @param vectors Векторы, над которыми необходимо выполнить вычитание.
-    /// @return Результат вычитания или нулевой вектор, если последовательность пуста.
+    /// @return Результат вычитания или ZERO, если последовательность пуста.
     public static Vector3Float difference(Vector3Float... vectors)
     {
         if (vectors.length == 0)
         {
             return ZERO;
+        }
+
+        if (vectors.length == 1)
+        {
+            return vectors[0];
         }
 
         var x = (double)vectors[0].x;
@@ -103,12 +120,18 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
 
         for (var i = 1; i < vectors.length; i++)
         {
-            x -= vectors[i].x;
-            y -= vectors[i].y;
-            z -= vectors[i].z;
+            var vector = vectors[i];
+
+            x -= vector.x;
+            y -= vector.y;
+            z -= vector.z;
         }
 
-        return new Vector3Float((float)x, (float)y, (float)z);
+        return new Vector3Float(
+                (float)x,
+                (float)y,
+                (float)z
+        );
     }
 
     /// Умножает каждый компонент вектора на скаляр.
@@ -123,9 +146,10 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
         );
     }
 
-    /// Выполняет поэлементное умножение двух векторов.
+    /// Выполняет покомпонентное умножение двух векторов.
     /// @param other Вектор, компоненты которого используются в качестве множителей.
-    /// @return Новый вектор, являющийся результатом поэлементного умножения.
+    /// @return Новый вектор, являющийся результатом умножения.
+    @Override
     public Vector3Float multiply(Vector3Float other)
     {
         return new Vector3Float(
@@ -147,9 +171,10 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
         );
     }
 
-    /// Выполняет поэлементное деление двух векторов.
+    /// Выполняет покомпонентное деление двух векторов.
     /// @param other Вектор, компоненты которого используются в качестве делителей.
-    /// @return Новый вектор, являющийся результатом поэлементного деления.
+    /// @return Новый вектор, являющийся результатом деления.
+    @Override
     public Vector3Float divide(Vector3Float other)
     {
         return new Vector3Float(
@@ -161,6 +186,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
 
     /// Инвертирует направление вектора путём изменения знаков его компонентов.
     /// @return Новый вектор, направленный противоположно текущему.
+    @Override
     public Vector3Float negate()
     {
         return new Vector3Float(-x, -y, -z);
@@ -170,6 +196,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
 
     /// Получает абсолютные значения компонентов вектора.
     /// @return Новый вектор с абсолютными значениями компонентов.
+    @Override
     public Vector3Float abs()
     {
         return new Vector3Float(
@@ -181,6 +208,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
 
     /// Получает знаки компонентов вектора.
     /// @return Новый вектор с компонентами -1, 0 или 1 для конечных значений.
+    @Override
     public Vector3Float sign()
     {
         return new Vector3Float(
@@ -193,6 +221,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     /// Выбирает минимальное значение каждой пары соответствующих компонентов.
     /// @param other Вектор, с которым необходимо сравнить компоненты.
     /// @return Новый вектор с минимальными значениями компонентов.
+    @Override
     public Vector3Float min(Vector3Float other)
     {
         return new Vector3Float(
@@ -205,6 +234,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     /// Выбирает максимальное значение каждой пары соответствующих компонентов.
     /// @param other Вектор, с которым необходимо сравнить компоненты.
     /// @return Новый вектор с максимальными значениями компонентов.
+    @Override
     public Vector3Float max(Vector3Float other)
     {
         return new Vector3Float(
@@ -247,6 +277,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     /// @param max Вектор максимальных допустимых значений.
     /// @return Новый вектор с ограниченными значениями компонентов.
     /// @throws IllegalArgumentException Если границы одного из диапазонов некорректны.
+    @Override
     public Vector3Float clamp(Vector3Float min, Vector3Float max)
     {
         return new Vector3Float(
@@ -294,7 +325,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
 
     /// Вычисляет квадрат евклидовой длины вектора с двойной точностью.
     /// @return Квадрат длины вектора.
-    private double preciseLengthSquared()
+    private double lengthSquaredDouble()
     {
         return (double)x * x
                 + (double)y * y
@@ -305,31 +336,33 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     /// @return Квадрат длины вектора.
     public float lengthSquared()
     {
-        return (float)preciseLengthSquared();
+        return (float)lengthSquaredDouble();
     }
 
     /// Вычисляет евклидову длину вектора.
     /// @return Длина вектора.
     public float length()
     {
-        return (float)Math.sqrt(preciseLengthSquared());
+        return (float)Math.sqrt(lengthSquaredDouble());
     }
 
     /// Преобразует конечный ненулевой вектор в единичный с сохранением направления.
-    /// @return Нормализованный вектор или нулевой вектор, если исходный вектор нулевой.
+    /// @return Нормализованный вектор или ZERO, если исходный вектор нулевой.
     public Vector3Float normalize()
     {
-        var length = Math.sqrt(preciseLengthSquared());
+        var lengthSquared = lengthSquaredDouble();
 
-        if (length == 0.0)
+        if (lengthSquared == 0.0)
         {
             return ZERO;
         }
 
+        var inverseLength = 1.0 / Math.sqrt(lengthSquared);
+
         return new Vector3Float(
-                (float)(x / length),
-                (float)(y / length),
-                (float)(z / length)
+                (float)(x * inverseLength),
+                (float)(y * inverseLength),
+                (float)(z * inverseLength)
         );
     }
 
@@ -339,7 +372,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     /// @param v1 Начальная точка.
     /// @param v2 Конечная точка.
     /// @return Квадрат евклидова расстояния.
-    private static double preciseDistanceSquared(Vector3Float v1, Vector3Float v2)
+    private static double distanceSquaredDouble(Vector3Float v1, Vector3Float v2)
     {
         var dx = (double)v1.x - v2.x;
         var dy = (double)v1.y - v2.y;
@@ -362,7 +395,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     /// @return Квадрат евклидова расстояния.
     public static float distanceSquared(Vector3Float v1, Vector3Float v2)
     {
-        return (float)preciseDistanceSquared(v1, v2);
+        return (float)distanceSquaredDouble(v1, v2);
     }
 
     /// Вычисляет евклидово расстояние между текущим и другим вектором.
@@ -379,7 +412,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     /// @return Евклидово расстояние.
     public static float distance(Vector3Float v1, Vector3Float v2)
     {
-        return (float)Math.sqrt(preciseDistanceSquared(v1, v2));
+        return (float)Math.sqrt(distanceSquaredDouble(v1, v2));
     }
 
     /// Вычисляет манхэттенское расстояние между текущим и другим вектором.
@@ -417,13 +450,11 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     /// @return Максимальная абсолютная разность соответствующих компонентов.
     public static float chebyshevDistance(Vector3Float v1, Vector3Float v2)
     {
-        return Math.max(
-                Math.max(
-                        Math.abs(v1.x - v2.x),
-                        Math.abs(v1.y - v2.y)
-                ),
-                Math.abs(v1.z - v2.z)
-        );
+        var dx = Math.abs(v1.x - v2.x);
+        var dy = Math.abs(v1.y - v2.y);
+        var dz = Math.abs(v1.z - v2.z);
+
+        return Math.max(Math.max(dx, dy), dz);
     }
 
     /// Вычисляет диагональное расстояние в трёхмерной сетке.
@@ -445,31 +476,17 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
         var dy = Math.abs((double)v1.y - v2.y);
         var dz = Math.abs((double)v1.z - v2.z);
 
-        if (dx > dy)
-        {
-            var tmp = dx;
-            dx = dy;
-            dy = tmp;
-        }
+        var minXY = Math.min(dx, dy);
+        var maxXY = Math.max(dx, dy);
 
-        if (dy > dz)
-        {
-            var tmp = dy;
-            dy = dz;
-            dz = tmp;
-        }
-
-        if (dx > dy)
-        {
-            var tmp = dx;
-            dx = dy;
-            dy = tmp;
-        }
+        var min = Math.min(minXY, dz);
+        var max = Math.max(maxXY, dz);
+        var mid = Math.max(minXY, Math.min(maxXY, dz));
 
         return (float)(
-                dx * SQRT_3
-                        + (dy - dx) * SQRT_2
-                        + (dz - dy)
+                max
+                        + mid * _faceDiagonalFactor
+                        + min * _spaceDiagonalFactor
         );
     }
 
@@ -479,7 +496,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     /// @param v1 Первый вектор.
     /// @param v2 Второй вектор.
     /// @return Скалярное произведение векторов.
-    private static double preciseDot(Vector3Float v1, Vector3Float v2)
+    private static double dotDouble(Vector3Float v1, Vector3Float v2)
     {
         return (double)v1.x * v2.x
                 + (double)v1.y * v2.y
@@ -500,7 +517,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     /// @return Сумма произведений соответствующих компонентов.
     public static float dot(Vector3Float v1, Vector3Float v2)
     {
-        return (float)preciseDot(v1, v2);
+        return (float)dotDouble(v1, v2);
     }
 
     /// Вычисляет векторное произведение текущего и другого вектора.
@@ -547,17 +564,17 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
 
     /// Вычисляет ортогональную проекцию текущего вектора на другой вектор.
     /// @param other Вектор, на который необходимо выполнить проекцию.
-    /// @return Вектор проекции или нулевой вектор, если направление проекции нулевое.
+    /// @return Вектор проекции или ZERO, если направление проекции нулевое.
     public Vector3Float project(Vector3Float other)
     {
-        var denominator = other.preciseLengthSquared();
+        var denominator = other.lengthSquaredDouble();
 
         if (denominator == 0.0)
         {
             return ZERO;
         }
 
-        var factor = preciseDot(this, other) / denominator;
+        var factor = dotDouble(this, other) / denominator;
 
         return new Vector3Float(
                 (float)(other.x * factor),
@@ -571,47 +588,63 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     /// @return Разность текущего вектора и его ортогональной проекции.
     public Vector3Float reject(Vector3Float other)
     {
-        var denominator = other.preciseLengthSquared();
+        var denominator = other.lengthSquaredDouble();
 
         if (denominator == 0.0)
         {
             return this;
         }
 
-        var factor = preciseDot(this, other) / denominator;
+        return reject(other, denominator);
+    }
+
+    private Vector3Float reject(Vector3Float other, double denominator)
+    {
+        var factor = dotDouble(this, other) / denominator;
 
         return new Vector3Float(
-                (float)(x - other.x * factor),
-                (float)(y - other.y * factor),
-                (float)(z - other.z * factor)
+                (float)Math.fma(-other.x, factor, x),
+                (float)Math.fma(-other.y, factor, y),
+                (float)Math.fma(-other.z, factor, z)
         );
     }
 
     /// Проецирует текущий вектор на плоскость, проходящую через начало координат.
-    /// @param normal Ненулевой вектор нормали плоскости.
+    /// @param normal Ненулевой конечный вектор нормали плоскости.
     /// @return Вектор, лежащий в заданной плоскости.
     /// @throws IllegalArgumentException Если нормаль нулевая или не является конечной.
     public Vector3Float projectOnPlane(Vector3Float normal)
     {
-        if (normal.isZero() || !normal.isFinite())
+        var denominator = normal.lengthSquaredDouble();
+
+        if (denominator == 0.0 || !Double.isFinite(denominator))
         {
             throw new IllegalArgumentException("Invalid plane normal");
         }
 
-        return reject(normal);
+        return reject(normal, denominator);
     }
 
     /// Отражает текущий вектор относительно поверхности, заданной нормалью.
-    /// @param normal Единичный вектор нормали отражающей поверхности.
+    /// Нормаль не обязана быть единичной.
+    /// @param normal Ненулевой конечный вектор нормали отражающей поверхности.
     /// @return Новый вектор, являющийся результатом отражения.
+    /// @throws IllegalArgumentException Если нормаль нулевая или не является конечной.
     public Vector3Float reflect(Vector3Float normal)
     {
-        var factor = 2.0 * preciseDot(this, normal);
+        var denominator = normal.lengthSquaredDouble();
+
+        if (denominator == 0.0 || !Double.isFinite(denominator))
+        {
+            throw new IllegalArgumentException("Invalid normal");
+        }
+
+        var factor = 2.0 * dotDouble(this, normal) / denominator;
 
         return new Vector3Float(
-                (float)(x - factor * normal.x),
-                (float)(y - factor * normal.y),
-                (float)(z - factor * normal.z)
+                (float)Math.fma(-normal.x, factor, x),
+                (float)Math.fma(-normal.y, factor, y),
+                (float)Math.fma(-normal.z, factor, z)
         );
     }
 
@@ -622,6 +655,11 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     /// @return Новый вектор, являющийся результатом поворота.
     public Vector3Float rotateX(float radians)
     {
+        if (radians == 0f)
+        {
+            return this;
+        }
+
         var sin = Math.sin(radians);
         var cos = Math.cos(radians);
 
@@ -637,6 +675,11 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     /// @return Новый вектор, являющийся результатом поворота.
     public Vector3Float rotateY(float radians)
     {
+        if (radians == 0f)
+        {
+            return this;
+        }
+
         var sin = Math.sin(radians);
         var cos = Math.cos(radians);
 
@@ -652,6 +695,11 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     /// @return Новый вектор, являющийся результатом поворота.
     public Vector3Float rotateZ(float radians)
     {
+        if (radians == 0f)
+        {
+            return this;
+        }
+
         var sin = Math.sin(radians);
         var cos = Math.cos(radians);
 
@@ -663,41 +711,48 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     }
 
     /// Поворачивает вектор вокруг произвольной оси по формуле Родрига.
-    /// @param axis Ненулевой вектор оси вращения.
+    /// @param axis Ненулевой конечный вектор оси вращения.
     /// @param radians Угол поворота в радианах.
     /// @return Новый вектор, являющийся результатом поворота.
     /// @throws IllegalArgumentException Если ось нулевая или не является конечной.
     public Vector3Float rotate(Vector3Float axis, float radians)
     {
-        if (axis.isZero() || !axis.isFinite())
+        var lengthSquared = axis.lengthSquaredDouble();
+
+        if (lengthSquared == 0.0 || !Double.isFinite(lengthSquared))
         {
             throw new IllegalArgumentException("Invalid rotation axis");
         }
 
-        var length = Math.sqrt(axis.preciseLengthSquared());
-
-        var nx = axis.x / length;
-        var ny = axis.y / length;
-        var nz = axis.z / length;
+        if (radians == 0f)
+        {
+            return this;
+        }
 
         var sin = Math.sin(radians);
         var cos = Math.cos(radians);
 
-        var factor = (x * nx + y * ny + z * nz) * (1.0 - cos);
+        var crossFactor = sin / Math.sqrt(lengthSquared);
+        var dotFactor = dotDouble(this, axis) * (1.0 - cos) / lengthSquared;
+
+        var cx = (double)axis.y * z - (double)axis.z * y;
+        var cy = (double)axis.z * x - (double)axis.x * z;
+        var cz = (double)axis.x * y - (double)axis.y * x;
 
         return new Vector3Float(
-                (float)(x * cos + (ny * z - nz * y) * sin + nx * factor),
-                (float)(y * cos + (nz * x - nx * z) * sin + ny * factor),
-                (float)(z * cos + (nx * y - ny * x) * sin + nz * factor)
+                (float)(x * cos + cx * crossFactor + axis.x * dotFactor),
+                (float)(y * cos + cy * crossFactor + axis.y * dotFactor),
+                (float)(z * cos + cz * crossFactor + axis.z * dotFactor)
         );
     }
 
     /// Вычисляет незнаковый угол между текущим и другим вектором.
     /// @param other Вектор, относительно которого необходимо вычислить угол.
-    /// @return Угол в радианах от 0 до PI или NaN, если один из векторов нулевой.
+    /// @return Угол в радианах от 0 до PI или NaN, если один из векторов нулевой или неконечный.
     public float angle(Vector3Float other)
     {
-        if (isZero() || other.isZero())
+        if (isZero() || other.isZero()
+                || !isFinite() || !other.isFinite())
         {
             return Float.NaN;
         }
@@ -712,7 +767,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
 
         return (float)Math.atan2(
                 crossLength,
-                preciseDot(this, other)
+                dotDouble(this, other)
         );
     }
 
@@ -733,10 +788,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
     /// @param v2 Конечный вектор интерполяции.
     /// @param t Коэффициент интерполяции.
     /// @return Новый вектор, являющийся результатом интерполяции.
-    public static Vector3Float lerp(
-            Vector3Float v1,
-            Vector3Float v2,
-            float t)
+    public static Vector3Float lerp(Vector3Float v1, Vector3Float v2, float t)
     {
         if (t == 0f)
         {
@@ -749,9 +801,9 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
         }
 
         return new Vector3Float(
-                (float)(v1.x + ((double)v2.x - v1.x) * t),
-                (float)(v1.y + ((double)v2.y - v1.y) * t),
-                (float)(v1.z + ((double)v2.z - v1.z) * t)
+                (float)Math.fma((double)v2.x - v1.x, t, v1.x),
+                (float)Math.fma((double)v2.y - v1.y, t, v1.y),
+                (float)Math.fma((double)v2.z - v1.z, t, v1.z)
         );
     }
 
@@ -784,6 +836,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
 
     /// Проецирует трёхмерный вектор на координатную плоскость XY.
     /// @return Новый двумерный вектор, содержащий компоненты X и Y.
+    @Override
     public Vector2Float toXY()
     {
         return new Vector2Float(x, y);
@@ -791,6 +844,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
 
     /// Проецирует трёхмерный вектор на координатную плоскость XZ.
     /// @return Новый двумерный вектор, содержащий компоненты X и Z.
+    @Override
     public Vector2Float toXZ()
     {
         return new Vector2Float(x, z);
@@ -798,6 +852,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
 
     /// Проецирует трёхмерный вектор на координатную плоскость YZ.
     /// @return Новый двумерный вектор, содержащий компоненты Y и Z.
+    @Override
     public Vector2Float toYZ()
     {
         return new Vector2Float(y, z);
@@ -807,6 +862,7 @@ public record Vector3Float(float x, float y, float z) implements Vector3<Vector3
 
     /// Проверяет, равны ли все компоненты вектора нулю.
     /// @return true, если вектор является нулевым, иначе false.
+    @Override
     public boolean isZero()
     {
         return x == 0f && y == 0f && z == 0f;

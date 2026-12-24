@@ -9,8 +9,8 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     public static final Vector3Byte UNIT_Y = new Vector3Byte(0, 1, 0);
     public static final Vector3Byte UNIT_Z = new Vector3Byte(0, 0, 1);
 
-    private static final double SQRT_2 = Math.sqrt(2.0);
-    private static final double SQRT_3 = Math.sqrt(3.0);
+    private static final double _faceDiagonalFactor = Math.sqrt(2.0) - 1.0;
+    private static final double _spaceDiagonalFactor = Math.sqrt(3.0) - Math.sqrt(2.0);
 
     /// Создаёт вектор с нулевыми значениями компонентов.
     public Vector3Byte()
@@ -40,8 +40,8 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     }
 
     /// Складывает два вектора.
-    /// @param v1 Вектор, к которому необходимо прибавить.
-    /// @param v2 Вектор, который необходимо прибавить.
+    /// @param v1 Первый вектор.
+    /// @param v2 Второй вектор.
     /// @return Новый вектор, являющийся результатом сложения.
     public static Vector3Byte add(Vector3Byte v1, Vector3Byte v2)
     {
@@ -54,7 +54,7 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
 
     /// Складывает все переданные векторы в один.
     /// @param vectors Векторы, которые необходимо сложить.
-    /// @return Результат сложения или нулевой вектор, если последовательность пуста.
+    /// @return Результат сложения или ZERO, если последовательность пуста.
     public static Vector3Byte sum(Vector3Byte... vectors)
     {
         if (vectors.length == 0)
@@ -73,9 +73,11 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
 
         for (var i = 1; i < vectors.length; i++)
         {
-            x += vectors[i].x;
-            y += vectors[i].y;
-            z += vectors[i].z;
+            var vector = vectors[i];
+
+            x += vector.x;
+            y += vector.y;
+            z += vector.z;
         }
 
         return new Vector3Byte(x, y, z);
@@ -84,6 +86,7 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     /// Вычитает другой вектор из текущего.
     /// @param other Вектор, который необходимо вычесть.
     /// @return Новый вектор, являющийся результатом вычитания.
+    @Override
     public Vector3Byte subtract(Vector3Byte other)
     {
         return subtract(this, other);
@@ -104,7 +107,7 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
 
     /// Последовательно вычитает все последующие векторы из первого.
     /// @param vectors Векторы, над которыми необходимо выполнить вычитание.
-    /// @return Результат вычитания или нулевой вектор, если последовательность пуста.
+    /// @return Результат вычитания или ZERO, если последовательность пуста.
     public static Vector3Byte difference(Vector3Byte... vectors)
     {
         if (vectors.length == 0)
@@ -123,9 +126,11 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
 
         for (var i = 1; i < vectors.length; i++)
         {
-            x -= vectors[i].x;
-            y -= vectors[i].y;
-            z -= vectors[i].z;
+            var vector = vectors[i];
+
+            x -= vector.x;
+            y -= vector.y;
+            z -= vector.z;
         }
 
         return new Vector3Byte(x, y, z);
@@ -143,9 +148,10 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
         );
     }
 
-    /// Выполняет поэлементное умножение двух векторов.
+    /// Выполняет покомпонентное умножение двух векторов.
     /// @param other Вектор, компоненты которого используются в качестве множителей.
-    /// @return Новый вектор, являющийся результатом поэлементного умножения.
+    /// @return Новый вектор, являющийся результатом умножения.
+    @Override
     public Vector3Byte multiply(Vector3Byte other)
     {
         return new Vector3Byte(
@@ -168,10 +174,11 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
         );
     }
 
-    /// Выполняет поэлементное целочисленное деление двух векторов.
+    /// Выполняет покомпонентное целочисленное деление двух векторов.
     /// @param other Вектор, компоненты которого используются в качестве делителей.
-    /// @return Новый вектор, являющийся результатом поэлементного деления.
+    /// @return Новый вектор, являющийся результатом деления.
     /// @throws ArithmeticException Если один из делителей равен нулю.
+    @Override
     public Vector3Byte divide(Vector3Byte other)
     {
         return new Vector3Byte(
@@ -207,13 +214,13 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
         );
     }
 
-    /// Вычисляет остаток от деления относительно положительного делителя.
+    /// Вычисляет неотрицательный остаток от деления каждого компонента.
     /// @param divisor Положительный делитель от 1 до 128.
     /// @return Новый вектор с компонентами от 0 до divisor - 1.
     /// @throws IllegalArgumentException Если делитель выходит за допустимый диапазон.
     public Vector3Byte modulo(int divisor)
     {
-        if (divisor <= 0 || divisor > 128)
+        if (divisor <= 0 || divisor > Byte.MAX_VALUE + 1)
         {
             throw new IllegalArgumentException("Invalid divisor");
         }
@@ -225,8 +232,9 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
         );
     }
 
-    /// Инвертирует направление вектора путём изменения знаков его компонентов.
-    /// @return Новый вектор, направленный противоположно текущему.
+    /// Инвертирует знаки компонентов с циклическим переполнением.
+    /// @return Новый вектор с инвертированными компонентами.
+    @Override
     public Vector3Byte negate()
     {
         return new Vector3Byte(-x, -y, -z);
@@ -237,6 +245,7 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     /// Получает абсолютные значения компонентов вектора.
     /// @return Новый вектор с абсолютными значениями компонентов.
     /// @throws ArithmeticException Если компонент равен Byte.MIN_VALUE.
+    @Override
     public Vector3Byte abs()
     {
         if (x == Byte.MIN_VALUE
@@ -255,6 +264,7 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
 
     /// Получает знаки компонентов вектора.
     /// @return Новый вектор с компонентами -1, 0 или 1.
+    @Override
     public Vector3Byte sign()
     {
         return new Vector3Byte(
@@ -267,6 +277,7 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     /// Выбирает минимальное значение каждой пары соответствующих компонентов.
     /// @param other Вектор, с которым необходимо сравнить компоненты.
     /// @return Новый вектор с минимальными значениями компонентов.
+    @Override
     public Vector3Byte min(Vector3Byte other)
     {
         return new Vector3Byte(
@@ -279,6 +290,7 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     /// Выбирает максимальное значение каждой пары соответствующих компонентов.
     /// @param other Вектор, с которым необходимо сравнить компоненты.
     /// @return Новый вектор с максимальными значениями компонентов.
+    @Override
     public Vector3Byte max(Vector3Byte other)
     {
         return new Vector3Byte(
@@ -292,14 +304,18 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     /// @return Минимальное значение компонента.
     public byte minComponent()
     {
-        return (byte)Math.min(Math.min(x, y), z);
+        var min = x < y ? x : y;
+
+        return min < z ? min : z;
     }
 
     /// Получает максимальное значение среди компонентов вектора.
     /// @return Максимальное значение компонента.
     public byte maxComponent()
     {
-        return (byte)Math.max(Math.max(x, y), z);
+        var max = x > y ? x : y;
+
+        return max > z ? max : z;
     }
 
     /// Ограничивает значения всех компонентов заданным диапазоном.
@@ -315,9 +331,9 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
         }
 
         return new Vector3Byte(
-                Math.clamp(x, min, max),
-                Math.clamp(y, min, max),
-                Math.clamp(z, min, max)
+                Math.max(min, Math.min(x, max)),
+                Math.max(min, Math.min(y, max)),
+                Math.max(min, Math.min(z, max))
         );
     }
 
@@ -326,6 +342,7 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     /// @param max Вектор максимальных допустимых значений.
     /// @return Новый вектор с ограниченными значениями компонентов.
     /// @throws IllegalArgumentException Если границы одного из диапазонов некорректны.
+    @Override
     public Vector3Byte clamp(Vector3Byte min, Vector3Byte max)
     {
         return new Vector3Byte(
@@ -354,20 +371,22 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     }
 
     /// Преобразует вектор в единичный с сохранением направления.
-    /// @return Нормализованный вещественный вектор или нулевой вектор.
+    /// @return Нормализованный вещественный вектор или ZERO для нулевого вектора.
     public Vector3Double normalize()
     {
-        var length = length();
+        var lengthSquared = lengthSquared();
 
-        if (length == 0.0)
+        if (lengthSquared == 0)
         {
             return Vector3Double.ZERO;
         }
 
+        var inverseLength = 1.0 / Math.sqrt(lengthSquared);
+
         return new Vector3Double(
-                x / length,
-                y / length,
-                z / length
+                x * inverseLength,
+                y * inverseLength,
+                z * inverseLength
         );
     }
 
@@ -446,13 +465,11 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     /// @return Максимальная абсолютная разность соответствующих компонентов.
     public static int chebyshevDistance(Vector3Byte v1, Vector3Byte v2)
     {
-        return Math.max(
-                Math.max(
-                        Math.abs(v1.x - v2.x),
-                        Math.abs(v1.y - v2.y)
-                ),
-                Math.abs(v1.z - v2.z)
-        );
+        var dx = Math.abs(v1.x - v2.x);
+        var dy = Math.abs(v1.y - v2.y);
+        var dz = Math.abs(v1.z - v2.z);
+
+        return Math.max(Math.max(dx, dy), dz);
     }
 
     /// Вычисляет диагональное расстояние в трёхмерной сетке.
@@ -478,9 +495,9 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
         var max = Math.max(Math.max(dx, dy), dz);
         var mid = dx + dy + dz - min - max;
 
-        return min * SQRT_3
-                + (mid - min) * SQRT_2
-                + (max - mid);
+        return max
+                + mid * _faceDiagonalFactor
+                + min * _spaceDiagonalFactor;
     }
 
     // ==================== Vector Algebra ====================
@@ -546,7 +563,7 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
 
     /// Вычисляет ортогональную проекцию текущего вектора на другой вектор.
     /// @param other Вектор, на который необходимо выполнить проекцию.
-    /// @return Вектор проекции или нулевой вектор, если направление проекции нулевое.
+    /// @return Вектор проекции или ZERO, если направление проекции нулевое.
     public Vector3Double project(Vector3Byte other)
     {
         var denominator = other.lengthSquared();
@@ -577,12 +594,17 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
             return toVector3Double();
         }
 
-        var factor = (double)dot(other) / denominator;
+        return reject(other, denominator);
+    }
+
+    private Vector3Double reject(Vector3Byte other, int denominator)
+    {
+        var numerator = dot(other);
 
         return new Vector3Double(
-                x - other.x * factor,
-                y - other.y * factor,
-                z - other.z * factor
+                (double)(x * denominator - other.x * numerator) / denominator,
+                (double)(y * denominator - other.y * numerator) / denominator,
+                (double)(z * denominator - other.z * numerator) / denominator
         );
     }
 
@@ -592,15 +614,18 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     /// @throws IllegalArgumentException Если нормаль является нулевой.
     public Vector3Double projectOnPlane(Vector3Byte normal)
     {
-        if (normal.isZero())
+        var denominator = normal.lengthSquared();
+
+        if (denominator == 0)
         {
             throw new IllegalArgumentException("Invalid plane normal");
         }
 
-        return reject(normal);
+        return reject(normal, denominator);
     }
 
     /// Отражает текущий вектор относительно поверхности, заданной нормалью.
+    /// Нормаль не обязана быть единичной.
     /// @param normal Ненулевой вектор нормали отражающей поверхности.
     /// @return Новый вектор, являющийся результатом отражения.
     /// @throws IllegalArgumentException Если нормаль является нулевой.
@@ -613,18 +638,19 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
             throw new IllegalArgumentException("Invalid normal");
         }
 
-        var factor = 2.0 * dot(normal) / denominator;
+        var numerator = 2 * dot(normal);
 
         return new Vector3Double(
-                x - normal.x * factor,
-                y - normal.y * factor,
-                z - normal.z * factor
+                (double)(x * denominator - normal.x * numerator) / denominator,
+                (double)(y * denominator - normal.y * numerator) / denominator,
+                (double)(z * denominator - normal.z * numerator) / denominator
         );
     }
 
     // ==================== Rotation ====================
 
     /// Поворачивает вектор на 90 градусов вокруг оси X по правилу правой руки.
+    /// При выходе за диапазон byte происходит циклическое переполнение.
     /// @return Новый целочисленный вектор.
     public Vector3Byte rotateX90()
     {
@@ -632,6 +658,7 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     }
 
     /// Поворачивает вектор на 90 градусов вокруг оси Y по правилу правой руки.
+    /// При выходе за диапазон byte происходит циклическое переполнение.
     /// @return Новый целочисленный вектор.
     public Vector3Byte rotateY90()
     {
@@ -639,6 +666,7 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     }
 
     /// Поворачивает вектор на 90 градусов вокруг оси Z по правилу правой руки.
+    /// При выходе за диапазон byte происходит циклическое переполнение.
     /// @return Новый целочисленный вектор.
     public Vector3Byte rotateZ90()
     {
@@ -697,26 +725,29 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     /// @throws IllegalArgumentException Если ось является нулевой.
     public Vector3Double rotate(Vector3Byte axis, double radians)
     {
-        var length = axis.length();
+        var lengthSquared = axis.lengthSquared();
 
-        if (length == 0.0)
+        if (lengthSquared == 0)
         {
             throw new IllegalArgumentException("Invalid rotation axis");
         }
 
-        var nx = axis.x / length;
-        var ny = axis.y / length;
-        var nz = axis.z / length;
+        var inverseLength = 1.0 / Math.sqrt(lengthSquared);
 
         var sin = Math.sin(radians);
         var cos = Math.cos(radians);
 
-        var factor = (x * nx + y * ny + z * nz) * (1.0 - cos);
+        var crossFactor = sin * inverseLength;
+        var dotFactor = dot(axis) * (1.0 - cos) / lengthSquared;
+
+        var cx = axis.y * z - axis.z * y;
+        var cy = axis.z * x - axis.x * z;
+        var cz = axis.x * y - axis.y * x;
 
         return new Vector3Double(
-                x * cos + (ny * z - nz * y) * sin + nx * factor,
-                y * cos + (nz * x - nx * z) * sin + ny * factor,
-                z * cos + (nx * y - ny * x) * sin + nz * factor
+                x * cos + cx * crossFactor + axis.x * dotFactor,
+                y * cos + cy * crossFactor + axis.y * dotFactor,
+                z * cos + cz * crossFactor + axis.z * dotFactor
         );
     }
 
@@ -735,9 +766,9 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
         var cz = x * other.y - y * other.x;
 
         var crossLength = Math.sqrt(
-                (long)cx * cx
-                        + (long)cy * cy
-                        + (long)cz * cz
+                (long)(cx * cx)
+                        + cy * cy
+                        + cz * cz
         );
 
         return Math.atan2(crossLength, dot(other));
@@ -760,15 +791,12 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     /// @param v2 Конечный вектор интерполяции.
     /// @param t Коэффициент интерполяции.
     /// @return Новый вещественный вектор, являющийся результатом интерполяции.
-    public static Vector3Double lerp(
-            Vector3Byte v1,
-            Vector3Byte v2,
-            double t)
+    public static Vector3Double lerp(Vector3Byte v1, Vector3Byte v2, double t)
     {
         return new Vector3Double(
-                v1.x + (v2.x - v1.x) * t,
-                v1.y + (v2.y - v1.y) * t,
-                v1.z + (v2.z - v1.z) * t
+                Math.fma(v2.x - v1.x, t, v1.x),
+                Math.fma(v2.y - v1.y, t, v1.y),
+                Math.fma(v2.z - v1.z, t, v1.z)
         );
     }
 
@@ -811,6 +839,7 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
 
     /// Проецирует трёхмерный вектор на координатную плоскость XY.
     /// @return Новый двумерный вектор, содержащий компоненты X и Y.
+    @Override
     public Vector2Byte toXY()
     {
         return new Vector2Byte(x, y);
@@ -818,6 +847,7 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
 
     /// Проецирует трёхмерный вектор на координатную плоскость XZ.
     /// @return Новый двумерный вектор, содержащий компоненты X и Z.
+    @Override
     public Vector2Byte toXZ()
     {
         return new Vector2Byte(x, z);
@@ -825,6 +855,7 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
 
     /// Проецирует трёхмерный вектор на координатную плоскость YZ.
     /// @return Новый двумерный вектор, содержащий компоненты Y и Z.
+    @Override
     public Vector2Byte toYZ()
     {
         return new Vector2Byte(y, z);
@@ -849,8 +880,8 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     public static Vector3Byte unpack(int packed)
     {
         return new Vector3Byte(
-                (byte)(packed >>> 16),
-                (byte)(packed >>> 8),
+                (byte)(packed >> 16),
+                (byte)(packed >> 8),
                 (byte)packed
         );
     }
@@ -859,9 +890,10 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
 
     /// Проверяет, равны ли все компоненты вектора нулю.
     /// @return true, если вектор является нулевым, иначе false.
+    @Override
     public boolean isZero()
     {
-        return x == 0 && y == 0 && z == 0;
+        return (x | y | z) == 0;
     }
 
     /// Получает количество ненулевых компонентов вектора.
@@ -884,31 +916,44 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     /// @return true, если два компонента ненулевые и равны по абсолютному значению, иначе false.
     public boolean isFaceDiagonal()
     {
-        var ax = Math.abs(x);
-        var ay = Math.abs(y);
-        var az = Math.abs(z);
+        if (x == 0)
+        {
+            return y != 0 && (y == z || y == -z);
+        }
 
-        return (ax == 0 && ay != 0 && ay == az)
-                || (ay == 0 && ax != 0 && ax == az)
-                || (az == 0 && ax != 0 && ax == ay);
+        if (y == 0)
+        {
+            return x == z || x == -z;
+        }
+
+        return z == 0 && (x == y || x == -y);
     }
 
     /// Проверяет, направлен ли вектор по пространственной диагонали куба.
     /// @return true, если все компоненты ненулевые и равны по абсолютному значению, иначе false.
     public boolean isSpaceDiagonal()
     {
-        var ax = Math.abs(x);
-        var ay = Math.abs(y);
-        var az = Math.abs(z);
-
-        return ax != 0 && ax == ay && ax == az;
+        return x != 0
+                && (x == y || x == -y)
+                && (x == z || x == -z);
     }
 
     /// Проверяет, направлен ли вектор по диагонали координатной сетки.
     /// @return true, если вектор является диагональю плоскости или куба, иначе false.
     public boolean isDiagonal()
     {
-        return isFaceDiagonal() || isSpaceDiagonal();
+        if (x == 0)
+        {
+            return y != 0 && (y == z || y == -z);
+        }
+
+        if (y == 0)
+        {
+            return x == z || x == -z;
+        }
+
+        return (x == y || x == -y)
+                && (z == 0 || x == z || x == -z);
     }
 
     /// Проверяет, является ли вектор единичным в метрике Чебышёва.
@@ -928,8 +973,8 @@ public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte
     /// @return true, если все компоненты помещаются в допустимый диапазон, иначе false.
     public static boolean fits(int x, int y, int z)
     {
-        return x >= Byte.MIN_VALUE && x <= Byte.MAX_VALUE
-                && y >= Byte.MIN_VALUE && y <= Byte.MAX_VALUE
-                && z >= Byte.MIN_VALUE && z <= Byte.MAX_VALUE;
+        return x == (byte)x
+                && y == (byte)y
+                && z == (byte)z;
     }
 }

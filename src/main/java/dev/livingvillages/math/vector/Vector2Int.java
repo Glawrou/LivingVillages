@@ -8,7 +8,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
     public static final Vector2Int UNIT_X = new Vector2Int(1, 0);
     public static final Vector2Int UNIT_Y = new Vector2Int(0, 1);
 
-    private static final double SQRT_2 = Math.sqrt(2.0);
+    private static final double _diagonalFactor = Math.sqrt(2.0) - 1.0;
 
     /// Создаёт вектор с нулевыми значениями компонентов.
     public Vector2Int()
@@ -28,8 +28,8 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
     }
 
     /// Складывает два вектора.
-    /// @param v1 Вектор, к которому необходимо прибавить.
-    /// @param v2 Вектор, который необходимо прибавить.
+    /// @param v1 Первый вектор.
+    /// @param v2 Второй вектор.
     /// @return Новый вектор, являющийся результатом сложения.
     public static Vector2Int add(Vector2Int v1, Vector2Int v2)
     {
@@ -41,7 +41,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
 
     /// Складывает все переданные векторы в один.
     /// @param vectors Векторы, которые необходимо сложить.
-    /// @return Результат сложения или нулевой вектор, если последовательность пуста.
+    /// @return Результат сложения или ZERO, если последовательность пуста.
     public static Vector2Int sum(Vector2Int... vectors)
     {
         if (vectors.length == 0)
@@ -49,13 +49,20 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
             return ZERO;
         }
 
+        if (vectors.length == 1)
+        {
+            return vectors[0];
+        }
+
         var x = vectors[0].x;
         var y = vectors[0].y;
 
         for (var i = 1; i < vectors.length; i++)
         {
-            x += vectors[i].x;
-            y += vectors[i].y;
+            var vector = vectors[i];
+
+            x += vector.x;
+            y += vector.y;
         }
 
         return new Vector2Int(x, y);
@@ -64,6 +71,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
     /// Вычитает другой вектор из текущего.
     /// @param other Вектор, который необходимо вычесть.
     /// @return Новый вектор, являющийся результатом вычитания.
+    @Override
     public Vector2Int subtract(Vector2Int other)
     {
         return subtract(this, other);
@@ -83,7 +91,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
 
     /// Последовательно вычитает все последующие векторы из первого.
     /// @param vectors Векторы, над которыми необходимо выполнить вычитание.
-    /// @return Результат вычитания или нулевой вектор, если последовательность пуста.
+    /// @return Результат вычитания или ZERO, если последовательность пуста.
     public static Vector2Int difference(Vector2Int... vectors)
     {
         if (vectors.length == 0)
@@ -91,13 +99,20 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
             return ZERO;
         }
 
+        if (vectors.length == 1)
+        {
+            return vectors[0];
+        }
+
         var x = vectors[0].x;
         var y = vectors[0].y;
 
         for (var i = 1; i < vectors.length; i++)
         {
-            x -= vectors[i].x;
-            y -= vectors[i].y;
+            var vector = vectors[i];
+
+            x -= vector.x;
+            y -= vector.y;
         }
 
         return new Vector2Int(x, y);
@@ -114,9 +129,10 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
         );
     }
 
-    /// Выполняет поэлементное умножение двух векторов.
+    /// Выполняет покомпонентное умножение двух векторов.
     /// @param other Вектор, компоненты которого используются в качестве множителей.
-    /// @return Новый вектор, являющийся результатом поэлементного умножения.
+    /// @return Новый вектор, являющийся результатом умножения.
+    @Override
     public Vector2Int multiply(Vector2Int other)
     {
         return new Vector2Int(
@@ -137,10 +153,11 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
         );
     }
 
-    /// Выполняет поэлементное целочисленное деление двух векторов.
+    /// Выполняет покомпонентное целочисленное деление двух векторов.
     /// @param other Вектор, компоненты которого используются в качестве делителей.
-    /// @return Новый вектор, являющийся результатом поэлементного деления.
+    /// @return Новый вектор, являющийся результатом деления.
     /// @throws ArithmeticException Если один из делителей равен нулю.
+    @Override
     public Vector2Int divide(Vector2Int other)
     {
         return new Vector2Int(
@@ -149,7 +166,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
         );
     }
 
-    /// Делит каждый компонент вектора с округлением в сторону отрицательной бесконечности.
+    /// Делит каждый компонент с округлением в сторону отрицательной бесконечности.
     /// @param divisor Делитель.
     /// @return Новый вектор, являющийся результатом деления.
     /// @throws ArithmeticException Если делитель равен нулю.
@@ -173,7 +190,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
         );
     }
 
-    /// Вычисляет остаток от деления относительно положительного делителя.
+    /// Вычисляет неотрицательный остаток от деления каждого компонента.
     /// @param divisor Положительный делитель.
     /// @return Новый вектор с компонентами от 0 до divisor - 1.
     /// @throws IllegalArgumentException Если делитель меньше или равен нулю.
@@ -190,8 +207,9 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
         );
     }
 
-    /// Инвертирует направление вектора путём изменения знаков его компонентов.
-    /// @return Новый вектор, направленный противоположно текущему.
+    /// Инвертирует знаки компонентов с циклическим переполнением.
+    /// @return Новый вектор с инвертированными компонентами.
+    @Override
     public Vector2Int negate()
     {
         return new Vector2Int(-x, -y);
@@ -202,6 +220,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
     /// Получает абсолютные значения компонентов вектора.
     /// @return Новый вектор с абсолютными значениями компонентов.
     /// @throws ArithmeticException Если компонент равен Integer.MIN_VALUE.
+    @Override
     public Vector2Int abs()
     {
         return new Vector2Int(
@@ -212,6 +231,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
 
     /// Получает знаки компонентов вектора.
     /// @return Новый вектор с компонентами -1, 0 или 1.
+    @Override
     public Vector2Int sign()
     {
         return new Vector2Int(
@@ -223,6 +243,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
     /// Выбирает минимальное значение каждой пары соответствующих компонентов.
     /// @param other Вектор, с которым необходимо сравнить компоненты.
     /// @return Новый вектор с минимальными значениями компонентов.
+    @Override
     public Vector2Int min(Vector2Int other)
     {
         return new Vector2Int(
@@ -234,6 +255,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
     /// Выбирает максимальное значение каждой пары соответствующих компонентов.
     /// @param other Вектор, с которым необходимо сравнить компоненты.
     /// @return Новый вектор с максимальными значениями компонентов.
+    @Override
     public Vector2Int max(Vector2Int other)
     {
         return new Vector2Int(
@@ -274,6 +296,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
     /// @param max Вектор максимальных допустимых значений.
     /// @return Новый вектор с ограниченными значениями компонентов.
     /// @throws IllegalArgumentException Если границы одного из диапазонов некорректны.
+    @Override
     public Vector2Int clamp(Vector2Int min, Vector2Int max)
     {
         return new Vector2Int(
@@ -300,19 +323,19 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
     }
 
     /// Преобразует вектор в единичный с сохранением направления.
-    /// @return Нормализованный вещественный вектор или нулевой вектор.
+    /// @return Нормализованный вещественный вектор или ZERO для нулевого вектора.
     public Vector2Double normalize()
     {
-        var length = length();
-
-        if (length == 0.0)
+        if (isZero())
         {
             return Vector2Double.ZERO;
         }
 
+        var inverseLength = 1.0 / Math.sqrt(lengthSquared());
+
         return new Vector2Double(
-                x / length,
-                y / length
+                x * inverseLength,
+                y * inverseLength
         );
     }
 
@@ -412,7 +435,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
         var dy = Math.abs((long)v1.y - v2.y);
 
         return Math.max(dx, dy)
-                + (SQRT_2 - 1.0) * Math.min(dx, dy);
+                + _diagonalFactor * Math.min(dx, dy);
     }
 
     // ==================== Vector Algebra ====================
@@ -431,13 +454,21 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
     /// @return Сумма произведений соответствующих компонентов.
     public static double dot(Vector2Int v1, Vector2Int v2)
     {
-        return (double)v1.x * v2.x
-                + (double)v1.y * v2.y;
+        var dx = (long)v1.x * v2.x;
+        var dy = (long)v1.y * v2.y;
+        var sum = dx + dy;
+
+        if (((dx ^ sum) & (dy ^ sum)) < 0)
+        {
+            return (double)dx + dy;
+        }
+
+        return (double)sum;
     }
 
     /// Вычисляет псевдоскалярное произведение текущего и другого вектора.
     /// @param other Второй вектор.
-    /// @return Знаковая площадь параллелограмма, образованного двумя векторами.
+    /// @return Знаковая площадь параллелограмма.
     public long cross(Vector2Int other)
     {
         return cross(this, other);
@@ -446,7 +477,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
     /// Вычисляет псевдоскалярное произведение двух двумерных векторов.
     /// @param v1 Первый вектор.
     /// @param v2 Второй вектор.
-    /// @return Знаковая площадь параллелограмма, образованного двумя векторами.
+    /// @return Знаковая площадь параллелограмма.
     public static long cross(Vector2Int v1, Vector2Int v2)
     {
         return (long)v1.x * v2.y
@@ -455,7 +486,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
 
     /// Вычисляет ортогональную проекцию текущего вектора на другой вектор.
     /// @param other Вектор, на который необходимо выполнить проекцию.
-    /// @return Вектор проекции или нулевой вектор, если направление проекции нулевое.
+    /// @return Вектор проекции или ZERO, если направление проекции нулевое.
     public Vector2Double project(Vector2Int other)
     {
         var denominator = other.lengthSquared();
@@ -485,15 +516,16 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
             return toVector2Double();
         }
 
-        var factor = dot(other) / denominator;
+        var factor = cross(other) / denominator;
 
         return new Vector2Double(
-                x - other.x * factor,
-                y - other.y * factor
+                other.y * factor,
+                -((double)other.x) * factor
         );
     }
 
     /// Отражает текущий вектор относительно поверхности, заданной нормалью.
+    /// Нормаль не обязана быть единичной.
     /// @param normal Ненулевой вектор нормали отражающей поверхности.
     /// @return Новый вектор, являющийся результатом отражения.
     /// @throws IllegalArgumentException Если нормаль является нулевой.
@@ -509,22 +541,26 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
         var factor = 2.0 * dot(normal) / denominator;
 
         return new Vector2Double(
-                x - normal.x * factor,
-                y - normal.y * factor
+                Math.fma(-((double)normal.x), factor, x),
+                Math.fma(-((double)normal.y), factor, y)
         );
     }
 
     // ==================== Rotation ====================
 
     /// Поворачивает вектор на 90 градусов против часовой стрелки.
-    /// @return Новый перпендикулярный вектор с сохранением длины.
+    /// При выходе за диапазон int происходит циклическое переполнение.
+    /// @return Новый перпендикулярный вектор.
+    @Override
     public Vector2Int perpendicularLeft()
     {
         return new Vector2Int(-y, x);
     }
 
     /// Поворачивает вектор на 90 градусов по часовой стрелке.
-    /// @return Новый перпендикулярный вектор с сохранением длины.
+    /// При выходе за диапазон int происходит циклическое переполнение.
+    /// @return Новый перпендикулярный вектор.
+    @Override
     public Vector2Int perpendicularRight()
     {
         return new Vector2Int(y, -x);
@@ -545,7 +581,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
         );
     }
 
-    /// Вычисляет угол направления вектора относительно положительного направления оси X.
+    /// Вычисляет угол направления вектора относительно положительной оси X.
     /// @return Угол в радианах в диапазоне от -PI до PI.
     public double angle()
     {
@@ -554,7 +590,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
 
     /// Вычисляет незнаковый угол между текущим и другим вектором.
     /// @param other Вектор, относительно которого необходимо вычислить угол.
-    /// @return Угол в радианах от 0 до PI или NaN, если один из векторов нулевой.
+    /// @return Угол в радианах от 0 до PI или NaN для нулевого вектора.
     public double angle(Vector2Int other)
     {
         return Math.abs(signedAngle(other));
@@ -563,7 +599,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
     /// Вычисляет знаковый угол поворота от текущего вектора к другому.
     /// Положительный угол соответствует повороту против часовой стрелки.
     /// @param other Вектор, относительно которого необходимо вычислить угол.
-    /// @return Угол в радианах от -PI до PI или NaN, если один из векторов нулевой.
+    /// @return Угол в радианах от -PI до PI или NaN для нулевого вектора.
     public double signedAngle(Vector2Int other)
     {
         if (isZero() || other.isZero())
@@ -594,14 +630,11 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
     /// @param v2 Конечный вектор интерполяции.
     /// @param t Коэффициент интерполяции.
     /// @return Новый вещественный вектор, являющийся результатом интерполяции.
-    public static Vector2Double lerp(
-            Vector2Int v1,
-            Vector2Int v2,
-            double t)
+    public static Vector2Double lerp(Vector2Int v1, Vector2Int v2, double t)
     {
         return new Vector2Double(
-                v1.x + ((double)v2.x - v1.x) * t,
-                v1.y + ((double)v2.y - v1.y) * t
+                Math.fma((double)v2.x - v1.x, t, v1.x),
+                Math.fma((double)v2.y - v1.y, t, v1.y)
         );
     }
 
@@ -629,17 +662,78 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
         return new Vector3Int(x, height, y);
     }
 
+    // ==================== Packing ====================
+
+    /// Упаковывает два 32-битных компонента в одно 64-битное число.
+    /// @return Целое число, содержащее оба компонента вектора.
+    public long pack()
+    {
+        return ((long)x << 32) | (y & 0xFFFFFFFFL);
+    }
+
+    /// Восстанавливает вектор из упакованного 64-битного числа.
+    /// @param packed Упакованное представление вектора.
+    /// @return Новый вектор с восстановленными компонентами.
+    public static Vector2Int unpack(long packed)
+    {
+        return new Vector2Int(
+                (int)(packed >> 32),
+                (int)packed
+        );
+    }
+
+    // ==================== Geometry ====================
+
+    /// Вычисляет ближайшую точку на отрезке, параллельном одной из координатных осей.
+    /// @param start Начало отрезка.
+    /// @param end Конец отрезка.
+    /// @param point Точка, относительно которой выполняется поиск.
+    /// @return Ближайшая точка на отрезке.
+    /// @throws IllegalArgumentException Если отрезок не параллелен координатной оси.
+    public static Vector2Int closestPointOnAxisAlignedSegment(
+            Vector2Int start,
+            Vector2Int end,
+            Vector2Int point)
+    {
+        if (start.x == end.x)
+        {
+            return new Vector2Int(
+                    start.x,
+                    Math.clamp(
+                            point.y,
+                            Math.min(start.y, end.y),
+                            Math.max(start.y, end.y)
+                    )
+            );
+        }
+
+        if (start.y == end.y)
+        {
+            return new Vector2Int(
+                    Math.clamp(
+                            point.x,
+                            Math.min(start.x, end.x),
+                            Math.max(start.x, end.x)
+                    ),
+                    start.y
+            );
+        }
+
+        throw new IllegalArgumentException("Segment is not axis-aligned");
+    }
+
     // ==================== Validation ====================
 
     /// Проверяет, равны ли все компоненты вектора нулю.
     /// @return true, если вектор является нулевым, иначе false.
+    @Override
     public boolean isZero()
     {
-        return x == 0 && y == 0;
+        return (x | y) == 0;
     }
 
     /// Проверяет, параллелен ли ненулевой вектор одной из координатных осей.
-    /// @return true, если ровно один компонент вектора равен нулю, иначе false.
+    /// @return true, если ровно один компонент равен нулю, иначе false.
     public boolean isAxisAligned()
     {
         return (x == 0) != (y == 0);
@@ -650,7 +744,7 @@ public record Vector2Int(int x, int y) implements Vector2<Vector2Int>
     public boolean isDiagonal()
     {
         return x != 0
-                && Math.abs((long)x) == Math.abs((long)y);
+                && (x == y || (long)x == -(long)y);
     }
 
     /// Проверяет, является ли вектор единичным в метрике Чебышёва.

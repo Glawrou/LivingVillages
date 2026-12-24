@@ -1,6 +1,6 @@
 package dev.livingvillages.math.vector;
 
-public record Vector3Short(short x, short y, short z)  implements Vector3<Vector3Short, Vector2Short>
+public record Vector3Short(short x, short y, short z) implements Vector3<Vector3Short, Vector2Short>
 {
     public static final Vector3Short ZERO = new Vector3Short(0, 0, 0);
     public static final Vector3Short ONE = new Vector3Short(1, 1, 1);
@@ -9,8 +9,8 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     public static final Vector3Short UNIT_Y = new Vector3Short(0, 1, 0);
     public static final Vector3Short UNIT_Z = new Vector3Short(0, 0, 1);
 
-    private static final double SQRT_2 = Math.sqrt(2.0);
-    private static final double SQRT_3 = Math.sqrt(3.0);
+    private static final double _faceDiagonalFactor = Math.sqrt(2.0) - 1.0;
+    private static final double _spaceDiagonalFactor = Math.sqrt(3.0) - Math.sqrt(2.0);
 
     /// Создаёт вектор с нулевыми значениями компонентов.
     public Vector3Short()
@@ -40,8 +40,8 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     }
 
     /// Складывает два вектора.
-    /// @param v1 Вектор, к которому необходимо прибавить.
-    /// @param v2 Вектор, который необходимо прибавить.
+    /// @param v1 Первый вектор.
+    /// @param v2 Второй вектор.
     /// @return Новый вектор, являющийся результатом сложения.
     public static Vector3Short add(Vector3Short v1, Vector3Short v2)
     {
@@ -54,7 +54,7 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
 
     /// Складывает все переданные векторы в один.
     /// @param vectors Векторы, которые необходимо сложить.
-    /// @return Результат сложения или нулевой вектор, если последовательность пуста.
+    /// @return Результат сложения или ZERO, если последовательность пуста.
     public static Vector3Short sum(Vector3Short... vectors)
     {
         if (vectors.length == 0)
@@ -73,9 +73,11 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
 
         for (var i = 1; i < vectors.length; i++)
         {
-            x += vectors[i].x;
-            y += vectors[i].y;
-            z += vectors[i].z;
+            var vector = vectors[i];
+
+            x += vector.x;
+            y += vector.y;
+            z += vector.z;
         }
 
         return new Vector3Short(x, y, z);
@@ -84,6 +86,7 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     /// Вычитает другой вектор из текущего.
     /// @param other Вектор, который необходимо вычесть.
     /// @return Новый вектор, являющийся результатом вычитания.
+    @Override
     public Vector3Short subtract(Vector3Short other)
     {
         return subtract(this, other);
@@ -104,7 +107,7 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
 
     /// Последовательно вычитает все последующие векторы из первого.
     /// @param vectors Векторы, над которыми необходимо выполнить вычитание.
-    /// @return Результат вычитания или нулевой вектор, если последовательность пуста.
+    /// @return Результат вычитания или ZERO, если последовательность пуста.
     public static Vector3Short difference(Vector3Short... vectors)
     {
         if (vectors.length == 0)
@@ -123,9 +126,11 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
 
         for (var i = 1; i < vectors.length; i++)
         {
-            x -= vectors[i].x;
-            y -= vectors[i].y;
-            z -= vectors[i].z;
+            var vector = vectors[i];
+
+            x -= vector.x;
+            y -= vector.y;
+            z -= vector.z;
         }
 
         return new Vector3Short(x, y, z);
@@ -143,9 +148,10 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
         );
     }
 
-    /// Выполняет поэлементное умножение двух векторов.
+    /// Выполняет покомпонентное умножение двух векторов.
     /// @param other Вектор, компоненты которого используются в качестве множителей.
-    /// @return Новый вектор, являющийся результатом поэлементного умножения.
+    /// @return Новый вектор, являющийся результатом умножения.
+    @Override
     public Vector3Short multiply(Vector3Short other)
     {
         return new Vector3Short(
@@ -168,10 +174,11 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
         );
     }
 
-    /// Выполняет поэлементное целочисленное деление двух векторов.
+    /// Выполняет покомпонентное целочисленное деление двух векторов.
     /// @param other Вектор, компоненты которого используются в качестве делителей.
-    /// @return Новый вектор, являющийся результатом поэлементного деления.
+    /// @return Новый вектор, являющийся результатом деления.
     /// @throws ArithmeticException Если один из делителей равен нулю.
+    @Override
     public Vector3Short divide(Vector3Short other)
     {
         return new Vector3Short(
@@ -213,7 +220,7 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     /// @throws IllegalArgumentException Если делитель выходит за допустимый диапазон.
     public Vector3Short modulo(int divisor)
     {
-        if (divisor <= 0 || divisor > 32768)
+        if (divisor <= 0 || divisor > Short.MAX_VALUE + 1)
         {
             throw new IllegalArgumentException("Invalid divisor");
         }
@@ -226,7 +233,9 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     }
 
     /// Инвертирует направление вектора путём изменения знаков его компонентов.
+    /// Значения за пределами диапазона short циклически переполняются.
     /// @return Новый вектор, направленный противоположно текущему.
+    @Override
     public Vector3Short negate()
     {
         return new Vector3Short(-x, -y, -z);
@@ -237,6 +246,7 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     /// Получает абсолютные значения компонентов вектора.
     /// @return Новый вектор с абсолютными значениями компонентов.
     /// @throws ArithmeticException Если компонент равен Short.MIN_VALUE.
+    @Override
     public Vector3Short abs()
     {
         if (x == Short.MIN_VALUE
@@ -255,6 +265,7 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
 
     /// Получает знаки компонентов вектора.
     /// @return Новый вектор с компонентами -1, 0 или 1.
+    @Override
     public Vector3Short sign()
     {
         return new Vector3Short(
@@ -267,6 +278,7 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     /// Выбирает минимальное значение каждой пары соответствующих компонентов.
     /// @param other Вектор, с которым необходимо сравнить компоненты.
     /// @return Новый вектор с минимальными значениями компонентов.
+    @Override
     public Vector3Short min(Vector3Short other)
     {
         return new Vector3Short(
@@ -279,6 +291,7 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     /// Выбирает максимальное значение каждой пары соответствующих компонентов.
     /// @param other Вектор, с которым необходимо сравнить компоненты.
     /// @return Новый вектор с максимальными значениями компонентов.
+    @Override
     public Vector3Short max(Vector3Short other)
     {
         return new Vector3Short(
@@ -315,9 +328,9 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
         }
 
         return new Vector3Short(
-                Math.clamp(x, min, max),
-                Math.clamp(y, min, max),
-                Math.clamp(z, min, max)
+                Math.max(min, Math.min(max, x)),
+                Math.max(min, Math.min(max, y)),
+                Math.max(min, Math.min(max, z))
         );
     }
 
@@ -326,6 +339,7 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     /// @param max Вектор максимальных допустимых значений.
     /// @return Новый вектор с ограниченными значениями компонентов.
     /// @throws IllegalArgumentException Если границы одного из диапазонов некорректны.
+    @Override
     public Vector3Short clamp(Vector3Short min, Vector3Short max)
     {
         return new Vector3Short(
@@ -341,9 +355,9 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     /// @return Квадрат длины вектора.
     public long lengthSquared()
     {
-        return (long)x * x
-                + (long)y * y
-                + (long)z * z;
+        return (long)(x * x)
+                + y * y
+                + z * z;
     }
 
     /// Вычисляет евклидову длину вектора.
@@ -354,20 +368,22 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     }
 
     /// Преобразует вектор в единичный с сохранением направления.
-    /// @return Нормализованный вещественный вектор или нулевой вектор.
+    /// @return Нормализованный вещественный вектор или ZERO.
     public Vector3Double normalize()
     {
-        var length = length();
+        var lengthSquared = lengthSquared();
 
-        if (length == 0.0)
+        if (lengthSquared == 0)
         {
             return Vector3Double.ZERO;
         }
 
+        var inverseLength = 1.0 / Math.sqrt(lengthSquared);
+
         return new Vector3Double(
-                x / length,
-                y / length,
-                z / length
+                x * inverseLength,
+                y * inverseLength,
+                z * inverseLength
         );
     }
 
@@ -446,13 +462,11 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     /// @return Максимальная абсолютная разность соответствующих компонентов.
     public static int chebyshevDistance(Vector3Short v1, Vector3Short v2)
     {
-        return Math.max(
-                Math.max(
-                        Math.abs(v1.x - v2.x),
-                        Math.abs(v1.y - v2.y)
-                ),
-                Math.abs(v1.z - v2.z)
-        );
+        var dx = Math.abs(v1.x - v2.x);
+        var dy = Math.abs(v1.y - v2.y);
+        var dz = Math.abs(v1.z - v2.z);
+
+        return Math.max(Math.max(dx, dy), dz);
     }
 
     /// Вычисляет диагональное расстояние в трёхмерной сетке.
@@ -478,9 +492,9 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
         var max = Math.max(Math.max(dx, dy), dz);
         var mid = dx + dy + dz - min - max;
 
-        return min * SQRT_3
-                + (mid - min) * SQRT_2
-                + (max - mid);
+        return max
+                + mid * _faceDiagonalFactor
+                + min * _spaceDiagonalFactor;
     }
 
     // ==================== Vector Algebra ====================
@@ -499,9 +513,9 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     /// @return Сумма произведений соответствующих компонентов.
     public static long dot(Vector3Short v1, Vector3Short v2)
     {
-        return (long)v1.x * v2.x
-                + (long)v1.y * v2.y
-                + (long)v1.z * v2.z;
+        return (long)(v1.x * v2.x)
+                + v1.y * v2.y
+                + v1.z * v2.z;
     }
 
     /// Вычисляет векторное произведение текущего и другого вектора.
@@ -546,7 +560,7 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
 
     /// Вычисляет ортогональную проекцию текущего вектора на другой вектор.
     /// @param other Вектор, на который необходимо выполнить проекцию.
-    /// @return Вектор проекции или нулевой вектор, если направление проекции нулевое.
+    /// @return Вектор проекции или ZERO, если направление проекции нулевое.
     public Vector3Double project(Vector3Short other)
     {
         var denominator = other.lengthSquared();
@@ -577,12 +591,17 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
             return toVector3Double();
         }
 
-        var factor = (double)dot(other) / denominator;
+        return reject(other, denominator);
+    }
+
+    private Vector3Double reject(Vector3Short other, long denominator)
+    {
+        var numerator = dot(other);
 
         return new Vector3Double(
-                x - other.x * factor,
-                y - other.y * factor,
-                z - other.z * factor
+                (double)(x * denominator - other.x * numerator) / denominator,
+                (double)(y * denominator - other.y * numerator) / denominator,
+                (double)(z * denominator - other.z * numerator) / denominator
         );
     }
 
@@ -592,15 +611,18 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     /// @throws IllegalArgumentException Если нормаль является нулевой.
     public Vector3Double projectOnPlane(Vector3Short normal)
     {
-        if (normal.isZero())
+        var denominator = normal.lengthSquared();
+
+        if (denominator == 0)
         {
             throw new IllegalArgumentException("Invalid plane normal");
         }
 
-        return reject(normal);
+        return reject(normal, denominator);
     }
 
     /// Отражает текущий вектор относительно поверхности, заданной нормалью.
+    /// Нормаль не обязана быть единичной.
     /// @param normal Ненулевой вектор нормали отражающей поверхности.
     /// @return Новый вектор, являющийся результатом отражения.
     /// @throws IllegalArgumentException Если нормаль является нулевой.
@@ -613,18 +635,19 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
             throw new IllegalArgumentException("Invalid normal");
         }
 
-        var factor = 2.0 * dot(normal) / denominator;
+        var numerator = 2L * dot(normal);
 
         return new Vector3Double(
-                x - normal.x * factor,
-                y - normal.y * factor,
-                z - normal.z * factor
+                (double)(x * denominator - normal.x * numerator) / denominator,
+                (double)(y * denominator - normal.y * numerator) / denominator,
+                (double)(z * denominator - normal.z * numerator) / denominator
         );
     }
 
     // ==================== Rotation ====================
 
     /// Поворачивает вектор на 90 градусов вокруг оси X по правилу правой руки.
+    /// Значения за пределами диапазона short циклически переполняются.
     /// @return Новый целочисленный вектор.
     public Vector3Short rotateX90()
     {
@@ -632,6 +655,7 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     }
 
     /// Поворачивает вектор на 90 градусов вокруг оси Y по правилу правой руки.
+    /// Значения за пределами диапазона short циклически переполняются.
     /// @return Новый целочисленный вектор.
     public Vector3Short rotateY90()
     {
@@ -639,6 +663,7 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     }
 
     /// Поворачивает вектор на 90 градусов вокруг оси Z по правилу правой руки.
+    /// Значения за пределами диапазона short циклически переполняются.
     /// @return Новый целочисленный вектор.
     public Vector3Short rotateZ90()
     {
@@ -650,6 +675,11 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     /// @return Новый вещественный вектор, являющийся результатом поворота.
     public Vector3Double rotateX(double radians)
     {
+        if (radians == 0.0)
+        {
+            return toVector3Double();
+        }
+
         var sin = Math.sin(radians);
         var cos = Math.cos(radians);
 
@@ -665,13 +695,18 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     /// @return Новый вещественный вектор, являющийся результатом поворота.
     public Vector3Double rotateY(double radians)
     {
+        if (radians == 0.0)
+        {
+            return toVector3Double();
+        }
+
         var sin = Math.sin(radians);
         var cos = Math.cos(radians);
 
         return new Vector3Double(
                 x * cos + z * sin,
                 y,
-                -x * sin + z * cos
+                z * cos - x * sin
         );
     }
 
@@ -680,6 +715,11 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     /// @return Новый вещественный вектор, являющийся результатом поворота.
     public Vector3Double rotateZ(double radians)
     {
+        if (radians == 0.0)
+        {
+            return toVector3Double();
+        }
+
         var sin = Math.sin(radians);
         var cos = Math.cos(radians);
 
@@ -697,26 +737,32 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     /// @throws IllegalArgumentException Если ось является нулевой.
     public Vector3Double rotate(Vector3Short axis, double radians)
     {
-        var length = axis.length();
+        var lengthSquared = axis.lengthSquared();
 
-        if (length == 0.0)
+        if (lengthSquared == 0)
         {
             throw new IllegalArgumentException("Invalid rotation axis");
         }
 
-        var nx = axis.x / length;
-        var ny = axis.y / length;
-        var nz = axis.z / length;
+        if (radians == 0.0)
+        {
+            return toVector3Double();
+        }
 
         var sin = Math.sin(radians);
         var cos = Math.cos(radians);
 
-        var factor = (x * nx + y * ny + z * nz) * (1.0 - cos);
+        var crossFactor = sin / Math.sqrt(lengthSquared);
+        var dotFactor = dot(axis) * (1.0 - cos) / lengthSquared;
+
+        var cx = axis.y * z - axis.z * y;
+        var cy = axis.z * x - axis.x * z;
+        var cz = axis.x * y - axis.y * x;
 
         return new Vector3Double(
-                x * cos + (ny * z - nz * y) * sin + nx * factor,
-                y * cos + (nz * x - nx * z) * sin + ny * factor,
-                z * cos + (nx * y - ny * x) * sin + nz * factor
+                x * cos + cx * crossFactor + axis.x * dotFactor,
+                y * cos + cy * crossFactor + axis.y * dotFactor,
+                z * cos + cz * crossFactor + axis.z * dotFactor
         );
     }
 
@@ -760,15 +806,12 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     /// @param v2 Конечный вектор интерполяции.
     /// @param t Коэффициент интерполяции.
     /// @return Новый вещественный вектор, являющийся результатом интерполяции.
-    public static Vector3Double lerp(
-            Vector3Short v1,
-            Vector3Short v2,
-            double t)
+    public static Vector3Double lerp(Vector3Short v1, Vector3Short v2, double t)
     {
         return new Vector3Double(
-                v1.x + (v2.x - v1.x) * t,
-                v1.y + (v2.y - v1.y) * t,
-                v1.z + (v2.z - v1.z) * t
+                Math.fma(v2.x - v1.x, t, v1.x),
+                Math.fma(v2.y - v1.y, t, v1.y),
+                Math.fma(v2.z - v1.z, t, v1.z)
         );
     }
 
@@ -804,6 +847,7 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
 
     /// Проецирует трёхмерный вектор на координатную плоскость XY.
     /// @return Новый двумерный вектор, содержащий компоненты X и Y.
+    @Override
     public Vector2Short toXY()
     {
         return new Vector2Short(x, y);
@@ -811,6 +855,7 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
 
     /// Проецирует трёхмерный вектор на координатную плоскость XZ.
     /// @return Новый двумерный вектор, содержащий компоненты X и Z.
+    @Override
     public Vector2Short toXZ()
     {
         return new Vector2Short(x, z);
@@ -818,6 +863,7 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
 
     /// Проецирует трёхмерный вектор на координатную плоскость YZ.
     /// @return Новый двумерный вектор, содержащий компоненты Y и Z.
+    @Override
     public Vector2Short toYZ()
     {
         return new Vector2Short(y, z);
@@ -852,9 +898,10 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
 
     /// Проверяет, равны ли все компоненты вектора нулю.
     /// @return true, если вектор является нулевым, иначе false.
+    @Override
     public boolean isZero()
     {
-        return x == 0 && y == 0 && z == 0;
+        return (x | y | z) == 0;
     }
 
     /// Получает количество ненулевых компонентов вектора.
@@ -891,27 +938,46 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     public boolean isSpaceDiagonal()
     {
         var ax = Math.abs(x);
-        var ay = Math.abs(y);
-        var az = Math.abs(z);
 
-        return ax != 0 && ax == ay && ax == az;
+        return ax != 0
+                && ax == Math.abs(y)
+                && ax == Math.abs(z);
     }
 
     /// Проверяет, направлен ли вектор по диагонали координатной сетки.
     /// @return true, если вектор является диагональю плоскости или куба, иначе false.
     public boolean isDiagonal()
     {
-        return isFaceDiagonal() || isSpaceDiagonal();
+        var ax = Math.abs(x);
+        var ay = Math.abs(y);
+        var az = Math.abs(z);
+
+        if (ax == 0)
+        {
+            return ay != 0 && ay == az;
+        }
+
+        if (ay == 0)
+        {
+            return ax == az;
+        }
+
+        if (az == 0)
+        {
+            return ax == ay;
+        }
+
+        return ax == ay && ay == az;
     }
 
     /// Проверяет, является ли вектор единичным в метрике Чебышёва.
     /// @return true, если вектор соответствует одному из 26 направлений сетки, иначе false.
     public boolean isUnitStep()
     {
-        return !isZero()
-                && x >= -1 && x <= 1
+        return x >= -1 && x <= 1
                 && y >= -1 && y <= 1
-                && z >= -1 && z <= 1;
+                && z >= -1 && z <= 1
+                && !isZero();
     }
 
     /// Проверяет, помещаются ли целочисленные компоненты в диапазон типа short.
@@ -921,8 +987,8 @@ public record Vector3Short(short x, short y, short z)  implements Vector3<Vector
     /// @return true, если все компоненты помещаются в допустимый диапазон, иначе false.
     public static boolean fits(int x, int y, int z)
     {
-        return x >= Short.MIN_VALUE && x <= Short.MAX_VALUE
-                && y >= Short.MIN_VALUE && y <= Short.MAX_VALUE
-                && z >= Short.MIN_VALUE && z <= Short.MAX_VALUE;
+        return x == (short)x
+                && y == (short)y
+                && z == (short)z;
     }
 }

@@ -8,7 +8,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     public static final Vector2Float UNIT_X = new Vector2Float(1f, 0f);
     public static final Vector2Float UNIT_Y = new Vector2Float(0f, 1f);
 
-    private static final float SQRT_2 = (float)Math.sqrt(2.0);
+    private static final double _diagonalFactor = Math.sqrt(2.0) - 1.0;
 
     /// Создаёт вектор с нулевыми значениями компонентов.
     public Vector2Float()
@@ -28,8 +28,8 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     }
 
     /// Складывает два вектора.
-    /// @param v1 Вектор, к которому необходимо прибавить.
-    /// @param v2 Вектор, который необходимо прибавить.
+    /// @param v1 Первый вектор.
+    /// @param v2 Второй вектор.
     /// @return Новый вектор, являющийся результатом сложения.
     public static Vector2Float add(Vector2Float v1, Vector2Float v2)
     {
@@ -41,7 +41,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
 
     /// Складывает все переданные векторы в один.
     /// @param vectors Векторы, которые необходимо сложить.
-    /// @return Результат сложения или нулевой вектор, если последовательность пуста.
+    /// @return Результат сложения или ZERO, если последовательность пуста.
     public static Vector2Float sum(Vector2Float... vectors)
     {
         if (vectors.length == 0)
@@ -49,13 +49,20 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
             return ZERO;
         }
 
+        if (vectors.length == 1)
+        {
+            return vectors[0];
+        }
+
         var x = (double)vectors[0].x;
         var y = (double)vectors[0].y;
 
         for (var i = 1; i < vectors.length; i++)
         {
-            x += vectors[i].x;
-            y += vectors[i].y;
+            var vector = vectors[i];
+
+            x += vector.x;
+            y += vector.y;
         }
 
         return new Vector2Float((float)x, (float)y);
@@ -64,6 +71,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     /// Вычитает другой вектор из текущего.
     /// @param other Вектор, который необходимо вычесть.
     /// @return Новый вектор, являющийся результатом вычитания.
+    @Override
     public Vector2Float subtract(Vector2Float other)
     {
         return subtract(this, other);
@@ -83,7 +91,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
 
     /// Последовательно вычитает все последующие векторы из первого.
     /// @param vectors Векторы, над которыми необходимо выполнить вычитание.
-    /// @return Результат вычитания или нулевой вектор, если последовательность пуста.
+    /// @return Результат вычитания или ZERO, если последовательность пуста.
     public static Vector2Float difference(Vector2Float... vectors)
     {
         if (vectors.length == 0)
@@ -91,13 +99,20 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
             return ZERO;
         }
 
+        if (vectors.length == 1)
+        {
+            return vectors[0];
+        }
+
         var x = (double)vectors[0].x;
         var y = (double)vectors[0].y;
 
         for (var i = 1; i < vectors.length; i++)
         {
-            x -= vectors[i].x;
-            y -= vectors[i].y;
+            var vector = vectors[i];
+
+            x -= vector.x;
+            y -= vector.y;
         }
 
         return new Vector2Float((float)x, (float)y);
@@ -114,9 +129,10 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
         );
     }
 
-    /// Выполняет поэлементное умножение двух векторов.
+    /// Выполняет покомпонентное умножение двух векторов.
     /// @param other Вектор, компоненты которого используются в качестве множителей.
-    /// @return Новый вектор, являющийся результатом поэлементного умножения.
+    /// @return Новый вектор, являющийся результатом умножения.
+    @Override
     public Vector2Float multiply(Vector2Float other)
     {
         return new Vector2Float(
@@ -136,9 +152,10 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
         );
     }
 
-    /// Выполняет поэлементное деление двух векторов.
+    /// Выполняет покомпонентное деление двух векторов.
     /// @param other Вектор, компоненты которого используются в качестве делителей.
-    /// @return Новый вектор, являющийся результатом поэлементного деления.
+    /// @return Новый вектор, являющийся результатом деления.
+    @Override
     public Vector2Float divide(Vector2Float other)
     {
         return new Vector2Float(
@@ -149,6 +166,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
 
     /// Инвертирует направление вектора путём изменения знаков его компонентов.
     /// @return Новый вектор, направленный противоположно текущему.
+    @Override
     public Vector2Float negate()
     {
         return new Vector2Float(-x, -y);
@@ -158,6 +176,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
 
     /// Получает абсолютные значения компонентов вектора.
     /// @return Новый вектор с абсолютными значениями компонентов.
+    @Override
     public Vector2Float abs()
     {
         return new Vector2Float(
@@ -167,7 +186,8 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     }
 
     /// Получает знаки компонентов вектора.
-    /// @return Новый вектор с компонентами -1, 0 или 1 для конечных значений.
+    /// @return Новый вектор с компонентами -1, 0 или 1; NaN сохраняется.
+    @Override
     public Vector2Float sign()
     {
         return new Vector2Float(
@@ -179,6 +199,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     /// Выбирает минимальное значение каждой пары соответствующих компонентов.
     /// @param other Вектор, с которым необходимо сравнить компоненты.
     /// @return Новый вектор с минимальными значениями компонентов.
+    @Override
     public Vector2Float min(Vector2Float other)
     {
         return new Vector2Float(
@@ -190,6 +211,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     /// Выбирает максимальное значение каждой пары соответствующих компонентов.
     /// @param other Вектор, с которым необходимо сравнить компоненты.
     /// @return Новый вектор с максимальными значениями компонентов.
+    @Override
     public Vector2Float max(Vector2Float other)
     {
         return new Vector2Float(
@@ -230,6 +252,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     /// @param max Вектор максимальных допустимых значений.
     /// @return Новый вектор с ограниченными значениями компонентов.
     /// @throws IllegalArgumentException Если границы одного из диапазонов некорректны.
+    @Override
     public Vector2Float clamp(Vector2Float min, Vector2Float max)
     {
         return new Vector2Float(
@@ -258,7 +281,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
         );
     }
 
-    /// Округляет каждый компонент до ближайшего целого числа.
+    /// Округляет каждый компонент вектора до ближайшего целого числа.
     /// При равном расстоянии до двух целых чисел выбирается чётное.
     /// @return Новый вектор с округлёнными компонентами.
     public Vector2Float round()
@@ -275,34 +298,39 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     /// @return Квадрат длины вектора.
     public float lengthSquared()
     {
-        return x * x + y * y;
+        return (float)lengthSquaredDouble();
+    }
+
+    /// Вычисляет квадрат длины с двойной точностью.
+    /// @return Квадрат длины вектора.
+    private double lengthSquaredDouble()
+    {
+        return (double)x * x + (double)y * y;
     }
 
     /// Вычисляет евклидову длину вектора.
     /// @return Длина вектора.
     public float length()
     {
-        return (float)Math.sqrt(
-                (double)x * x + (double)y * y
-        );
+        return (float)Math.sqrt(lengthSquaredDouble());
     }
 
     /// Преобразует конечный ненулевой вектор в единичный с сохранением направления.
-    /// @return Нормализованный вектор или нулевой вектор, если исходный вектор нулевой.
+    /// @return Нормализованный вектор или ZERO для нулевого вектора.
     public Vector2Float normalize()
     {
-        var length = Math.sqrt(
-                (double)x * x + (double)y * y
-        );
+        var lengthSquared = lengthSquaredDouble();
 
-        if (length == 0.0)
+        if (lengthSquared == 0.0)
         {
             return ZERO;
         }
 
+        var inverseLength = 1.0 / Math.sqrt(lengthSquared);
+
         return new Vector2Float(
-                (float)(x / length),
-                (float)(y / length)
+                (float)(x * inverseLength),
+                (float)(y * inverseLength)
         );
     }
 
@@ -322,8 +350,14 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     /// @return Квадрат евклидова расстояния.
     public static float distanceSquared(Vector2Float v1, Vector2Float v2)
     {
-        var dx = v1.x - v2.x;
-        var dy = v1.y - v2.y;
+        return (float)distanceSquaredDouble(v1, v2);
+    }
+
+    /// Вычисляет квадрат расстояния с двойной точностью.
+    private static double distanceSquaredDouble(Vector2Float v1, Vector2Float v2)
+    {
+        var dx = (double)v1.x - v2.x;
+        var dy = (double)v1.y - v2.y;
 
         return dx * dx + dy * dy;
     }
@@ -342,10 +376,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     /// @return Евклидово расстояние.
     public static float distance(Vector2Float v1, Vector2Float v2)
     {
-        var dx = (double)v1.x - v2.x;
-        var dy = (double)v1.y - v2.y;
-
-        return (float)Math.sqrt(dx * dx + dy * dy);
+        return (float)Math.sqrt(distanceSquaredDouble(v1, v2));
     }
 
     /// Вычисляет манхэттенское расстояние между текущим и другим вектором.
@@ -362,8 +393,10 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     /// @return Сумма абсолютных разностей соответствующих компонентов.
     public static float manhattanDistance(Vector2Float v1, Vector2Float v2)
     {
-        return Math.abs(v1.x - v2.x)
-                + Math.abs(v1.y - v2.y);
+        return (float)(
+                Math.abs((double)v1.x - v2.x)
+                        + Math.abs((double)v1.y - v2.y)
+        );
     }
 
     /// Вычисляет расстояние Чебышёва между текущим и другим вектором.
@@ -401,11 +434,13 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     /// @return Октильное расстояние.
     public static float octileDistance(Vector2Float v1, Vector2Float v2)
     {
-        var dx = Math.abs(v1.x - v2.x);
-        var dy = Math.abs(v1.y - v2.y);
+        var dx = Math.abs((double)v1.x - v2.x);
+        var dy = Math.abs((double)v1.y - v2.y);
 
-        return Math.max(dx, dy)
-                + (SQRT_2 - 1f) * Math.min(dx, dy);
+        return (float)(
+                Math.max(dx, dy)
+                        + _diagonalFactor * Math.min(dx, dy)
+        );
     }
 
     // ==================== Vector Algebra ====================
@@ -424,15 +459,19 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     /// @return Сумма произведений соответствующих компонентов.
     public static float dot(Vector2Float v1, Vector2Float v2)
     {
-        return (float)(
-                (double)v1.x * v2.x
-                        + (double)v1.y * v2.y
-        );
+        return (float)dotDouble(v1, v2);
+    }
+
+    /// Вычисляет скалярное произведение с двойной точностью.
+    private static double dotDouble(Vector2Float v1, Vector2Float v2)
+    {
+        return (double)v1.x * v2.x
+                + (double)v1.y * v2.y;
     }
 
     /// Вычисляет псевдоскалярное произведение текущего и другого вектора.
     /// @param other Второй вектор.
-    /// @return Знаковая площадь параллелограмма, образованного двумя векторами.
+    /// @return Знаковая площадь параллелограмма.
     public float cross(Vector2Float other)
     {
         return cross(this, other);
@@ -441,32 +480,32 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     /// Вычисляет псевдоскалярное произведение двух двумерных векторов.
     /// @param v1 Первый вектор.
     /// @param v2 Второй вектор.
-    /// @return Знаковая площадь параллелограмма, образованного двумя векторами.
+    /// @return Знаковая площадь параллелограмма.
     public static float cross(Vector2Float v1, Vector2Float v2)
     {
-        return (float)(
-                (double)v1.x * v2.y
-                        - (double)v1.y * v2.x
-        );
+        return (float)crossDouble(v1, v2);
+    }
+
+    /// Вычисляет псевдоскалярное произведение с двойной точностью.
+    private static double crossDouble(Vector2Float v1, Vector2Float v2)
+    {
+        return (double)v1.x * v2.y
+                - (double)v1.y * v2.x;
     }
 
     /// Вычисляет ортогональную проекцию текущего вектора на другой вектор.
     /// @param other Вектор, на который необходимо выполнить проекцию.
-    /// @return Вектор проекции или нулевой вектор, если направление проекции нулевое.
+    /// @return Вектор проекции или ZERO, если направление проекции нулевое.
     public Vector2Float project(Vector2Float other)
     {
-        var denominator = (double)other.x * other.x
-                + (double)other.y * other.y;
+        var denominator = other.lengthSquaredDouble();
 
         if (denominator == 0.0)
         {
             return ZERO;
         }
 
-        var factor = (
-                (double)x * other.x
-                        + (double)y * other.y
-        ) / denominator;
+        var factor = dotDouble(this, other) / denominator;
 
         return new Vector2Float(
                 (float)(other.x * factor),
@@ -479,18 +518,14 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     /// @return Разность текущего вектора и его ортогональной проекции.
     public Vector2Float reject(Vector2Float other)
     {
-        var denominator = (double)other.x * other.x
-                + (double)other.y * other.y;
+        var denominator = other.lengthSquaredDouble();
 
         if (denominator == 0.0)
         {
             return this;
         }
 
-        var factor = (
-                (double)x * other.x
-                        + (double)y * other.y
-        ) / denominator;
+        var factor = dotDouble(this, other) / denominator;
 
         return new Vector2Float(
                 (float)(x - other.x * factor),
@@ -499,18 +534,24 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     }
 
     /// Отражает текущий вектор относительно поверхности, заданной нормалью.
-    /// @param normal Единичный вектор нормали отражающей поверхности.
+    /// Нормаль не обязана быть единичной.
+    /// @param normal Ненулевой вектор нормали отражающей поверхности.
     /// @return Новый вектор, являющийся результатом отражения.
+    /// @throws IllegalArgumentException Если нормаль является нулевой.
     public Vector2Float reflect(Vector2Float normal)
     {
-        var factor = 2.0 * (
-                (double)x * normal.x
-                        + (double)y * normal.y
-        );
+        var denominator = normal.lengthSquaredDouble();
+
+        if (denominator == 0.0)
+        {
+            throw new IllegalArgumentException("Invalid normal");
+        }
+
+        var factor = 2.0 * dotDouble(this, normal) / denominator;
 
         return new Vector2Float(
-                (float)(x - factor * normal.x),
-                (float)(y - factor * normal.y)
+                (float)(x - normal.x * factor),
+                (float)(y - normal.y * factor)
         );
     }
 
@@ -518,6 +559,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
 
     /// Поворачивает вектор на 90 градусов против часовой стрелки.
     /// @return Новый перпендикулярный вектор с сохранением длины.
+    @Override
     public Vector2Float perpendicularLeft()
     {
         return new Vector2Float(-y, x);
@@ -525,6 +567,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
 
     /// Поворачивает вектор на 90 градусов по часовой стрелке.
     /// @return Новый перпендикулярный вектор с сохранением длины.
+    @Override
     public Vector2Float perpendicularRight()
     {
         return new Vector2Float(y, -x);
@@ -545,7 +588,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
         );
     }
 
-    /// Вычисляет угол направления вектора относительно положительного направления оси X.
+    /// Вычисляет угол направления вектора относительно положительной оси X.
     /// @return Угол в радианах в диапазоне от -PI до PI.
     public float angle()
     {
@@ -554,7 +597,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
 
     /// Вычисляет незнаковый угол между текущим и другим вектором.
     /// @param other Вектор, относительно которого необходимо вычислить угол.
-    /// @return Угол в радианах от 0 до PI или NaN, если один из векторов нулевой.
+    /// @return Угол в радианах от 0 до PI или NaN для нулевого вектора.
     public float angle(Vector2Float other)
     {
         return Math.abs(signedAngle(other));
@@ -563,7 +606,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     /// Вычисляет знаковый угол поворота от текущего вектора к другому.
     /// Положительный угол соответствует повороту против часовой стрелки.
     /// @param other Вектор, относительно которого необходимо вычислить угол.
-    /// @return Угол в радианах от -PI до PI или NaN, если один из векторов нулевой.
+    /// @return Угол в радианах от -PI до PI или NaN для нулевого вектора.
     public float signedAngle(Vector2Float other)
     {
         if (isZero() || other.isZero())
@@ -571,13 +614,10 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
             return Float.NaN;
         }
 
-        var cross = (double)x * other.y
-                - (double)y * other.x;
-
-        var dot = (double)x * other.x
-                + (double)y * other.y;
-
-        return (float)Math.atan2(cross, dot);
+        return (float)Math.atan2(
+                crossDouble(this, other),
+                dotDouble(this, other)
+        );
     }
 
     // ==================== Interpolation ====================
@@ -597,10 +637,7 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
     /// @param v2 Конечный вектор интерполяции.
     /// @param t Коэффициент интерполяции.
     /// @return Новый вектор, являющийся результатом интерполяции.
-    public static Vector2Float lerp(
-            Vector2Float v1,
-            Vector2Float v2,
-            float t)
+    public static Vector2Float lerp(Vector2Float v1, Vector2Float v2, float t)
     {
         if (t == 0f)
         {
@@ -613,8 +650,8 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
         }
 
         return new Vector2Float(
-                (float)(v1.x + ((double)v2.x - v1.x) * t),
-                (float)(v1.y + ((double)v2.y - v1.y) * t)
+                (float)Math.fma((double)v2.x - v1.x, t, v1.x),
+                (float)Math.fma((double)v2.y - v1.y, t, v1.y)
         );
     }
 
@@ -641,23 +678,24 @@ public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
 
     /// Проверяет, равны ли все компоненты вектора нулю.
     /// @return true, если вектор является нулевым, иначе false.
+    @Override
     public boolean isZero()
     {
         return x == 0f && y == 0f;
     }
 
     /// Проверяет, являются ли все компоненты вектора конечными числами.
-    /// @return true, если компоненты не содержат NaN или бесконечность, иначе false.
+    /// @return true, если компоненты не содержат NaN или бесконечность.
     public boolean isFinite()
     {
         return Float.isFinite(x)
                 && Float.isFinite(y);
     }
 
-    /// Сравнивает соответствующие компоненты двух векторов с заданной абсолютной погрешностью.
+    /// Сравнивает соответствующие компоненты двух векторов с абсолютной погрешностью.
     /// @param other Вектор, с которым необходимо выполнить сравнение.
     /// @param epsilon Максимальная допустимая абсолютная разность компонентов.
-    /// @return true, если разность каждой пары компонентов не превышает допустимую погрешность, иначе false.
+    /// @return true, если разность каждой пары компонентов не превышает погрешность.
     /// @throws IllegalArgumentException Если погрешность отрицательная или не является конечным числом.
     public boolean approximatelyEquals(Vector2Float other, float epsilon)
     {
