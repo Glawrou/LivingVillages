@@ -6,16 +6,18 @@ import java.util.Arrays;
 /// Изменяемая трёхмерная битовая матрица на основе массива long.
 /// Каждая ячейка занимает один бит и хранит значение true или false.
 /// Ячейки располагаются последовательно вдоль осей X, Z и Y.
-/// Высота вычисляется по общему количеству ячеек, ширине и глубине.
+/// Высота хранится отдельно для быстрого доступа.
 /// Поддерживает логические, статистические и геометрические операции,
 /// работу с линиями, плоскостями и прямоугольными областями.
 /// Массовые операции обрабатывают до 64 ячеек одновременно.
 /// Неиспользуемые биты последнего элемента массива обнуляются.
 /// Методы без проверки границ требуют корректных индексов.
 /// Компиляция, проверки IDE и тестирование не проводились.
-public final class Matrix3DBit
+@SuppressWarnings({"unused", "SuspiciousNameCombination", "SpellCheckingInspection"})
+public final class Matrix3DBit implements Matrix3D
 {
     private final int _width;
+    private final int _height;
     private final int _depth;
     private final int _length;
     private final long[] _cells;
@@ -28,6 +30,7 @@ public final class Matrix3DBit
     {
         _length = calculateLength(width, height, depth);
         _width = width;
+        _height = height;
         _depth = depth;
         _cells = new long[calculateWordCount(_length)];
     }
@@ -64,6 +67,7 @@ public final class Matrix3DBit
     {
         _length = calculateLength(width, height, depth);
         _width = width;
+        _height = height;
         _depth = depth;
 
         if (cells.length != calculateWordCount(_length))
@@ -81,6 +85,7 @@ public final class Matrix3DBit
     public Matrix3DBit(Matrix3DBit other)
     {
         _width = other._width;
+        _height = other._height;
         _depth = other._depth;
         _length = other._length;
         _cells = other._cells.clone();
@@ -103,6 +108,7 @@ public final class Matrix3DBit
 
     /// Возвращает ширину матрицы.
     /// @return Количество ячеек по оси X.
+    @Override
     public int width()
     {
         return _width;
@@ -110,13 +116,15 @@ public final class Matrix3DBit
 
     /// Возвращает высоту матрицы.
     /// @return Количество ячеек по оси Y.
+    @Override
     public int height()
     {
-        return _length / layerSize();
+        return _height;
     }
 
     /// Возвращает глубину матрицы.
     /// @return Количество ячеек по оси Z.
+    @Override
     public int depth()
     {
         return _depth;
@@ -124,6 +132,7 @@ public final class Matrix3DBit
 
     /// Возвращает размеры матрицы.
     /// @return Вектор размеров матрицы.
+    @Override
     public Vector3Int size()
     {
         return new Vector3Int(_width, height(), _depth);
@@ -131,6 +140,7 @@ public final class Matrix3DBit
 
     /// Возвращает количество ячеек матрицы.
     /// @return Общее количество битовых ячеек.
+    @Override
     public int length()
     {
         return _length;
@@ -163,6 +173,7 @@ public final class Matrix3DBit
     /// @param y Координата Y.
     /// @param z Координата Z.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(int x, int y, int z)
     {
         checkBounds(x, y, z);
@@ -173,6 +184,7 @@ public final class Matrix3DBit
     /// Преобразует позицию в линейный индекс.
     /// @param position Координаты ячейки.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(Vector3Int position)
     {
         return index(position.x(), position.y(), position.z());
@@ -183,6 +195,7 @@ public final class Matrix3DBit
     /// @param y Координата Y.
     /// @param z Координата Z.
     /// @return Линейный индекс ячейки.
+    @Override
     public int indexUnchecked(int x, int y, int z)
     {
         return (y * _depth + z) * _width + x;
@@ -191,6 +204,7 @@ public final class Matrix3DBit
     /// Возвращает координату X по линейному индексу.
     /// @param index Линейный индекс.
     /// @return Координата X.
+    @Override
     public int x(int index)
     {
         checkIndex(index);
@@ -201,6 +215,7 @@ public final class Matrix3DBit
     /// Возвращает координату Y по линейному индексу.
     /// @param index Линейный индекс.
     /// @return Координата Y.
+    @Override
     public int y(int index)
     {
         checkIndex(index);
@@ -211,6 +226,7 @@ public final class Matrix3DBit
     /// Возвращает координату Z по линейному индексу.
     /// @param index Линейный индекс.
     /// @return Координата Z.
+    @Override
     public int z(int index)
     {
         checkIndex(index);
@@ -221,6 +237,7 @@ public final class Matrix3DBit
     /// Преобразует линейный индекс в координаты.
     /// @param index Линейный индекс.
     /// @return Координаты ячейки.
+    @Override
     public Vector3Int position(int index)
     {
         checkIndex(index);
@@ -683,6 +700,7 @@ public final class Matrix3DBit
     }
 
     /// Обнуляет все ячейки матрицы.
+    @Override
     public void clear()
     {
         Arrays.fill(_cells, 0L);
@@ -823,11 +841,10 @@ public final class Matrix3DBit
     {
         checkZ(z);
 
-        var height = height();
         var layer = layerSize();
         var offset = z * _width;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var start = y * layer + offset;
 
@@ -864,11 +881,10 @@ public final class Matrix3DBit
     {
         checkZ(z);
 
-        var height = height();
         var layer = layerSize();
         var offset = z * _width;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var start = y * layer + offset;
 
@@ -1051,9 +1067,8 @@ public final class Matrix3DBit
     /// @param value Значение заполнения.
     public void fillBorder(boolean value)
     {
-        var height = height();
 
-        if (_width <= 2 || height <= 2 || _depth <= 2)
+        if (_width <= 2 || _height <= 2 || _depth <= 2)
         {
             fill(value);
 
@@ -1065,7 +1080,7 @@ public final class Matrix3DBit
         fillRangeUnchecked(0, layer, value);
         fillRangeUnchecked(_length - layer, _length, value);
 
-        for (var y = 1; y < height - 1; y++)
+        for (var y = 1; y < _height - 1; y++)
         {
             var offset = y * layer;
 
@@ -1254,14 +1269,13 @@ public final class Matrix3DBit
         checkX(x);
         checkZ(z);
 
-        var height = height();
 
-        checkMaskLength(height);
+        checkMaskLength(_height);
 
         return readStridedMask(
                 indexUnchecked(x, 0, z),
                 layerSize(),
-                height
+                _height
         );
     }
 
@@ -1308,14 +1322,13 @@ public final class Matrix3DBit
         checkX(x);
         checkZ(z);
 
-        var height = height();
 
-        checkMaskLength(height);
+        checkMaskLength(_height);
 
         writeStridedMask(
                 indexUnchecked(x, 0, z),
                 layerSize(),
-                height,
+                _height,
                 mask
         );
     }
@@ -1366,16 +1379,15 @@ public final class Matrix3DBit
         checkX(x);
         checkZ(z);
 
-        var height = height();
 
-        checkLineLength(values.length, height);
+        checkLineLength(values.length, _height);
 
         writeLine(
                 indexUnchecked(x, 0, z),
                 layerSize(),
                 values,
                 0,
-                height
+                _height
         );
     }
 
@@ -1551,16 +1563,15 @@ public final class Matrix3DBit
         checkX(x);
         checkZ(z);
 
-        var height = height();
 
-        checkArrayRange(source.length, offset, height);
+        checkArrayRange(source.length, offset, _height);
 
         writeLine(
                 indexUnchecked(x, 0, z),
                 layerSize(),
                 source,
                 offset,
-                height
+                _height
         );
     }
 
@@ -1594,11 +1605,10 @@ public final class Matrix3DBit
     {
         checkZ(z);
 
-        var height = height();
         var layer = layerSize();
-        var result = new Matrix2DBit(_width, height);
+        var result = new Matrix2DBit(_width, _height);
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var source = y * layer + z * _width;
             var target = y * _width;
@@ -1627,8 +1637,7 @@ public final class Matrix3DBit
     {
         checkY(y);
 
-        var newHeight = _depth;
-        var result = new Matrix2DBit(_width, newHeight);
+        var result = new Matrix2DBit(_width, _depth);
         var layer = layerSize();
         var offset = y * layer;
 
@@ -1656,8 +1665,7 @@ public final class Matrix3DBit
         checkX(x);
 
         var newWidth = height();
-        var newHeight = _depth;
-        var result = new Matrix2DBit(newWidth, newHeight);
+        var result = new Matrix2DBit(newWidth, _depth);
         var layer = layerSize();
 
         for (var z = 0; z < _depth; z++)
@@ -1692,13 +1700,12 @@ public final class Matrix3DBit
     {
         checkZ(z);
 
-        var height = height();
 
-        checkPlaneSize(source, _width, height);
+        checkPlaneSize(source, _width, _height);
 
         var layer = layerSize();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var target = y * layer + z * _width;
             var offset = y * _width;
@@ -1749,9 +1756,8 @@ public final class Matrix3DBit
     {
         checkX(x);
 
-        var height = height();
 
-        checkPlaneSize(source, height, _depth);
+        checkPlaneSize(source, _height, _depth);
 
         var layer = layerSize();
 
@@ -1759,15 +1765,15 @@ public final class Matrix3DBit
         {
             var target = z * _width + x;
 
-            for (var y = 0; y < height;)
+            for (var y = 0; y < _height;)
             {
-                var count = Math.min(64, height - y);
+                var count = Math.min(64, _height - y);
 
                 writeStridedMask(
                         target + y * layer,
                         layer,
                         count,
-                        source.getBits(z * height + y, count)
+                        source.getBits(z * _height + y, count)
                 );
 
                 y += count;
@@ -1788,10 +1794,9 @@ public final class Matrix3DBit
             return;
         }
 
-        var height = height();
         var layer = layerSize();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * layer;
 
@@ -2272,11 +2277,10 @@ public final class Matrix3DBit
     {
         checkZ(z);
 
-        var height = height();
         var layer = layerSize();
         var result = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var start = y * layer + z * _width;
 
@@ -2739,15 +2743,14 @@ public final class Matrix3DBit
     /// Отражает матрицу вдоль оси Y.
     public void flipY()
     {
-        var height = height();
         var layer = layerSize();
-        var half = height >>> 1;
+        var half = _height >>> 1;
 
         for (var y = 0; y < half; y++)
         {
             swapRangesUnchecked(
                     y * layer,
-                    (height - 1 - y) * layer,
+                    (_height - 1 - y) * layer,
                     layer
             );
         }
@@ -2756,11 +2759,10 @@ public final class Matrix3DBit
     /// Отражает матрицу вдоль оси Z.
     public void flipZ()
     {
-        var height = height();
         var layer = layerSize();
         var half = _depth >>> 1;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * layer;
 
@@ -2823,9 +2825,8 @@ public final class Matrix3DBit
     {
         checkEqualAxes(_width, _depth);
 
-        var height = height();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -2979,14 +2980,13 @@ public final class Matrix3DBit
     /// Поворачивает матрицу на 180 градусов вокруг оси Z.
     public void rotateZ180()
     {
-        var height = height();
         var layer = layerSize();
-        var half = height >>> 1;
+        var half = _height >>> 1;
 
         for (var y = 0; y < half; y++)
         {
             var first = y * layer;
-            var second = (height - 1 - y) * layer;
+            var second = (_height - 1 - y) * layer;
 
             for (var z = 0; z < _depth; z++)
             {
@@ -3000,7 +3000,7 @@ public final class Matrix3DBit
             }
         }
 
-        if ((height & 1) != 0)
+        if ((_height & 1) != 0)
         {
             var offset = half * layer;
 
@@ -3031,17 +3031,16 @@ public final class Matrix3DBit
             int x, int y, int z,
             boolean defaultValue)
     {
-        var height = height();
 
         var result = new Matrix3DBit(
                 _width,
-                height,
+                _height,
                 _depth,
                 defaultValue
         );
 
         if (x <= -_width || x >= _width
-                || y <= -height || y >= height
+                || y <= -_height || y >= _height
                 || z <= -_depth || z >= _depth)
         {
             return result;
@@ -3056,7 +3055,7 @@ public final class Matrix3DBit
                 Math.max(0, y),
                 Math.max(0, z),
                 _width - Math.abs(x),
-                height - Math.abs(y),
+                _height - Math.abs(y),
                 _depth - Math.abs(z)
         );
 
@@ -3982,10 +3981,9 @@ public final class Matrix3DBit
     /// @return Независимый трёхмерный массив boolean.
     public boolean[][][] toArray3D()
     {
-        var height = height();
-        var result = new boolean[height][_depth][_width];
+        var result = new boolean[_height][_depth][_width];
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -4075,17 +4073,19 @@ public final class Matrix3DBit
     /// @param y Координата Y.
     /// @param z Координата Z.
     /// @return true, если координаты допустимы.
+    @Override
     public boolean contains(int x, int y, int z)
     {
         return (x | y | z) >= 0
                 && x < _width
                 && z < _depth
-                && (long)y * layerSize() < _length;
+                && y < _height;
     }
 
     /// Проверяет принадлежность позиции матрице.
     /// @param position Координаты ячейки.
     /// @return true, если позиция допустима.
+    @Override
     public boolean contains(Vector3Int position)
     {
         return contains(position.x(), position.y(), position.z());
@@ -4094,6 +4094,7 @@ public final class Matrix3DBit
     /// Проверяет допустимость линейного индекса.
     /// @param index Линейный индекс.
     /// @return true, если индекс допустим.
+    @Override
     public boolean contains(int index)
     {
         return index >= 0 && index < _length;
@@ -4139,16 +4140,16 @@ public final class Matrix3DBit
     /// @param y Координата Y.
     /// @param z Координата Z.
     /// @return true, если ячейка находится на поверхности.
+    @Override
     public boolean isBorder(int x, int y, int z)
     {
-        var height = height();
 
         return (x | y | z) >= 0
                 && x < _width
-                && y < height
+                && y < _height
                 && z < _depth
                 && (x == 0 || x == _width - 1
-                || y == 0 || y == height - 1
+                || y == 0 || y == _height - 1
                 || z == 0 || z == _depth - 1);
     }
 
@@ -4165,6 +4166,7 @@ public final class Matrix3DBit
     /// @param y Координата Y.
     /// @param z Координата Z.
     /// @return true, если ячейка находится на ребре или в углу.
+    @Override
     public boolean isEdge(int x, int y, int z)
     {
         if (!contains(x, y, z))
@@ -4193,6 +4195,7 @@ public final class Matrix3DBit
     /// @param y Координата Y.
     /// @param z Координата Z.
     /// @return true, если ячейка находится в углу.
+    @Override
     public boolean isCorner(int x, int y, int z)
     {
         return (x == 0 || x == _width - 1)
@@ -4220,6 +4223,7 @@ public final class Matrix3DBit
 
     /// Проверяет равенство размеров всех осей.
     /// @return true, если матрица кубическая.
+    @Override
     public boolean isCube()
     {
         return _width == _depth && _width == height();
@@ -4237,6 +4241,7 @@ public final class Matrix3DBit
 
     /// Проверяет отсутствие установленных битов.
     /// @return true, если все ячейки равны false.
+    @Override
     public boolean isZero()
     {
         for (var word : _cells)
@@ -4423,15 +4428,14 @@ public final class Matrix3DBit
     /// @return true, если противоположные слои совпадают.
     public boolean isSymmetricY()
     {
-        var height = height();
         var layer = layerSize();
-        var half = height >>> 1;
+        var half = _height >>> 1;
 
         for (var y = 0; y < half; y++)
         {
-            if (!rangesEqualUnchecked(
+            if (rangesDifferentUnchecked(
                     y * layer,
-                    (height - 1 - y) * layer,
+                    (_height - 1 - y) * layer,
                     layer))
             {
                 return false;
@@ -4445,17 +4449,16 @@ public final class Matrix3DBit
     /// @return true, если противоположные ячейки совпадают.
     public boolean isSymmetricZ()
     {
-        var height = height();
         var layer = layerSize();
         var half = _depth >>> 1;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * layer;
 
             for (var z = 0; z < half; z++)
             {
-                if (!rangesEqualUnchecked(
+                if (rangesDifferentUnchecked(
                         offset + z * _width,
                         offset + (_depth - 1 - z) * _width,
                         _width))
@@ -4511,9 +4514,8 @@ public final class Matrix3DBit
             return false;
         }
 
-        var height = height();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -4544,7 +4546,7 @@ public final class Matrix3DBit
         {
             for (var z = y + 1; z < _depth; z++)
             {
-                if (!rangesEqualUnchecked(
+                if (rangesDifferentUnchecked(
                         indexUnchecked(0, y, z),
                         indexUnchecked(0, z, y),
                         _width))
@@ -4603,18 +4605,17 @@ public final class Matrix3DBit
             int axisZ,
             int flips)
     {
-        var height = height();
 
         var newWidth = selectAxis(
-                axisX, _width, height, _depth
+                axisX, _width, _height, _depth
         );
 
         var newHeight = selectAxis(
-                axisY, _width, height, _depth
+                axisY, _width, _height, _depth
         );
 
         var newDepth = selectAxis(
-                axisZ, _width, height, _depth
+                axisZ, _width, _height, _depth
         );
 
         var result = new Matrix3DBit(
@@ -5636,15 +5637,15 @@ public final class Matrix3DBit
     /// @param first Начальный индекс первого диапазона.
     /// @param second Начальный индекс второго диапазона.
     /// @param count Количество сравниваемых битов.
-    /// @return true, если диапазоны совпадают.
-    private boolean rangesEqualUnchecked(
+    /// @return true, если диапазоны различаются.
+    private boolean rangesDifferentUnchecked(
             int first,
             int second,
             int count)
     {
         if (first == second)
         {
-            return true;
+            return false;
         }
 
         for (var offset = 0; offset < count;)
@@ -5654,13 +5655,13 @@ public final class Matrix3DBit
             if (readBitsUnchecked(first + offset, bits)
                     != readBitsUnchecked(second + offset, bits))
             {
-                return false;
+                return true;
             }
 
             offset += bits;
         }
 
-        return true;
+        return false;
     }
 
     /// Проверяет симметрию последовательного диапазона.
@@ -6040,18 +6041,17 @@ public final class Matrix3DBit
     @Override
     public String toString()
     {
-        var height = height();
         var builder = new StringBuilder();
 
         builder.append("Matrix3DBit[")
                 .append(_width)
                 .append('x')
-                .append(height)
+                .append(_height)
                 .append('x')
                 .append(_depth)
                 .append(']');
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             builder.append('\n')
                     .append("Y = ")

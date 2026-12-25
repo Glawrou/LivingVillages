@@ -9,7 +9,8 @@ import java.util.Arrays;
 /// Поддерживает арифметические, статистические и геометрические
 /// операции, нормализацию, интерполяцию и работу с областями.
 /// Использует числа с плавающей точкой двойной точности.
-public final class Matrix2DDouble
+@SuppressWarnings({"unused", "SuspiciousNameCombination", "SpellCheckingInspection"})
+public final class Matrix2DDouble implements Matrix2D
 {
     private final int _width;
     private final double[] _cells;
@@ -77,6 +78,7 @@ public final class Matrix2DDouble
 
     /// Возвращает ширину матрицы.
     /// @return Количество ячеек по оси X.
+    @Override
     public int width()
     {
         return _width;
@@ -84,6 +86,7 @@ public final class Matrix2DDouble
 
     /// Возвращает высоту матрицы.
     /// @return Количество ячеек по оси Y.
+    @Override
     public int height()
     {
         return _cells.length / _width;
@@ -91,6 +94,7 @@ public final class Matrix2DDouble
 
     /// Возвращает размеры матрицы.
     /// @return Вектор размеров матрицы.
+    @Override
     public Vector2Int size()
     {
         return new Vector2Int(_width, height());
@@ -98,6 +102,7 @@ public final class Matrix2DDouble
 
     /// Возвращает количество ячеек матрицы.
     /// @return Общее количество ячеек.
+    @Override
     public int length()
     {
         return _cells.length;
@@ -107,6 +112,7 @@ public final class Matrix2DDouble
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(int x, int y)
     {
         checkBounds(x, y);
@@ -117,6 +123,7 @@ public final class Matrix2DDouble
     /// Преобразует позицию в линейный индекс.
     /// @param position Координаты ячейки.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(Vector2Int position)
     {
         return index(position.x(), position.y());
@@ -127,6 +134,7 @@ public final class Matrix2DDouble
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return Линейный индекс ячейки.
+    @Override
     public int indexUnchecked(int x, int y)
     {
         return y * _width + x;
@@ -135,6 +143,7 @@ public final class Matrix2DDouble
     /// Возвращает координату X по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси X.
+    @Override
     public int x(int index)
     {
         checkIndex(index);
@@ -145,6 +154,7 @@ public final class Matrix2DDouble
     /// Возвращает координату Y по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси Y.
+    @Override
     public int y(int index)
     {
         checkIndex(index);
@@ -155,6 +165,7 @@ public final class Matrix2DDouble
     /// Преобразует линейный индекс в координаты.
     /// @param index Линейный индекс ячейки.
     /// @return Вектор координат ячейки.
+    @Override
     public Vector2Int position(int index)
     {
         checkIndex(index);
@@ -359,6 +370,7 @@ public final class Matrix2DDouble
     }
 
     /// Обнуляет все ячейки матрицы.
+    @Override
     public void clear()
     {
         Arrays.fill(_cells, 0.0);
@@ -708,11 +720,9 @@ public final class Matrix2DDouble
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] += cells[i];
+            _cells[i] += other._cells[i];
         }
     }
 
@@ -732,11 +742,9 @@ public final class Matrix2DDouble
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] -= cells[i];
+            _cells[i] -= other._cells[i];
         }
     }
 
@@ -761,11 +769,9 @@ public final class Matrix2DDouble
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] *= cells[i];
+            _cells[i] *= other._cells[i];
         }
     }
 
@@ -798,11 +804,9 @@ public final class Matrix2DDouble
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] /= cells[i];
+            _cells[i] /= other._cells[i];
         }
     }
 
@@ -820,9 +824,6 @@ public final class Matrix2DDouble
         var height = height();
         var targetWidth = other._width;
         var result = new Matrix2DDouble(targetWidth, height);
-        var target = result._cells;
-        var right = other._cells;
-
         for (var y = 0; y < height; y++)
         {
             var sourceOffset = y * _width;
@@ -835,10 +836,10 @@ public final class Matrix2DDouble
 
                 for (var x = 0; x < targetWidth; x++)
                 {
-                    target[targetOffset + x] = Math.fma(
+                    result._cells[targetOffset + x] = Math.fma(
                             value,
-                            right[rightOffset + x],
-                            target[targetOffset + x]
+                            other._cells[rightOffset + x],
+                            result._cells[targetOffset + x]
                     );
                 }
             }
@@ -989,9 +990,14 @@ public final class Matrix2DDouble
     {
         checkRange(min, max);
 
+        if (min == 0.0 && max == 0.0 && Double.compare(min, max) > 0)
+        {
+            max = min;
+        }
+
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.max(min, Math.min(max, _cells[i]));
+            _cells[i] = Math.clamp(_cells[i], min, max);
         }
     }
 
@@ -1012,11 +1018,9 @@ public final class Matrix2DDouble
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.min(_cells[i], cells[i]);
+            _cells[i] = Math.min(_cells[i], other._cells[i]);
         }
     }
 
@@ -1031,11 +1035,9 @@ public final class Matrix2DDouble
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.max(_cells[i], cells[i]);
+            _cells[i] = Math.max(_cells[i], other._cells[i]);
         }
     }
 
@@ -1059,11 +1061,9 @@ public final class Matrix2DDouble
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = lerpValue(_cells[i], cells[i], t);
+            _cells[i] = lerpValue(_cells[i], other._cells[i], t);
         }
     }
 
@@ -1115,8 +1115,8 @@ public final class Matrix2DDouble
         var height = height();
 
         return sampleBilinearUnchecked(
-                Math.max(0.0, Math.min(_width - 1.0, x)),
-                Math.max(0.0, Math.min(height - 1.0, y)),
+                Math.clamp(x, 0.0, _width - 1.0),
+                Math.clamp(y, 0.0, height - 1.0),
                 height
         );
     }
@@ -1531,12 +1531,11 @@ public final class Matrix2DDouble
     {
         checkSize(other);
 
-        var cells = other._cells;
         var result = 0.0;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            result = Math.fma(_cells[i], cells[i], result);
+            result = Math.fma(_cells[i], other._cells[i], result);
         }
 
         return result;
@@ -1560,14 +1559,13 @@ public final class Matrix2DDouble
     {
         checkSize(other);
 
-        var cells = other._cells;
         var scale = 0.0;
         var squared = 1.0;
         var infinite = false;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            var difference = Math.abs(_cells[i] - cells[i]);
+            var difference = Math.abs(_cells[i] - other._cells[i]);
 
             if (Double.isNaN(difference))
             {
@@ -1884,15 +1882,13 @@ public final class Matrix2DDouble
     {
         var height = height();
         var result = new Matrix2DDouble(height, _width);
-        var target = result._cells;
-
         for (var y = 0; y < height; y++)
         {
             var offset = y * _width;
 
             for (var x = 0; x < _width; x++)
             {
-                target[x * height + y] = _cells[offset + x];
+                result._cells[x * height + y] = _cells[offset + x];
             }
         }
 
@@ -1925,8 +1921,6 @@ public final class Matrix2DDouble
     {
         var height = height();
         var result = new Matrix2DDouble(height, _width);
-        var target = result._cells;
-
         for (var y = 0; y < height; y++)
         {
             var offset = y * _width;
@@ -1934,7 +1928,7 @@ public final class Matrix2DDouble
 
             for (var x = 0; x < _width; x++)
             {
-                target[x * height + targetX] = _cells[offset + x];
+                result._cells[x * height + targetX] = _cells[offset + x];
             }
         }
 
@@ -1948,15 +1942,13 @@ public final class Matrix2DDouble
     {
         var height = height();
         var result = new Matrix2DDouble(height, _width);
-        var target = result._cells;
-
         for (var y = 0; y < height; y++)
         {
             var offset = y * _width;
 
             for (var x = 0; x < _width; x++)
             {
-                target[(_width - 1 - x) * height + y] =
+                result._cells[(_width - 1 - x) * height + y] =
                         _cells[offset + x];
             }
         }
@@ -2245,7 +2237,6 @@ public final class Matrix2DDouble
             xWeights[x] = sourceX - xIndices[x];
         }
 
-        var target = result._cells;
         var targetIndex = 0;
 
         for (var y = 0; y < height; y++)
@@ -2282,7 +2273,7 @@ public final class Matrix2DDouble
                         tx
                 );
 
-                target[targetIndex++] = lerpValue(first, second, ty);
+                result._cells[targetIndex++] = lerpValue(first, second, ty);
             }
         }
 
@@ -2515,6 +2506,7 @@ public final class Matrix2DDouble
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если координаты допустимы.
+    @Override
     public boolean contains(int x, int y)
     {
         return (x | y) >= 0
@@ -2525,6 +2517,7 @@ public final class Matrix2DDouble
     /// Проверяет принадлежность позиции матрице.
     /// @param position Координаты ячейки.
     /// @return true, если позиция допустима.
+    @Override
     public boolean contains(Vector2Int position)
     {
         return contains(position.x(), position.y());
@@ -2533,6 +2526,7 @@ public final class Matrix2DDouble
     /// Проверяет допустимость линейного индекса.
     /// @param index Линейный индекс ячейки.
     /// @return true, если индекс допустим.
+    @Override
     public boolean contains(int index)
     {
         return index >= 0 && index < _cells.length;
@@ -2559,6 +2553,7 @@ public final class Matrix2DDouble
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если ячейка находится на границе.
+    @Override
     public boolean isBorder(int x, int y)
     {
         var height = height();
@@ -2574,6 +2569,7 @@ public final class Matrix2DDouble
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если ячейка находится в углу.
+    @Override
     public boolean isCorner(int x, int y)
     {
         return (x == 0 || x == _width - 1)
@@ -2582,6 +2578,7 @@ public final class Matrix2DDouble
 
     /// Проверяет равенство ширины и высоты.
     /// @return true, если матрица квадратная.
+    @Override
     public boolean isSquare()
     {
         return (long)_width * _width == _cells.length;
@@ -2599,6 +2596,7 @@ public final class Matrix2DDouble
     /// Проверяет равенство всех ячеек нулю.
     /// Положительный и отрицательный нули считаются равными.
     /// @return true, если матрица нулевая.
+    @Override
     public boolean isZero()
     {
         for (var value : _cells)
@@ -2718,7 +2716,7 @@ public final class Matrix2DDouble
 
             for (var x = y; x < _width; x++)
             {
-                if (!approximatelyEqual(
+                if (approximatelyDifferent(
                         _cells[offset + x],
                         _cells[x * _width + y],
                         epsilon))
@@ -2732,7 +2730,7 @@ public final class Matrix2DDouble
     }
 
     /// Проверяет принадлежность матрицы к диагональным.
-    /// @return true, если все внедиагональные значения равны нулю.
+    /// @return true, если все значения вне главной диагонали равны нулю.
     public boolean isDiagonal()
     {
         return isDiagonal(0.0);
@@ -2740,7 +2738,7 @@ public final class Matrix2DDouble
 
     /// Проверяет принадлежность матрицы к диагональным.
     /// @param epsilon Допустимая абсолютная погрешность.
-    /// @return true, если внедиагональные значения близки к нулю.
+    /// @return true, если значения вне главной диагонали близки к нулю.
     public boolean isDiagonal(double epsilon)
     {
         checkEpsilon(epsilon);
@@ -2793,7 +2791,7 @@ public final class Matrix2DDouble
             {
                 var expected = x == y ? 1.0 : 0.0;
 
-                if (!approximatelyEqual(
+                if (approximatelyDifferent(
                         _cells[offset + x],
                         expected,
                         epsilon))
@@ -2822,11 +2820,9 @@ public final class Matrix2DDouble
             return false;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            if (!approximatelyEqual(_cells[i], cells[i], epsilon))
+            if (approximatelyDifferent(_cells[i], other._cells[i], epsilon))
             {
                 return false;
             }
@@ -2881,17 +2877,17 @@ public final class Matrix2DDouble
     /// @param first Первое значение.
     /// @param second Второе значение.
     /// @param epsilon Допустимая погрешность.
-    /// @return true, если значения совпадают.
-    private static boolean approximatelyEqual(
+    /// @return true, если значения различаются с учётом погрешности.
+    private static boolean approximatelyDifferent(
             double first,
             double second,
             double epsilon)
     {
-        return first == second
-                || Math.abs(first - second) <= epsilon;
+        return first != second
+                && !(Math.abs(first - second) <= epsilon);
     }
 
-    /// Обменивает два неперекрывающихся диапазона массива.
+    /// Обменивает два диапазона массива без пересечения.
     /// @param first Начальный индекс первого диапазона.
     /// @param second Начальный индекс второго диапазона.
     /// @param length Количество обмениваемых ячеек.

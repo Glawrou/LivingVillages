@@ -8,10 +8,12 @@ import java.util.Arrays;
 /// операции, нормализацию, трилинейную интерполяцию,
 /// работу с линиями, плоскостями и объёмными областями.
 /// Использует числа с плавающей точкой двойной точности.
-public final class Matrix3DDouble
+@SuppressWarnings({"unused", "SuspiciousNameCombination", "SpellCheckingInspection"})
+public final class Matrix3DDouble implements Matrix3D
 {
     private final int _width;
     private final int _height;
+    private final int _depth;
     private final double[] _cells;
 
     /// Создаёт матрицу с нулевыми значениями.
@@ -23,6 +25,7 @@ public final class Matrix3DDouble
         _cells = new double[calculateLength(width, height, depth)];
         _width = width;
         _height = height;
+        _depth = depth;
     }
 
     /// Создаёт матрицу с заданным начальным значением.
@@ -54,6 +57,7 @@ public final class Matrix3DDouble
 
         _width = width;
         _height = height;
+        _depth = depth;
         _cells = cells.clone();
     }
 
@@ -63,6 +67,7 @@ public final class Matrix3DDouble
     {
         _width = other._width;
         _height = other._height;
+        _depth = other._depth;
         _cells = other._cells.clone();
     }
 
@@ -83,6 +88,7 @@ public final class Matrix3DDouble
 
     /// Возвращает ширину матрицы.
     /// @return Количество ячеек по оси X.
+    @Override
     public int width()
     {
         return _width;
@@ -90,6 +96,7 @@ public final class Matrix3DDouble
 
     /// Возвращает высоту матрицы.
     /// @return Количество ячеек по оси Y.
+    @Override
     public int height()
     {
         return _height;
@@ -97,13 +104,15 @@ public final class Matrix3DDouble
 
     /// Возвращает глубину матрицы.
     /// @return Количество ячеек по оси Z.
+    @Override
     public int depth()
     {
-        return _cells.length / planeSize();
+        return _depth;
     }
 
     /// Возвращает размеры матрицы.
     /// @return Вектор размеров матрицы.
+    @Override
     public Vector3Int size()
     {
         return new Vector3Int(_width, _height, depth());
@@ -111,6 +120,7 @@ public final class Matrix3DDouble
 
     /// Возвращает количество ячеек матрицы.
     /// @return Общее количество ячеек.
+    @Override
     public int length()
     {
         return _cells.length;
@@ -128,6 +138,7 @@ public final class Matrix3DDouble
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(int x, int y, int z)
     {
         checkBounds(x, y, z);
@@ -138,6 +149,7 @@ public final class Matrix3DDouble
     /// Преобразует позицию в линейный индекс.
     /// @param position Координаты ячейки.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(Vector3Int position)
     {
         return index(position.x(), position.y(), position.z());
@@ -149,6 +161,7 @@ public final class Matrix3DDouble
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return Линейный индекс ячейки.
+    @Override
     public int indexUnchecked(int x, int y, int z)
     {
         return (z * _height + y) * _width + x;
@@ -157,6 +170,7 @@ public final class Matrix3DDouble
     /// Возвращает координату X по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси X.
+    @Override
     public int x(int index)
     {
         checkIndex(index);
@@ -167,6 +181,7 @@ public final class Matrix3DDouble
     /// Возвращает координату Y по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси Y.
+    @Override
     public int y(int index)
     {
         checkIndex(index);
@@ -177,6 +192,7 @@ public final class Matrix3DDouble
     /// Возвращает координату Z по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси Z.
+    @Override
     public int z(int index)
     {
         checkIndex(index);
@@ -187,6 +203,7 @@ public final class Matrix3DDouble
     /// Преобразует линейный индекс в координаты.
     /// @param index Линейный индекс ячейки.
     /// @return Вектор координат ячейки.
+    @Override
     public Vector3Int position(int index)
     {
         checkIndex(index);
@@ -417,6 +434,7 @@ public final class Matrix3DDouble
     }
 
     /// Обнуляет все ячейки матрицы.
+    @Override
     public void clear()
     {
         Arrays.fill(_cells, 0.0);
@@ -1117,11 +1135,9 @@ public final class Matrix3DDouble
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] += cells[i];
+            _cells[i] += other._cells[i];
         }
     }
 
@@ -1141,11 +1157,9 @@ public final class Matrix3DDouble
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] -= cells[i];
+            _cells[i] -= other._cells[i];
         }
     }
 
@@ -1170,11 +1184,9 @@ public final class Matrix3DDouble
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] *= cells[i];
+            _cells[i] *= other._cells[i];
         }
     }
 
@@ -1207,11 +1219,9 @@ public final class Matrix3DDouble
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] /= cells[i];
+            _cells[i] /= other._cells[i];
         }
     }
 
@@ -1357,9 +1367,14 @@ public final class Matrix3DDouble
     {
         checkRange(min, max);
 
+        if (min == 0.0 && max == 0.0 && Double.compare(min, max) > 0)
+        {
+            max = min;
+        }
+
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.max(min, Math.min(max, _cells[i]));
+            _cells[i] = Math.clamp(_cells[i], min, max);
         }
     }
 
@@ -1380,11 +1395,9 @@ public final class Matrix3DDouble
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.min(_cells[i], cells[i]);
+            _cells[i] = Math.min(_cells[i], other._cells[i]);
         }
     }
 
@@ -1399,11 +1412,9 @@ public final class Matrix3DDouble
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.max(_cells[i], cells[i]);
+            _cells[i] = Math.max(_cells[i], other._cells[i]);
         }
     }
 
@@ -1427,11 +1438,9 @@ public final class Matrix3DDouble
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = lerpValue(_cells[i], cells[i], t);
+            _cells[i] = lerpValue(_cells[i], other._cells[i], t);
         }
     }
 
@@ -1486,9 +1495,9 @@ public final class Matrix3DDouble
         var depth = depth();
 
         return sampleTrilinearUnchecked(
-                Math.max(0.0, Math.min(_width - 1.0, x)),
-                Math.max(0.0, Math.min(_height - 1.0, y)),
-                Math.max(0.0, Math.min(depth - 1.0, z)),
+                Math.clamp(x, 0.0, _width - 1.0),
+                Math.clamp(y, 0.0, _height - 1.0),
+                Math.clamp(z, 0.0, depth - 1.0),
                 depth
         );
     }
@@ -1927,12 +1936,11 @@ public final class Matrix3DDouble
     {
         checkSize(other);
 
-        var cells = other._cells;
         var result = 0.0;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            result = Math.fma(_cells[i], cells[i], result);
+            result = Math.fma(_cells[i], other._cells[i], result);
         }
 
         return result;
@@ -1956,14 +1964,13 @@ public final class Matrix3DDouble
     {
         checkSize(other);
 
-        var cells = other._cells;
         var scale = 0.0;
         var squared = 1.0;
         var infinite = false;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            var difference = Math.abs(_cells[i] - cells[i]);
+            var difference = Math.abs(_cells[i] - other._cells[i]);
 
             if (Double.isNaN(difference))
             {
@@ -2284,7 +2291,6 @@ public final class Matrix3DDouble
     {
         var depth = depth();
         var result = new Matrix3DDouble(_height, _width, depth);
-        var target = result._cells;
         var plane = planeSize();
 
         for (var offset = 0; offset < _cells.length; offset += plane)
@@ -2295,7 +2301,7 @@ public final class Matrix3DDouble
 
                 for (var x = 0; x < _width; x++)
                 {
-                    target[offset + x * _height + y] =
+                    result._cells[offset + x * _height + y] =
                             _cells[row + x];
                 }
             }
@@ -2310,7 +2316,6 @@ public final class Matrix3DDouble
     {
         var depth = depth();
         var result = new Matrix3DDouble(depth, _height, _width);
-        var target = result._cells;
         var sourceIndex = 0;
 
         for (var z = 0; z < depth; z++)
@@ -2319,7 +2324,7 @@ public final class Matrix3DDouble
             {
                 for (var x = 0; x < _width; x++)
                 {
-                    target[(x * _height + y) * depth + z] =
+                    result._cells[(x * _height + y) * depth + z] =
                             _cells[sourceIndex++];
                 }
             }
@@ -2334,7 +2339,6 @@ public final class Matrix3DDouble
     {
         var depth = depth();
         var result = new Matrix3DDouble(_width, depth, _height);
-        var target = result._cells;
         var sourceOffset = 0;
 
         for (var z = 0; z < depth; z++)
@@ -2344,7 +2348,7 @@ public final class Matrix3DDouble
                 System.arraycopy(
                         _cells,
                         sourceOffset,
-                        target,
+                        result._cells,
                         (y * depth + z) * _width,
                         _width
                 );
@@ -2892,7 +2896,6 @@ public final class Matrix3DDouble
                 ? (sourceDepth - 1.0) * 0.5
                 : 0.0;
 
-        var target = result._cells;
         var targetIndex = 0;
 
         for (var z = 0; z < depth; z++)
@@ -2955,7 +2958,7 @@ public final class Matrix3DDouble
                             tx
                     );
 
-                    target[targetIndex++] = lerpValue(
+                    result._cells[targetIndex++] = lerpValue(
                             lerpValue(c00, c10, ty),
                             lerpValue(c01, c11, ty),
                             tz
@@ -3246,17 +3249,19 @@ public final class Matrix3DDouble
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если координаты допустимы.
+    @Override
     public boolean contains(int x, int y, int z)
     {
         return (x | y | z) >= 0
                 && x < _width
                 && y < _height
-                && (long)z * planeSize() < _cells.length;
+                && z < _depth;
     }
 
     /// Проверяет принадлежность позиции матрице.
     /// @param position Координаты ячейки.
     /// @return true, если позиция допустима.
+    @Override
     public boolean contains(Vector3Int position)
     {
         return contains(position.x(), position.y(), position.z());
@@ -3265,6 +3270,7 @@ public final class Matrix3DDouble
     /// Проверяет допустимость линейного индекса.
     /// @param index Линейный индекс ячейки.
     /// @return true, если индекс допустим.
+    @Override
     public boolean contains(int index)
     {
         return index >= 0 && index < _cells.length;
@@ -3296,6 +3302,7 @@ public final class Matrix3DDouble
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если ячейка находится на внешней границе.
+    @Override
     public boolean isBorder(int x, int y, int z)
     {
         var depth = depth();
@@ -3315,6 +3322,7 @@ public final class Matrix3DDouble
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если ячейка находится на ребре.
+    @Override
     public boolean isEdge(int x, int y, int z)
     {
         var depth = depth();
@@ -3341,6 +3349,7 @@ public final class Matrix3DDouble
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если ячейка находится в углу.
+    @Override
     public boolean isCorner(int x, int y, int z)
     {
         return (x == 0 || x == _width - 1)
@@ -3350,6 +3359,7 @@ public final class Matrix3DDouble
 
     /// Проверяет равенство размеров по всем осям.
     /// @return true, если матрица имеет форму куба.
+    @Override
     public boolean isCube()
     {
         return _width == _height
@@ -3369,6 +3379,7 @@ public final class Matrix3DDouble
     /// Проверяет равенство всех ячеек нулю.
     /// Положительный и отрицательный нули считаются равными.
     /// @return true, если матрица нулевая.
+    @Override
     public boolean isZero()
     {
         for (var value : _cells)
@@ -3483,7 +3494,7 @@ public final class Matrix3DDouble
         {
             for (var x = 0; x < half; x++)
             {
-                if (!approximatelyEqual(
+                if (approximatelyDifferent(
                         _cells[offset + x],
                         _cells[offset + _width - 1 - x],
                         epsilon))
@@ -3520,7 +3531,7 @@ public final class Matrix3DDouble
                 var first = offset + y * _width;
                 var second = offset + (_height - 1 - y) * _width;
 
-                if (!approximatelyEqualRanges(
+                if (approximatelyDifferentRanges(
                         first, second, _width, epsilon))
                 {
                     return false;
@@ -3551,7 +3562,7 @@ public final class Matrix3DDouble
 
         for (var z = 0; z < half; z++)
         {
-            if (!approximatelyEqualRanges(
+            if (approximatelyDifferentRanges(
                     z * plane,
                     (depth - 1 - z) * plane,
                     plane,
@@ -3617,11 +3628,9 @@ public final class Matrix3DDouble
             return false;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            if (!approximatelyEqual(_cells[i], cells[i], epsilon))
+            if (approximatelyDifferent(_cells[i], other._cells[i], epsilon))
             {
                 return false;
             }
@@ -3709,14 +3718,14 @@ public final class Matrix3DDouble
     /// @param first Первое значение.
     /// @param second Второе значение.
     /// @param epsilon Допустимая погрешность.
-    /// @return true, если значения совпадают.
-    private static boolean approximatelyEqual(
+    /// @return true, если значения различаются.
+    private static boolean approximatelyDifferent(
             double first,
             double second,
             double epsilon)
     {
-        return first == second
-                || Math.abs(first - second) <= epsilon;
+        return first != second
+                && !(Math.abs(first - second) <= epsilon);
     }
 
     /// Сравнивает два диапазона массива с абсолютной погрешностью.
@@ -3724,8 +3733,8 @@ public final class Matrix3DDouble
     /// @param second Начальный индекс второго диапазона.
     /// @param length Количество сравниваемых ячеек.
     /// @param epsilon Допустимая погрешность.
-    /// @return true, если соответствующие значения совпадают.
-    private boolean approximatelyEqualRanges(
+    /// @return true, если соответствующие значения различаются.
+    private boolean approximatelyDifferentRanges(
             int first,
             int second,
             int length,
@@ -3733,16 +3742,16 @@ public final class Matrix3DDouble
     {
         for (var i = 0; i < length; i++)
         {
-            if (!approximatelyEqual(
+            if (approximatelyDifferent(
                     _cells[first + i],
                     _cells[second + i],
                     epsilon))
             {
-                return false;
+                return true;
             }
         }
 
-        return true;
+        return false;
     }
 
     /// Обменивает два неперекрывающихся диапазона массива.

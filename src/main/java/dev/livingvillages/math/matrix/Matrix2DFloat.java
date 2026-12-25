@@ -10,7 +10,8 @@ import java.util.Arrays;
 /// операции, нормализацию, интерполяцию и работу с областями.
 /// Вычисления выполняются с точностью чисел с плавающей точкой
 /// одинарной точности с использованием double при необходимости.
-public final class Matrix2DFloat
+@SuppressWarnings({"unused", "SuspiciousNameCombination", "SpellCheckingInspection"})
+public final class Matrix2DFloat implements Matrix2D
 {
     private final int _width;
     private final float[] _cells;
@@ -78,6 +79,7 @@ public final class Matrix2DFloat
 
     /// Возвращает ширину матрицы.
     /// @return Количество ячеек по оси X.
+    @Override
     public int width()
     {
         return _width;
@@ -85,6 +87,7 @@ public final class Matrix2DFloat
 
     /// Возвращает высоту матрицы.
     /// @return Количество ячеек по оси Y.
+    @Override
     public int height()
     {
         return _cells.length / _width;
@@ -92,6 +95,7 @@ public final class Matrix2DFloat
 
     /// Возвращает размеры матрицы.
     /// @return Вектор размеров матрицы.
+    @Override
     public Vector2Int size()
     {
         return new Vector2Int(_width, height());
@@ -99,6 +103,7 @@ public final class Matrix2DFloat
 
     /// Возвращает количество ячеек матрицы.
     /// @return Общее количество ячеек.
+    @Override
     public int length()
     {
         return _cells.length;
@@ -108,6 +113,7 @@ public final class Matrix2DFloat
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(int x, int y)
     {
         checkBounds(x, y);
@@ -118,6 +124,7 @@ public final class Matrix2DFloat
     /// Преобразует позицию в линейный индекс.
     /// @param position Координаты ячейки.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(Vector2Int position)
     {
         return index(position.x(), position.y());
@@ -128,6 +135,7 @@ public final class Matrix2DFloat
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return Линейный индекс ячейки.
+    @Override
     public int indexUnchecked(int x, int y)
     {
         return y * _width + x;
@@ -136,6 +144,7 @@ public final class Matrix2DFloat
     /// Возвращает координату X по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси X.
+    @Override
     public int x(int index)
     {
         checkIndex(index);
@@ -146,6 +155,7 @@ public final class Matrix2DFloat
     /// Возвращает координату Y по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси Y.
+    @Override
     public int y(int index)
     {
         checkIndex(index);
@@ -156,6 +166,7 @@ public final class Matrix2DFloat
     /// Преобразует линейный индекс в координаты.
     /// @param index Линейный индекс ячейки.
     /// @return Вектор координат ячейки.
+    @Override
     public Vector2Int position(int index)
     {
         checkIndex(index);
@@ -352,6 +363,7 @@ public final class Matrix2DFloat
     }
 
     /// Обнуляет все ячейки матрицы.
+    @Override
     public void clear()
     {
         Arrays.fill(_cells, 0.0f);
@@ -672,11 +684,9 @@ public final class Matrix2DFloat
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] += cells[i];
+            _cells[i] += other._cells[i];
         }
     }
 
@@ -696,11 +706,9 @@ public final class Matrix2DFloat
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] -= cells[i];
+            _cells[i] -= other._cells[i];
         }
     }
 
@@ -725,11 +733,9 @@ public final class Matrix2DFloat
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] *= cells[i];
+            _cells[i] *= other._cells[i];
         }
     }
 
@@ -749,8 +755,6 @@ public final class Matrix2DFloat
         var targetWidth = other._width;
         var result = new Matrix2DFloat(targetWidth, height);
 
-        var right = other._cells;
-        var target = result._cells;
         var accumulator = new double[targetWidth];
 
         for (var y = 0; y < height; y++)
@@ -767,13 +771,13 @@ public final class Matrix2DFloat
 
                 for (var x = 0; x < targetWidth; x++)
                 {
-                    accumulator[x] += value * right[rightOffset + x];
+                    accumulator[x] += value * other._cells[rightOffset + x];
                 }
             }
 
             for (var x = 0; x < targetWidth; x++)
             {
-                target[targetOffset + x] = (float)accumulator[x];
+                result._cells[targetOffset + x] = (float)accumulator[x];
             }
         }
 
@@ -809,11 +813,9 @@ public final class Matrix2DFloat
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] /= cells[i];
+            _cells[i] /= other._cells[i];
         }
     }
 
@@ -961,7 +963,7 @@ public final class Matrix2DFloat
 
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.max(min, Math.min(max, _cells[i]));
+            _cells[i] = Math.clamp(_cells[i], min, max);
         }
     }
 
@@ -982,11 +984,9 @@ public final class Matrix2DFloat
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.min(_cells[i], cells[i]);
+            _cells[i] = Math.min(_cells[i], other._cells[i]);
         }
     }
 
@@ -1001,11 +1001,9 @@ public final class Matrix2DFloat
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.max(_cells[i], cells[i]);
+            _cells[i] = Math.max(_cells[i], other._cells[i]);
         }
     }
 
@@ -1029,11 +1027,9 @@ public final class Matrix2DFloat
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = lerpValue(_cells[i], cells[i], t);
+            _cells[i] = lerpValue(_cells[i], other._cells[i], t);
         }
     }
 
@@ -1102,8 +1098,8 @@ public final class Matrix2DFloat
     public float sampleBilinearClamped(float x, float y)
     {
         return sampleBilinear(
-                (float)Math.max(0.0, Math.min(_width - 1.0, x)),
-                (float)Math.max(0.0, Math.min(height() - 1.0, y))
+                (float)Math.clamp(x, 0.0, _width - 1.0),
+                (float)Math.clamp(y, 0.0, height() - 1.0)
         );
     }
 
@@ -1350,12 +1346,11 @@ public final class Matrix2DFloat
     {
         checkSize(other);
 
-        var cells = other._cells;
         var result = 0.0;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            result += (double)_cells[i] * cells[i];
+            result += (double)_cells[i] * other._cells[i];
         }
 
         return result;
@@ -1368,12 +1363,11 @@ public final class Matrix2DFloat
     {
         checkSize(other);
 
-        var cells = other._cells;
         var result = 0.0;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            var difference = (double)_cells[i] - cells[i];
+            var difference = (double)_cells[i] - other._cells[i];
 
             result += difference * difference;
         }
@@ -1840,15 +1834,13 @@ public final class Matrix2DFloat
     {
         var height = height();
         var result = new Matrix2DFloat(height, _width);
-        var target = result._cells;
-
         for (var y = 0; y < height; y++)
         {
             var offset = y * _width;
 
             for (var x = 0; x < _width; x++)
             {
-                target[x * height + y] = _cells[offset + x];
+                result._cells[x * height + y] = _cells[offset + x];
             }
         }
 
@@ -1887,8 +1879,6 @@ public final class Matrix2DFloat
     {
         var height = height();
         var result = new Matrix2DFloat(height, _width);
-        var target = result._cells;
-
         for (var y = 0; y < height; y++)
         {
             var sourceOffset = y * _width;
@@ -1896,7 +1886,7 @@ public final class Matrix2DFloat
 
             for (var x = 0; x < _width; x++)
             {
-                target[x * height + targetX] =
+                result._cells[x * height + targetX] =
                         _cells[sourceOffset + x];
             }
         }
@@ -1917,15 +1907,13 @@ public final class Matrix2DFloat
     {
         var height = height();
         var result = new Matrix2DFloat(height, _width);
-        var target = result._cells;
-
         for (var y = 0; y < height; y++)
         {
             var sourceOffset = y * _width;
 
             for (var x = 0; x < _width; x++)
             {
-                target[(_width - 1 - x) * height + y] =
+                result._cells[(_width - 1 - x) * height + y] =
                         _cells[sourceOffset + x];
             }
         }
@@ -2159,8 +2147,6 @@ public final class Matrix2DFloat
         var offsetX = width == 1 ? (_width - 1.0) * 0.5 : 0.0;
         var offsetY = height == 1 ? (sourceHeight - 1.0) * 0.5 : 0.0;
 
-        var target = result._cells;
-
         for (var y = 0; y < height; y++)
         {
             var sourceY = Math.min(
@@ -2199,7 +2185,7 @@ public final class Matrix2DFloat
                         tx
                 );
 
-                target[targetOffset + x] = lerpValue(top, bottom, ty);
+                result._cells[targetOffset + x] = lerpValue(top, bottom, ty);
             }
         }
 
@@ -2426,6 +2412,7 @@ public final class Matrix2DFloat
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если координаты допустимы.
+    @Override
     public boolean contains(int x, int y)
     {
         return (x | y) >= 0
@@ -2436,6 +2423,7 @@ public final class Matrix2DFloat
     /// Проверяет принадлежность позиции матрице.
     /// @param position Координаты ячейки.
     /// @return true, если позиция допустима.
+    @Override
     public boolean contains(Vector2Int position)
     {
         return contains(position.x(), position.y());
@@ -2444,6 +2432,7 @@ public final class Matrix2DFloat
     /// Проверяет допустимость линейного индекса.
     /// @param index Линейный индекс ячейки.
     /// @return true, если индекс допустим.
+    @Override
     public boolean contains(int index)
     {
         return index >= 0 && index < _cells.length;
@@ -2470,6 +2459,7 @@ public final class Matrix2DFloat
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если ячейка находится на границе.
+    @Override
     public boolean isBorder(int x, int y)
     {
         var height = height();
@@ -2485,6 +2475,7 @@ public final class Matrix2DFloat
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если ячейка находится в углу.
+    @Override
     public boolean isCorner(int x, int y)
     {
         return (x == 0 || x == _width - 1)
@@ -2493,6 +2484,7 @@ public final class Matrix2DFloat
 
     /// Проверяет равенство ширины и высоты матрицы.
     /// @return true, если матрица квадратная.
+    @Override
     public boolean isSquare()
     {
         return (long)_width * _width == _cells.length;
@@ -2510,6 +2502,7 @@ public final class Matrix2DFloat
     /// Проверяет равенство всех ячеек нулю.
     /// Положительный и отрицательный нули считаются равными.
     /// @return true, если матрица нулевая.
+    @Override
     public boolean isZero()
     {
         for (var value : _cells)
@@ -2706,7 +2699,7 @@ public final class Matrix2DFloat
 
             for (var x = y + 1; x < _width; x++)
             {
-                if (!approximatelyEqual(
+                if (approximatelyDifferent(
                         _cells[offset + x],
                         _cells[x * _width + y],
                         epsilon))
@@ -2791,11 +2784,9 @@ public final class Matrix2DFloat
             return false;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            if (!approximatelyEqual(_cells[i], cells[i], epsilon))
+            if (approximatelyDifferent(_cells[i], other._cells[i], epsilon))
             {
                 return false;
             }
@@ -2843,14 +2834,14 @@ public final class Matrix2DFloat
     /// @param first Первое значение.
     /// @param second Второе значение.
     /// @param epsilon Допустимая погрешность.
-    /// @return true, если значения совпадают.
-    private static boolean approximatelyEqual(
+    /// @return true, если значения различаются с учётом погрешности.
+    private static boolean approximatelyDifferent(
             float first,
             float second,
             float epsilon)
     {
-        return first == second
-                || Math.abs((double)first - second) <= epsilon;
+        return first != second
+                && !(Math.abs((double)first - second) <= epsilon);
     }
 
     /// Находит строку с максимальным модулем главного элемента.
@@ -3024,7 +3015,7 @@ public final class Matrix2DFloat
     /// @param max Верхняя граница.
     private static void checkRange(float min, float max)
     {
-        if (!(min <= max))
+        if (Float.isNaN(min) || Float.isNaN(max) || Float.compare(min, max) > 0)
         {
             throw new IllegalArgumentException("Invalid range");
         }

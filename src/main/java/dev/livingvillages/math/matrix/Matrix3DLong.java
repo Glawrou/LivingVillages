@@ -6,14 +6,16 @@ import java.util.Arrays;
 
 /// Изменяемая трёхмерная матрица с компонентами типа long.
 /// Хранит элементы в одномерном массиве в порядке X, Z, Y.
-/// Высота вычисляется на основе длины массива, ширины и глубины.
+/// Ширина, высота и глубина хранятся отдельно.
 /// Поддерживает знаковые и беззнаковые операции, побитовые преобразования,
 /// геометрические преобразования и операции над областями.
 /// Целочисленные арифметические операции допускают циклическое переполнение.
 /// Компиляция и тестирование реализации не проводились.
-public final class Matrix3DLong
+@SuppressWarnings({"unused", "SuspiciousNameCombination"})
+public final class Matrix3DLong implements Matrix3D
 {
     private final int _width;
+    private final int _height;
     private final int _depth;
     private final long[] _cells;
 
@@ -25,6 +27,7 @@ public final class Matrix3DLong
     {
         _cells = new long[calculateLength(width, height, depth)];
         _width = width;
+        _height = height;
         _depth = depth;
     }
 
@@ -56,6 +59,7 @@ public final class Matrix3DLong
         }
 
         _width = width;
+        _height = height;
         _depth = depth;
         _cells = cells.clone();
     }
@@ -65,6 +69,7 @@ public final class Matrix3DLong
     public Matrix3DLong(Matrix3DLong other)
     {
         _width = other._width;
+        _height = other._height;
         _depth = other._depth;
         _cells = other._cells.clone();
     }
@@ -86,6 +91,7 @@ public final class Matrix3DLong
 
     /// Возвращает размер по оси X.
     /// @return Ширина матрицы.
+    @Override
     public int width()
     {
         return _width;
@@ -93,13 +99,15 @@ public final class Matrix3DLong
 
     /// Возвращает размер по оси Y.
     /// @return Высота матрицы.
+    @Override
     public int height()
     {
-        return _cells.length / layerSize();
+        return _height;
     }
 
     /// Возвращает размер по оси Z.
     /// @return Глубина матрицы.
+    @Override
     public int depth()
     {
         return _depth;
@@ -107,6 +115,7 @@ public final class Matrix3DLong
 
     /// Возвращает размеры матрицы.
     /// @return Вектор размеров по осям X, Y и Z.
+    @Override
     public Vector3Int size()
     {
         return new Vector3Int(_width, height(), _depth);
@@ -114,6 +123,7 @@ public final class Matrix3DLong
 
     /// Возвращает количество элементов.
     /// @return Длина внутреннего массива.
+    @Override
     public int length()
     {
         return _cells.length;
@@ -131,6 +141,7 @@ public final class Matrix3DLong
     /// @param y Координата Y.
     /// @param z Координата Z.
     /// @return Линейный индекс элемента.
+    @Override
     public int index(int x, int y, int z)
     {
         checkBounds(x, y, z);
@@ -140,6 +151,7 @@ public final class Matrix3DLong
     /// Преобразует позицию в линейный индекс.
     /// @param position Позиция элемента.
     /// @return Линейный индекс элемента.
+    @Override
     public int index(Vector3Int position)
     {
         return index(position.x(), position.y(), position.z());
@@ -150,6 +162,7 @@ public final class Matrix3DLong
     /// @param y Координата Y.
     /// @param z Координата Z.
     /// @return Линейный индекс элемента.
+    @Override
     public int indexUnchecked(int x, int y, int z)
     {
         return (y * _depth + z) * _width + x;
@@ -158,6 +171,7 @@ public final class Matrix3DLong
     /// Возвращает координату X по линейному индексу.
     /// @param index Линейный индекс.
     /// @return Координата X.
+    @Override
     public int x(int index)
     {
         checkIndex(index);
@@ -167,6 +181,7 @@ public final class Matrix3DLong
     /// Возвращает координату Y по линейному индексу.
     /// @param index Линейный индекс.
     /// @return Координата Y.
+    @Override
     public int y(int index)
     {
         checkIndex(index);
@@ -176,6 +191,7 @@ public final class Matrix3DLong
     /// Возвращает координату Z по линейному индексу.
     /// @param index Линейный индекс.
     /// @return Координата Z.
+    @Override
     public int z(int index)
     {
         checkIndex(index);
@@ -185,6 +201,7 @@ public final class Matrix3DLong
     /// Преобразует линейный индекс в трёхмерную позицию.
     /// @param index Линейный индекс.
     /// @return Позиция элемента.
+    @Override
     public Vector3Int position(int index)
     {
         checkIndex(index);
@@ -405,6 +422,7 @@ public final class Matrix3DLong
     }
 
     /// Обнуляет все элементы матрицы.
+    @Override
     public void clear()
     {
         Arrays.fill(_cells, 0L);
@@ -475,9 +493,8 @@ public final class Matrix3DLong
 
         var step = layerSize();
         var offset = z * _width;
-        var height = height();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             Arrays.fill(_cells, offset, offset + _width, value);
             offset += step;
@@ -603,18 +620,17 @@ public final class Matrix3DLong
     /// @param value Значение заполнения.
     public void fillBorder(long value)
     {
-        var height = height();
 
-        if (_width <= 2 || height <= 2 || _depth <= 2)
+        if (_width <= 2 || _height <= 2 || _depth <= 2)
         {
             fill(value);
             return;
         }
 
         fillPlaneXZ(0, value);
-        fillPlaneXZ(height - 1, value);
+        fillPlaneXZ(_height - 1, value);
 
-        for (var y = 1; y < height - 1; y++)
+        for (var y = 1; y < _height - 1; y++)
         {
             var offset = y * layerSize();
 
@@ -756,13 +772,12 @@ public final class Matrix3DLong
         checkX(x);
         checkZ(z);
 
-        var height = height();
-        checkArrayRange(destination.length, offset, height);
+        checkArrayRange(destination.length, offset, _height);
 
         var source = indexUnchecked(x, 0, z);
         var step = layerSize();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             destination[offset + y] = _cells[source];
             source += step;
@@ -815,13 +830,12 @@ public final class Matrix3DLong
         checkX(x);
         checkZ(z);
 
-        var height = height();
-        checkArrayLength(values.length, height);
+        checkArrayLength(values.length, _height);
 
         var offset = indexUnchecked(x, 0, z);
         var step = layerSize();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             _cells[offset] = values[y];
             offset += step;
@@ -855,12 +869,11 @@ public final class Matrix3DLong
     {
         checkZ(z);
 
-        var height = height();
-        var result = new long[_width * height];
+        var result = new long[_width * _height];
         var step = layerSize();
         var offset = z * _width;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             System.arraycopy(
                     _cells, offset,
@@ -896,16 +909,15 @@ public final class Matrix3DLong
     {
         checkX(x);
 
-        var height = height();
-        var result = new long[height * _depth];
+        var result = new long[_height * _depth];
         var step = layerSize();
 
         for (var z = 0; z < _depth; z++)
         {
             var source = indexUnchecked(x, 0, z);
-            var target = z * height;
+            var target = z * _height;
 
-            for (var y = 0; y < height; y++)
+            for (var y = 0; y < _height; y++)
             {
                 result[target + y] = _cells[source];
                 source += step;
@@ -922,13 +934,12 @@ public final class Matrix3DLong
     {
         checkZ(z);
 
-        var height = height();
-        checkArrayLength(values.length, _width * height);
+        checkArrayLength(values.length, _width * _height);
 
         var offset = z * _width;
         var step = layerSize();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             System.arraycopy(
                     values, y * _width,
@@ -964,17 +975,16 @@ public final class Matrix3DLong
     {
         checkX(x);
 
-        var height = height();
-        checkArrayLength(values.length, height * _depth);
+        checkArrayLength(values.length, _height * _depth);
 
         var step = layerSize();
 
         for (var z = 0; z < _depth; z++)
         {
             var target = indexUnchecked(x, 0, z);
-            var source = z * height;
+            var source = z * _height;
 
-            for (var y = 0; y < height; y++)
+            for (var y = 0; y < _height; y++)
             {
                 _cells[target] = values[source + y];
                 target += step;
@@ -995,12 +1005,11 @@ public final class Matrix3DLong
             return;
         }
 
-        var height = height();
         var step = layerSize();
         var a = first * _width;
         var b = second * _width;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             swapRanges(a, b, _width);
 
@@ -1067,11 +1076,9 @@ public final class Matrix3DLong
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] += cells[i];
+            _cells[i] += other._cells[i];
         }
     }
 
@@ -1094,11 +1101,9 @@ public final class Matrix3DLong
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] -= cells[i];
+            _cells[i] -= other._cells[i];
         }
     }
 
@@ -1135,11 +1140,9 @@ public final class Matrix3DLong
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] *= cells[i];
+            _cells[i] *= other._cells[i];
         }
     }
 
@@ -1189,11 +1192,9 @@ public final class Matrix3DLong
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] /= cells[i];
+            _cells[i] /= other._cells[i];
         }
     }
 
@@ -1375,7 +1376,7 @@ public final class Matrix3DLong
 
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.max(min, Math.min(max, _cells[i]));
+            _cells[i] = Math.clamp(_cells[i], min, max);
         }
     }
 
@@ -1421,11 +1422,9 @@ public final class Matrix3DLong
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.min(_cells[i], cells[i]);
+            _cells[i] = Math.min(_cells[i], other._cells[i]);
         }
     }
 
@@ -1435,11 +1434,9 @@ public final class Matrix3DLong
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.max(_cells[i], cells[i]);
+            _cells[i] = Math.max(_cells[i], other._cells[i]);
         }
     }
 
@@ -1475,11 +1472,9 @@ public final class Matrix3DLong
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] &= cells[i];
+            _cells[i] &= other._cells[i];
         }
     }
 
@@ -1515,11 +1510,9 @@ public final class Matrix3DLong
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] |= cells[i];
+            _cells[i] |= other._cells[i];
         }
     }
 
@@ -1556,11 +1549,9 @@ public final class Matrix3DLong
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] ^= cells[i];
+            _cells[i] ^= other._cells[i];
         }
     }
 
@@ -1948,13 +1939,11 @@ public final class Matrix3DLong
         checkSize(other);
 
         var result = 0.0;
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
             result = Math.fma(
                     (double) _cells[i],
-                    (double) cells[i],
+                    (double) other._cells[i],
                     result
             );
         }
@@ -1970,11 +1959,9 @@ public final class Matrix3DLong
         checkSize(other);
 
         var result = 0.0;
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            var difference = differenceDouble(_cells[i], cells[i]);
+            var difference = differenceDouble(_cells[i], other._cells[i]);
 
             result = Math.fma(difference, difference, result);
         }
@@ -2308,14 +2295,13 @@ public final class Matrix3DLong
     /// Отражает матрицу вдоль оси Y без создания копии.
     public void flipY()
     {
-        var height = height();
         var layerSize = layerSize();
 
-        for (var y = 0; y < height / 2; y++)
+        for (var y = 0; y < _height / 2; y++)
         {
             swapRanges(
                     y * layerSize,
-                    (height - 1 - y) * layerSize,
+                    (_height - 1 - y) * layerSize,
                     layerSize
             );
         }
@@ -2324,10 +2310,9 @@ public final class Matrix3DLong
     /// Отражает матрицу вдоль оси Z без создания копии.
     public void flipZ()
     {
-        var height = height();
         var layerSize = layerSize();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * layerSize;
 
@@ -2346,11 +2331,10 @@ public final class Matrix3DLong
     /// @return Новая транспонированная матрица.
     public Matrix3DLong transposeXY()
     {
-        var height = height();
-        var result = new Matrix3DLong(height, _width, _depth);
+        var result = new Matrix3DLong(_height, _width, _depth);
         var source = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -2368,11 +2352,10 @@ public final class Matrix3DLong
     /// @return Новая транспонированная матрица.
     public Matrix3DLong transposeXZ()
     {
-        var height = height();
-        var result = new Matrix3DLong(_depth, height, _width);
+        var result = new Matrix3DLong(_depth, _height, _width);
         var source = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -2390,10 +2373,9 @@ public final class Matrix3DLong
     /// @return Новая транспонированная матрица.
     public Matrix3DLong transposeYZ()
     {
-        var height = height();
-        var result = new Matrix3DLong(_width, _depth, height);
+        var result = new Matrix3DLong(_width, _depth, _height);
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -2441,9 +2423,8 @@ public final class Matrix3DLong
             throw new IllegalStateException("Width must equal depth.");
         }
 
-        var height = height();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -2485,10 +2466,9 @@ public final class Matrix3DLong
     /// @return Новая повёрнутая матрица.
     public Matrix3DLong rotateX90()
     {
-        var height = height();
-        var result = new Matrix3DLong(_width, _depth, height);
+        var result = new Matrix3DLong(_width, _depth, _height);
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -2508,11 +2488,10 @@ public final class Matrix3DLong
     /// @return Новая повёрнутая матрица.
     public Matrix3DLong rotateY90()
     {
-        var height = height();
-        var result = new Matrix3DLong(_depth, height, _width);
+        var result = new Matrix3DLong(_depth, _height, _width);
         var source = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -2533,18 +2512,17 @@ public final class Matrix3DLong
     /// @return Новая повёрнутая матрица.
     public Matrix3DLong rotateZ90()
     {
-        var height = height();
-        var result = new Matrix3DLong(height, _width, _depth);
+        var result = new Matrix3DLong(_height, _width, _depth);
         var source = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
                 for (var x = 0; x < _width; x++)
                 {
                     result.setUnchecked(
-                            height - 1 - y, x, z,
+                            _height - 1 - y, x, z,
                             _cells[source++]
                     );
                 }
@@ -2558,17 +2536,16 @@ public final class Matrix3DLong
     /// @return Новая повёрнутая матрица.
     public Matrix3DLong rotateX270()
     {
-        var height = height();
-        var result = new Matrix3DLong(_width, _depth, height);
+        var result = new Matrix3DLong(_width, _depth, _height);
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
                 System.arraycopy(
                         _cells, indexUnchecked(0, y, z),
                         result._cells,
-                        result.indexUnchecked(0, z, height - 1 - y),
+                        result.indexUnchecked(0, z, _height - 1 - y),
                         _width
                 );
             }
@@ -2581,11 +2558,10 @@ public final class Matrix3DLong
     /// @return Новая повёрнутая матрица.
     public Matrix3DLong rotateY270()
     {
-        var height = height();
-        var result = new Matrix3DLong(_depth, height, _width);
+        var result = new Matrix3DLong(_depth, _height, _width);
         var source = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -2606,11 +2582,10 @@ public final class Matrix3DLong
     /// @return Новая повёрнутая матрица.
     public Matrix3DLong rotateZ270()
     {
-        var height = height();
-        var result = new Matrix3DLong(height, _width, _depth);
+        var result = new Matrix3DLong(_height, _width, _depth);
         var source = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -2656,13 +2631,12 @@ public final class Matrix3DLong
     /// Поворачивает матрицу на 180 градусов вокруг оси Z.
     public void rotateZ180()
     {
-        var height = height();
         var layerSize = layerSize();
 
-        for (var y = 0; y < height / 2; y++)
+        for (var y = 0; y < _height / 2; y++)
         {
             var firstLayer = y * layerSize;
-            var secondLayer = (height - 1 - y) * layerSize;
+            var secondLayer = (_height - 1 - y) * layerSize;
 
             for (var z = 0; z < _depth; z++)
             {
@@ -2676,9 +2650,9 @@ public final class Matrix3DLong
             }
         }
 
-        if ((height & 1) != 0)
+        if ((_height & 1) != 0)
         {
-            var offset = height / 2 * layerSize;
+            var offset = _height / 2 * layerSize;
 
             for (var z = 0; z < _depth; z++)
             {
@@ -3019,11 +2993,10 @@ public final class Matrix3DLong
     /// @return Новая матрица типа float.
     public Matrix3DFloat toMatrix3DFloat()
     {
-        var height = height();
-        var result = new Matrix3DFloat(_width, height, _depth);
+        var result = new Matrix3DFloat(_width, _height, _depth);
         var index = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -3043,11 +3016,10 @@ public final class Matrix3DLong
     /// @return Новая матрица типа double.
     public Matrix3DDouble toMatrix3DDouble()
     {
-        var height = height();
-        var result = new Matrix3DDouble(_width, height, _depth);
+        var result = new Matrix3DDouble(_width, _height, _depth);
         var index = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -3285,11 +3257,10 @@ public final class Matrix3DLong
     /// @return Массив с индексами [y][z][x].
     public long[][][] toArray3D()
     {
-        var height = height();
-        var result = new long[height][_depth][_width];
+        var result = new long[_height][_depth][_width];
         var offset = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -3327,19 +3298,15 @@ public final class Matrix3DLong
         var result = new Matrix3DLong(width, height, depth);
         var offset = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var layer : values)
         {
-            var layer = values[y];
-
             if (layer == null || layer.length != depth)
             {
                 throw new IllegalArgumentException("Array must be rectangular.");
             }
 
-            for (var z = 0; z < depth; z++)
+            for (var row : layer)
             {
-                var row = layer[z];
-
                 if (row == null || row.length != width)
                 {
                     throw new IllegalArgumentException("Array must be rectangular.");
@@ -3363,17 +3330,19 @@ public final class Matrix3DLong
     /// @param y Координата Y.
     /// @param z Координата Z.
     /// @return true, если координаты находятся внутри матрицы.
+    @Override
     public boolean contains(int x, int y, int z)
     {
         return (x | y | z) >= 0
                 && x < _width
                 && z < _depth
-                && (long) y * layerSize() < _cells.length;
+                && y < _height;
     }
 
     /// Проверяет принадлежность позиции матрице.
     /// @param position Проверяемая позиция.
     /// @return true, если позиция находится внутри матрицы.
+    @Override
     public boolean contains(Vector3Int position)
     {
         return contains(position.x(), position.y(), position.z());
@@ -3382,6 +3351,7 @@ public final class Matrix3DLong
     /// Проверяет допустимость линейного индекса.
     /// @param index Проверяемый индекс.
     /// @return true, если индекс находится внутри массива.
+    @Override
     public boolean contains(int index)
     {
         return index >= 0 && index < _cells.length;
@@ -3422,6 +3392,7 @@ public final class Matrix3DLong
     /// @param y Координата Y.
     /// @param z Координата Z.
     /// @return true, если элемент находится на границе.
+    @Override
     public boolean isBorder(int x, int y, int z)
     {
         return contains(x, y, z)
@@ -3436,6 +3407,7 @@ public final class Matrix3DLong
     /// @param y Координата Y.
     /// @param z Координата Z.
     /// @return true, если элемент находится на ребре.
+    @Override
     public boolean isEdge(int x, int y, int z)
     {
         if (!contains(x, y, z))
@@ -3457,6 +3429,7 @@ public final class Matrix3DLong
     /// @param y Координата Y.
     /// @param z Координата Z.
     /// @return true, если элемент находится в углу.
+    @Override
     public boolean isCorner(int x, int y, int z)
     {
         return contains(x, y, z)
@@ -3467,6 +3440,7 @@ public final class Matrix3DLong
 
     /// Проверяет равенство размеров по всем трём осям.
     /// @return true, если матрица имеет кубическую форму.
+    @Override
     public boolean isCube()
     {
         return _width == _depth && _width == height();
@@ -3485,6 +3459,7 @@ public final class Matrix3DLong
 
     /// Проверяет, заполнена ли матрица нулями.
     /// @return true, если все элементы равны нулю.
+    @Override
     public boolean isZero()
     {
         return isFilled(0L);
@@ -3507,13 +3482,12 @@ public final class Matrix3DLong
     }
 
     /// Проверяет наличие ненулевых элементов только на главной диагонали.
-    /// @return true, если все внедиагональные элементы равны нулю.
+    /// @return true, если все элементы вне главной диагонали равны нулю.
     public boolean isDiagonal()
     {
-        var height = height();
         var index = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -3557,13 +3531,12 @@ public final class Matrix3DLong
     /// @return true, если противоположные слои равны.
     public boolean isSymmetricY()
     {
-        var height = height();
         var layerSize = layerSize();
 
-        for (var y = 0; y < height / 2; y++)
+        for (var y = 0; y < _height / 2; y++)
         {
             var first = y * layerSize;
-            var second = (height - 1 - y) * layerSize;
+            var second = (_height - 1 - y) * layerSize;
 
             if (!Arrays.equals(
                     _cells, first, first + layerSize,
@@ -3580,10 +3553,9 @@ public final class Matrix3DLong
     /// @return true, если противоположные ряды равны.
     public boolean isSymmetricZ()
     {
-        var height = height();
         var layerSize = layerSize();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * layerSize;
 
@@ -3692,7 +3664,7 @@ public final class Matrix3DLong
         }
     }
 
-    /// Меняет местами два неперекрывающихся диапазона.
+    /// Меняет местами два диапазона, которые не пересекаются.
     /// @param first Начальный индекс первого диапазона.
     /// @param second Начальный индекс второго диапазона.
     /// @param count Количество элементов.
@@ -3870,7 +3842,7 @@ public final class Matrix3DLong
     /// @param y Координата Y.
     private void checkY(int y)
     {
-        if (y < 0 || (long) y * layerSize() >= _cells.length)
+        if (y < 0 || y >= _height)
         {
             throw new IndexOutOfBoundsException("Invalid Y: " + y);
         }

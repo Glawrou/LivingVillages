@@ -5,14 +5,16 @@ import java.util.Arrays;
 
 /// Изменяемая трёхмерная матрица на основе одномерного массива short.
 /// Ячейки располагаются последовательно вдоль осей X, Z и Y.
-/// Высота вычисляется по длине массива, ширине и глубине матрицы.
+/// Высота хранится отдельно для быстрого доступа.
 /// Поддерживает знаковые и беззнаковые значения, арифметические,
 /// побитовые и геометрические операции, работу с линиями,
 /// плоскостями и объёмными областями.
 /// Арифметические операции допускают циклическое переполнение short.
-public final class Matrix3DShort
+@SuppressWarnings({"unused", "SuspiciousNameCombination"})
+public final class Matrix3DShort implements Matrix3D
 {
     private final int _width;
+    private final int _height;
     private final int _depth;
     private final short[] _cells;
 
@@ -23,6 +25,7 @@ public final class Matrix3DShort
     public Matrix3DShort(int width, int height, int depth)
     {
         _width = width;
+        _height = height;
         _depth = depth;
         _cells = new short[calculateLength(width, height, depth)];
     }
@@ -55,6 +58,7 @@ public final class Matrix3DShort
         }
 
         _width = width;
+        _height = height;
         _depth = depth;
         _cells = cells.clone();
     }
@@ -64,6 +68,7 @@ public final class Matrix3DShort
     public Matrix3DShort(Matrix3DShort other)
     {
         _width = other._width;
+        _height = other._height;
         _depth = other._depth;
         _cells = other._cells.clone();
     }
@@ -85,6 +90,7 @@ public final class Matrix3DShort
 
     /// Возвращает ширину матрицы.
     /// @return Количество ячеек по оси X.
+    @Override
     public int width()
     {
         return _width;
@@ -92,13 +98,15 @@ public final class Matrix3DShort
 
     /// Возвращает высоту матрицы.
     /// @return Количество ячеек по оси Y.
+    @Override
     public int height()
     {
-        return _cells.length / layerSize();
+        return _height;
     }
 
     /// Возвращает глубину матрицы.
     /// @return Количество ячеек по оси Z.
+    @Override
     public int depth()
     {
         return _depth;
@@ -106,13 +114,15 @@ public final class Matrix3DShort
 
     /// Возвращает размеры матрицы.
     /// @return Вектор размеров матрицы.
+    @Override
     public Vector3Int size()
     {
-        return new Vector3Int(_width, height(), _depth);
+        return new Vector3Int(_width, _height, _depth);
     }
 
     /// Возвращает количество ячеек матрицы.
     /// @return Общее количество ячеек.
+    @Override
     public int length()
     {
         return _cells.length;
@@ -130,6 +140,7 @@ public final class Matrix3DShort
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(int x, int y, int z)
     {
         checkBounds(x, y, z);
@@ -140,6 +151,7 @@ public final class Matrix3DShort
     /// Преобразует позицию в линейный индекс.
     /// @param position Координаты ячейки.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(Vector3Int position)
     {
         return index(position.x(), position.y(), position.z());
@@ -151,6 +163,7 @@ public final class Matrix3DShort
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return Линейный индекс ячейки.
+    @Override
     public int indexUnchecked(int x, int y, int z)
     {
         return (y * _depth + z) * _width + x;
@@ -159,6 +172,7 @@ public final class Matrix3DShort
     /// Возвращает координату X по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси X.
+    @Override
     public int x(int index)
     {
         checkIndex(index);
@@ -169,6 +183,7 @@ public final class Matrix3DShort
     /// Возвращает координату Y по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси Y.
+    @Override
     public int y(int index)
     {
         checkIndex(index);
@@ -179,6 +194,7 @@ public final class Matrix3DShort
     /// Возвращает координату Z по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси Z.
+    @Override
     public int z(int index)
     {
         checkIndex(index);
@@ -189,6 +205,7 @@ public final class Matrix3DShort
     /// Преобразует линейный индекс в координаты.
     /// @param index Линейный индекс ячейки.
     /// @return Вектор координат ячейки.
+    @Override
     public Vector3Int position(int index)
     {
         checkIndex(index);
@@ -474,6 +491,7 @@ public final class Matrix3DShort
     }
 
     /// Обнуляет все ячейки матрицы.
+    @Override
     public void clear()
     {
         Arrays.fill(_cells, (short)0);
@@ -512,10 +530,9 @@ public final class Matrix3DShort
         checkZ(z);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
         var offset = z * _width + x;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             _cells[y * layerSize + offset] = value;
         }
@@ -546,10 +563,9 @@ public final class Matrix3DShort
         checkZ(z);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
         var offset = z * _width;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var start = y * layerSize + offset;
 
@@ -703,11 +719,10 @@ public final class Matrix3DShort
         checkZ(z);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
-        var result = new short[height];
+        var result = new short[_height];
         var offset = z * _width + x;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             result[y] = _cells[y * layerSize + offset];
         }
@@ -768,16 +783,15 @@ public final class Matrix3DShort
         checkZ(z);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
 
-        if (values.length != height)
+        if (values.length != _height)
         {
             throw new IllegalArgumentException("Invalid line length");
         }
 
         var offset = z * _width + x;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             _cells[y * layerSize + offset] = values[y];
         }
@@ -835,13 +849,12 @@ public final class Matrix3DShort
         checkZ(z);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
 
-        checkArrayRange(destination, offset, height);
+        checkArrayRange(destination, offset, _height);
 
         var sourceOffset = z * _width + x;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             destination[offset + y] = _cells[y * layerSize + sourceOffset];
         }
@@ -875,11 +888,10 @@ public final class Matrix3DShort
         checkZ(z);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
-        var result = new short[_width * height];
+        var result = new short[_width * _height];
         var offset = z * _width;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             System.arraycopy(
                     _cells,
@@ -914,16 +926,15 @@ public final class Matrix3DShort
         checkX(x);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
-        var result = new short[height * _depth];
+        var result = new short[_height * _depth];
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var sourceOffset = y * layerSize + x;
 
             for (var z = 0; z < _depth; z++)
             {
-                result[z * height + y] =
+                result[z * _height + y] =
                         _cells[sourceOffset + z * _width];
             }
         }
@@ -939,16 +950,15 @@ public final class Matrix3DShort
         checkZ(z);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
 
-        if (values.length != _width * height)
+        if (values.length != _width * _height)
         {
             throw new IllegalArgumentException("Invalid plane length");
         }
 
         var offset = z * _width;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             System.arraycopy(
                     values,
@@ -991,21 +1001,20 @@ public final class Matrix3DShort
         checkX(x);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
 
-        if (values.length != height * _depth)
+        if (values.length != _height * _depth)
         {
             throw new IllegalArgumentException("Invalid plane length");
         }
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var targetOffset = y * layerSize + x;
 
             for (var z = 0; z < _depth; z++)
             {
                 _cells[targetOffset + z * _width] =
-                        values[z * height + y];
+                        values[z * _height + y];
             }
         }
     }
@@ -1100,11 +1109,9 @@ public final class Matrix3DShort
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = (short)(_cells[i] + cells[i]);
+            _cells[i] = (short)(_cells[i] + other._cells[i]);
         }
     }
 
@@ -1130,11 +1137,9 @@ public final class Matrix3DShort
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = (short)(_cells[i] - cells[i]);
+            _cells[i] = (short)(_cells[i] - other._cells[i]);
         }
     }
 
@@ -1170,11 +1175,9 @@ public final class Matrix3DShort
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = (short)(_cells[i] * cells[i]);
+            _cells[i] = (short)(_cells[i] * other._cells[i]);
         }
     }
 
@@ -1217,7 +1220,7 @@ public final class Matrix3DShort
 
     /// Делит все беззнаковые значения на скаляр.
     /// @param value Положительный делитель.
-    /// @throws IllegalArgumentException Если делитель неположительный.
+    /// @throws IllegalArgumentException Если делитель меньше или равен нулю.
     public void divideUnsigned(int value)
     {
         if (value <= 0)
@@ -1312,7 +1315,7 @@ public final class Matrix3DShort
         {
             var value = _cells[i] & 0xFFFF;
 
-            _cells[i] = (short)(value < min ? min : value > max ? max : value);
+            _cells[i] = (short)(value < min ? min : Math.min(value, max));
         }
     }
 
@@ -1349,11 +1352,9 @@ public final class Matrix3DShort
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] &= cells[i];
+            _cells[i] &= other._cells[i];
         }
     }
 
@@ -1390,11 +1391,9 @@ public final class Matrix3DShort
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] |= cells[i];
+            _cells[i] |= other._cells[i];
         }
     }
 
@@ -1426,11 +1425,9 @@ public final class Matrix3DShort
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] ^= cells[i];
+            _cells[i] ^= other._cells[i];
         }
     }
 
@@ -1491,10 +1488,7 @@ public final class Matrix3DShort
         {
             var value = _cells[i] & 0xFFFF;
 
-            if (value < result)
-            {
-                result = value;
-            }
+            result = Math.min(result, value);
         }
 
         return result;
@@ -1676,14 +1670,13 @@ public final class Matrix3DShort
     public void flipY()
     {
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
-        var half = height >> 1;
+        var half = _height >> 1;
 
         for (var y = 0; y < half; y++)
         {
             swapRanges(
                     y * layerSize,
-                    (height - 1 - y) * layerSize,
+                    (_height - 1 - y) * layerSize,
                     layerSize
             );
         }
@@ -1712,18 +1705,16 @@ public final class Matrix3DShort
     /// @return Новая матрица с координатами (y, x, z).
     public Matrix3DShort transposeXY()
     {
-        var height = height();
-        var result = new Matrix3DShort(height, _width, _depth);
-        var target = result._cells;
+        var result = new Matrix3DShort(_height, _width, _depth);
         var sourceIndex = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
                 for (var x = 0; x < _width; x++)
                 {
-                    target[(x * _depth + z) * height + y] =
+                    result._cells[(x * _depth + z) * _height + y] =
                             _cells[sourceIndex++];
                 }
             }
@@ -1736,10 +1727,8 @@ public final class Matrix3DShort
     /// @return Новая матрица с координатами (z, y, x).
     public Matrix3DShort transposeXZ()
     {
-        var height = height();
         var layerSize = layerSize();
-        var result = new Matrix3DShort(_depth, height, _width);
-        var target = result._cells;
+        var result = new Matrix3DShort(_depth, _height, _width);
 
         for (var offset = 0; offset < _cells.length; offset += layerSize)
         {
@@ -1749,7 +1738,7 @@ public final class Matrix3DShort
 
                 for (var x = 0; x < _width; x++)
                 {
-                    target[offset + x * _depth + z] = _cells[row + x];
+                    result._cells[offset + x * _depth + z] = _cells[row + x];
                 }
             }
         }
@@ -1761,21 +1750,19 @@ public final class Matrix3DShort
     /// @return Новая матрица с координатами (x, z, y).
     public Matrix3DShort transposeYZ()
     {
-        var height = height();
-        var result = new Matrix3DShort(_width, _depth, height);
-        var target = result._cells;
+        var result = new Matrix3DShort(_width, _depth, _height);
         var sourceOffset = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
-                var targetOffset = (z * height + y) * _width;
+                var targetOffset = (z * _height + y) * _width;
 
                 System.arraycopy(
                         _cells,
                         sourceOffset,
-                        target,
+                        result._cells,
                         targetOffset,
                         _width
                 );
@@ -1792,22 +1779,20 @@ public final class Matrix3DShort
     /// @return Повёрнутая матрица.
     public Matrix3DShort rotateX90()
     {
-        var height = height();
-        var result = new Matrix3DShort(_width, _depth, height);
-        var target = result._cells;
+        var result = new Matrix3DShort(_width, _depth, _height);
         var sourceOffset = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
                 var targetOffset =
-                        ((_depth - 1 - z) * height + y) * _width;
+                        ((_depth - 1 - z) * _height + y) * _width;
 
                 System.arraycopy(
                         _cells,
                         sourceOffset,
-                        target,
+                        result._cells,
                         targetOffset,
                         _width
                 );
@@ -1824,10 +1809,8 @@ public final class Matrix3DShort
     /// @return Повёрнутая матрица.
     public Matrix3DShort rotateY90()
     {
-        var height = height();
         var layerSize = layerSize();
-        var result = new Matrix3DShort(_depth, height, _width);
-        var target = result._cells;
+        var result = new Matrix3DShort(_depth, _height, _width);
 
         for (var offset = 0; offset < _cells.length; offset += layerSize)
         {
@@ -1837,7 +1820,7 @@ public final class Matrix3DShort
 
                 for (var x = 0; x < _width; x++)
                 {
-                    target[offset + (_width - 1 - x) * _depth + z] =
+                    result._cells[offset + (_width - 1 - x) * _depth + z] =
                             _cells[sourceOffset + x];
                 }
             }
@@ -1851,20 +1834,18 @@ public final class Matrix3DShort
     /// @return Повёрнутая матрица.
     public Matrix3DShort rotateZ90()
     {
-        var height = height();
-        var result = new Matrix3DShort(height, _width, _depth);
-        var target = result._cells;
+        var result = new Matrix3DShort(_height, _width, _depth);
         var sourceIndex = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
-            var targetX = height - 1 - y;
+            var targetX = _height - 1 - y;
 
             for (var z = 0; z < _depth; z++)
             {
                 for (var x = 0; x < _width; x++)
                 {
-                    target[(x * _depth + z) * height + targetX] =
+                    result._cells[(x * _depth + z) * _height + targetX] =
                             _cells[sourceIndex++];
                 }
             }
@@ -1877,22 +1858,20 @@ public final class Matrix3DShort
     /// @return Повёрнутая матрица.
     public Matrix3DShort rotateX270()
     {
-        var height = height();
-        var result = new Matrix3DShort(_width, _depth, height);
-        var target = result._cells;
+        var result = new Matrix3DShort(_width, _depth, _height);
         var sourceOffset = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
                 var targetOffset =
-                        (z * height + height - 1 - y) * _width;
+                        (z * _height + _height - 1 - y) * _width;
 
                 System.arraycopy(
                         _cells,
                         sourceOffset,
-                        target,
+                        result._cells,
                         targetOffset,
                         _width
                 );
@@ -1908,10 +1887,8 @@ public final class Matrix3DShort
     /// @return Повёрнутая матрица.
     public Matrix3DShort rotateY270()
     {
-        var height = height();
         var layerSize = layerSize();
-        var result = new Matrix3DShort(_depth, height, _width);
-        var target = result._cells;
+        var result = new Matrix3DShort(_depth, _height, _width);
 
         for (var offset = 0; offset < _cells.length; offset += layerSize)
         {
@@ -1922,7 +1899,7 @@ public final class Matrix3DShort
 
                 for (var x = 0; x < _width; x++)
                 {
-                    target[offset + x * _depth + targetX] =
+                    result._cells[offset + x * _depth + targetX] =
                             _cells[sourceOffset + x];
                 }
             }
@@ -1935,18 +1912,16 @@ public final class Matrix3DShort
     /// @return Повёрнутая матрица.
     public Matrix3DShort rotateZ270()
     {
-        var height = height();
-        var result = new Matrix3DShort(height, _width, _depth);
-        var target = result._cells;
+        var result = new Matrix3DShort(_height, _width, _depth);
         var sourceIndex = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
                 for (var x = 0; x < _width; x++)
                 {
-                    target[((_width - 1 - x) * _depth + z) * height + y] =
+                    result._cells[((_width - 1 - x) * _depth + z) * _height + y] =
                             _cells[sourceIndex++];
                 }
             }
@@ -1986,13 +1961,12 @@ public final class Matrix3DShort
     public void rotateZ180()
     {
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
-        var half = height >> 1;
+        var half = _height >> 1;
 
         for (var y = 0; y < half; y++)
         {
             var firstLayer = y * layerSize;
-            var secondLayer = (height - 1 - y) * layerSize;
+            var secondLayer = (_height - 1 - y) * layerSize;
 
             for (var z = 0; z < _depth; z++)
             {
@@ -2011,7 +1985,7 @@ public final class Matrix3DShort
             }
         }
 
-        if ((height & 1) != 0)
+        if ((_height & 1) != 0)
         {
             var layerOffset = half * layerSize;
 
@@ -2237,7 +2211,7 @@ public final class Matrix3DShort
                 0, 0, 0,
                 0, 0, 0,
                 Math.min(_width, width),
-                Math.min(height(), height),
+                Math.min(_height, height),
                 Math.min(_depth, depth)
         );
 
@@ -2249,7 +2223,7 @@ public final class Matrix3DShort
     /// @return Новая матрица с компонентами byte.
     public Matrix3DByte toMatrix3DByte()
     {
-        var result = new Matrix3DByte(_width, height(), _depth);
+        var result = new Matrix3DByte(_width, _height, _depth);
 
         for (var i = 0; i < _cells.length; i++)
         {
@@ -2325,11 +2299,10 @@ public final class Matrix3DShort
     /// @return Независимый трёхмерный массив.
     public short[][][] toArray3D()
     {
-        var height = height();
-        var result = new short[height][_depth][_width];
+        var result = new short[_height][_depth][_width];
         var offset = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -2367,17 +2340,15 @@ public final class Matrix3DShort
         var result = new Matrix3DShort(width, height, depth);
         var offset = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var layer : values)
         {
-            if (values[y].length != depth)
+            if (layer.length != depth)
             {
                 throw new IllegalArgumentException("Non-rectangular array");
             }
 
-            for (var z = 0; z < depth; z++)
+            for (var row : layer)
             {
-                var row = values[y][z];
-
                 if (row.length != width)
                 {
                     throw new IllegalArgumentException("Non-rectangular array");
@@ -2397,6 +2368,7 @@ public final class Matrix3DShort
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если координаты допустимы.
+    @Override
     public boolean contains(int x, int y, int z)
     {
         return x >= 0
@@ -2404,12 +2376,13 @@ public final class Matrix3DShort
                 && z >= 0
                 && z < _depth
                 && y >= 0
-                && y < height();
+                && y < _height;
     }
 
     /// Проверяет принадлежность позиции матрице.
     /// @param position Координаты ячейки.
     /// @return true, если позиция допустима.
+    @Override
     public boolean contains(Vector3Int position)
     {
         return contains(position.x(), position.y(), position.z());
@@ -2418,6 +2391,7 @@ public final class Matrix3DShort
     /// Проверяет допустимость линейного индекса.
     /// @param index Линейный индекс ячейки.
     /// @return true, если индекс допустим.
+    @Override
     public boolean contains(int index)
     {
         return index >= 0 && index < _cells.length;
@@ -2443,7 +2417,7 @@ public final class Matrix3DShort
                 && depth > 0
                 && x <= _width - width
                 && z <= _depth - depth
-                && y <= height() - height;
+                && y <= _height - height;
     }
 
     /// Проверяет принадлежность ячейки внешней поверхности.
@@ -2451,18 +2425,18 @@ public final class Matrix3DShort
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если ячейка находится на границе.
+    @Override
     public boolean isBorder(int x, int y, int z)
     {
-        var height = height();
 
         return x >= 0
                 && x < _width
                 && y >= 0
-                && y < height
+                && y < _height
                 && z >= 0
                 && z < _depth
                 && (x == 0 || x == _width - 1
-                || y == 0 || y == height - 1
+                || y == 0 || y == _height - 1
                 || z == 0 || z == _depth - 1);
     }
 
@@ -2472,19 +2446,19 @@ public final class Matrix3DShort
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если ячейка находится на ребре.
+    @Override
     public boolean isEdge(int x, int y, int z)
     {
-        var height = height();
 
         if (x < 0 || x >= _width
-                || y < 0 || y >= height
+                || y < 0 || y >= _height
                 || z < 0 || z >= _depth)
         {
             return false;
         }
 
         var borderX = x == 0 || x == _width - 1;
-        var borderY = y == 0 || y == height - 1;
+        var borderY = y == 0 || y == _height - 1;
         var borderZ = z == 0 || z == _depth - 1;
 
         return borderX && (borderY || borderZ)
@@ -2496,18 +2470,20 @@ public final class Matrix3DShort
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если ячейка находится в углу.
+    @Override
     public boolean isCorner(int x, int y, int z)
     {
         return (x == 0 || x == _width - 1)
                 && (z == 0 || z == _depth - 1)
-                && (y == 0 || y == height() - 1);
+                && (y == 0 || y == _height - 1);
     }
 
     /// Проверяет равенство всех размеров матрицы.
     /// @return true, если матрица имеет форму куба.
+    @Override
     public boolean isCube()
     {
-        return _width == _depth && _width == height();
+        return _width == _depth && _width == _height;
     }
 
     /// Проверяет совпадение размеров матриц.
@@ -2522,6 +2498,7 @@ public final class Matrix3DShort
 
     /// Проверяет равенство всех ячеек нулю.
     /// @return true, если матрица нулевая.
+    @Override
     public boolean isZero()
     {
         return isFilled((short)0);
@@ -2543,7 +2520,7 @@ public final class Matrix3DShort
         return true;
     }
 
-    /// Обменивает два неперекрывающихся диапазона массива.
+    /// Обменивает два диапазона массива, которые не пересекаются.
     /// @param first Начальный индекс первого диапазона.
     /// @param second Начальный индекс второго диапазона.
     /// @param length Количество обмениваемых ячеек.
@@ -2582,7 +2559,7 @@ public final class Matrix3DShort
     /// @param height Высота матрицы.
     /// @param depth Глубина матрицы.
     /// @return Количество ячеек.
-    /// @throws IllegalArgumentException Если размеры неположительные.
+    /// @throws IllegalArgumentException Если размеры меньше или равны нулю.
     /// @throws ArithmeticException Если произведение превышает диапазон int.
     private static int calculateLength(int width, int height, int depth)
     {
@@ -2637,7 +2614,7 @@ public final class Matrix3DShort
     /// @throws IndexOutOfBoundsException Если координата недопустима.
     private void checkY(int y)
     {
-        if (y < 0 || y >= height())
+        if (y < 0 || y >= _height)
         {
             throw new IndexOutOfBoundsException("Invalid Y coordinate");
         }
@@ -2735,19 +2712,18 @@ public final class Matrix3DShort
     @Override
     public String toString()
     {
-        var height = height();
         var builder = new StringBuilder();
         var index = 0;
 
         builder.append("Matrix3DShort[")
                 .append(_width)
                 .append('x')
-                .append(height)
+                .append(_height)
                 .append('x')
                 .append(_depth)
                 .append(']');
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             builder.append("\nY=").append(y);
 
@@ -2772,3 +2748,4 @@ public final class Matrix3DShort
         return builder.toString();
     }
 }
+

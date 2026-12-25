@@ -5,15 +5,18 @@ import java.util.Arrays;
 
 /// Изменяемая трёхмерная матрица на основе одномерного массива float.
 /// Ячейки располагаются последовательно вдоль осей X, Y и Z.
-/// Высота и глубина вычисляются по ширине, размеру слоя и длине массива.
+/// Ширина, высота, глубина и размер слоя хранятся отдельно.
 /// Поддерживает арифметические, статистические и геометрические
 /// операции, нормализацию, трилинейную интерполяцию,
 /// работу с линиями, плоскостями и объёмными областями.
 /// Вычисления выполняются с точностью чисел с плавающей точкой
 /// одинарной точности с использованием double при необходимости.
-public final class Matrix3DFloat
+@SuppressWarnings({"unused", "SuspiciousNameCombination", "SpellCheckingInspection"})
+public final class Matrix3DFloat implements Matrix3D
 {
     private final int _width;
+    private final int _height;
+    private final int _depth;
     private final int _layerSize;
     private final float[] _cells;
 
@@ -24,6 +27,8 @@ public final class Matrix3DFloat
     public Matrix3DFloat(int width, int height, int depth)
     {
         _width = width;
+        _height = height;
+        _depth = depth;
         _layerSize = calculateLayerSize(width, height);
         _cells = new float[calculateLength(_layerSize, depth)];
     }
@@ -51,6 +56,8 @@ public final class Matrix3DFloat
     public Matrix3DFloat(int width, int height, int depth, float[] cells)
     {
         _width = width;
+        _height = height;
+        _depth = depth;
         _layerSize = calculateLayerSize(width, height);
 
         if (cells.length != calculateLength(_layerSize, depth))
@@ -66,6 +73,8 @@ public final class Matrix3DFloat
     public Matrix3DFloat(Matrix3DFloat other)
     {
         _width = other._width;
+        _height = other._height;
+        _depth = other._depth;
         _layerSize = other._layerSize;
         _cells = other._cells.clone();
     }
@@ -87,6 +96,7 @@ public final class Matrix3DFloat
 
     /// Возвращает ширину матрицы.
     /// @return Количество ячеек по оси X.
+    @Override
     public int width()
     {
         return _width;
@@ -94,16 +104,18 @@ public final class Matrix3DFloat
 
     /// Возвращает высоту матрицы.
     /// @return Количество ячеек по оси Y.
+    @Override
     public int height()
     {
-        return _layerSize / _width;
+        return _height;
     }
 
     /// Возвращает глубину матрицы.
     /// @return Количество ячеек по оси Z.
+    @Override
     public int depth()
     {
-        return _cells.length / _layerSize;
+        return _depth;
     }
 
     /// Возвращает количество ячеек одного слоя XY.
@@ -115,6 +127,7 @@ public final class Matrix3DFloat
 
     /// Возвращает размеры матрицы.
     /// @return Вектор размеров матрицы.
+    @Override
     public Vector3Int size()
     {
         return new Vector3Int(_width, height(), depth());
@@ -122,6 +135,7 @@ public final class Matrix3DFloat
 
     /// Возвращает количество ячеек матрицы.
     /// @return Общее количество ячеек.
+    @Override
     public int length()
     {
         return _cells.length;
@@ -132,6 +146,7 @@ public final class Matrix3DFloat
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(int x, int y, int z)
     {
         checkBounds(x, y, z);
@@ -142,6 +157,7 @@ public final class Matrix3DFloat
     /// Преобразует позицию в линейный индекс.
     /// @param position Координаты ячейки.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(Vector3Int position)
     {
         return index(position.x(), position.y(), position.z());
@@ -153,6 +169,7 @@ public final class Matrix3DFloat
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return Линейный индекс ячейки.
+    @Override
     public int indexUnchecked(int x, int y, int z)
     {
         return z * _layerSize + y * _width + x;
@@ -161,6 +178,7 @@ public final class Matrix3DFloat
     /// Возвращает координату X по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси X.
+    @Override
     public int x(int index)
     {
         checkIndex(index);
@@ -171,6 +189,7 @@ public final class Matrix3DFloat
     /// Возвращает координату Y по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси Y.
+    @Override
     public int y(int index)
     {
         checkIndex(index);
@@ -181,6 +200,7 @@ public final class Matrix3DFloat
     /// Возвращает координату Z по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси Z.
+    @Override
     public int z(int index)
     {
         checkIndex(index);
@@ -191,6 +211,7 @@ public final class Matrix3DFloat
     /// Преобразует линейный индекс в координаты.
     /// @param index Линейный индекс ячейки.
     /// @return Вектор координат ячейки.
+    @Override
     public Vector3Int position(int index)
     {
         checkIndex(index);
@@ -401,6 +422,7 @@ public final class Matrix3DFloat
     }
 
     /// Обнуляет все ячейки матрицы.
+    @Override
     public void clear()
     {
         Arrays.fill(_cells, 0.0f);
@@ -1076,11 +1098,10 @@ public final class Matrix3DFloat
     {
         checkSize(other);
 
-        var cells = other._cells;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] += cells[i];
+            _cells[i] += other._cells[i];
         }
     }
 
@@ -1100,11 +1121,10 @@ public final class Matrix3DFloat
     {
         checkSize(other);
 
-        var cells = other._cells;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] -= cells[i];
+            _cells[i] -= other._cells[i];
         }
     }
 
@@ -1129,11 +1149,10 @@ public final class Matrix3DFloat
     {
         checkSize(other);
 
-        var cells = other._cells;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] *= cells[i];
+            _cells[i] *= other._cells[i];
         }
     }
 
@@ -1166,11 +1185,10 @@ public final class Matrix3DFloat
     {
         checkSize(other);
 
-        var cells = other._cells;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] /= cells[i];
+            _cells[i] /= other._cells[i];
         }
     }
 
@@ -1316,9 +1334,14 @@ public final class Matrix3DFloat
     {
         checkRange(min, max);
 
+        if (min == 0.0f && max == 0.0f && Float.compare(min, max) > 0)
+        {
+            max = min;
+        }
+
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.max(min, Math.min(max, _cells[i]));
+            _cells[i] = Math.clamp(_cells[i], min, max);
         }
     }
 
@@ -1339,11 +1362,10 @@ public final class Matrix3DFloat
             return;
         }
 
-        var cells = other._cells;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.min(_cells[i], cells[i]);
+            _cells[i] = Math.min(_cells[i], other._cells[i]);
         }
     }
 
@@ -1358,11 +1380,10 @@ public final class Matrix3DFloat
             return;
         }
 
-        var cells = other._cells;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.max(_cells[i], cells[i]);
+            _cells[i] = Math.max(_cells[i], other._cells[i]);
         }
     }
 
@@ -1386,11 +1407,10 @@ public final class Matrix3DFloat
             return;
         }
 
-        var cells = other._cells;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = (float)lerpValue(_cells[i], cells[i], t);
+            _cells[i] = (float)lerpValue(_cells[i], other._cells[i], t);
         }
     }
 
@@ -1448,9 +1468,9 @@ public final class Matrix3DFloat
         var depth = depth();
 
         return sampleTrilinearUnchecked(
-                Math.max(0.0, Math.min(_width - 1.0, x)),
-                Math.max(0.0, Math.min(height - 1.0, y)),
-                Math.max(0.0, Math.min(depth - 1.0, z)),
+                Math.clamp(x, 0.0, _width - 1.0),
+                Math.clamp(y, 0.0, height - 1.0),
+                Math.clamp(z, 0.0, depth - 1.0),
                 height,
                 depth
         );
@@ -1757,12 +1777,11 @@ public final class Matrix3DFloat
     {
         checkSize(other);
 
-        var cells = other._cells;
         var result = 0.0;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            result += (double)_cells[i] * cells[i];
+            result += (double)_cells[i] * other._cells[i];
         }
 
         return result;
@@ -1775,12 +1794,11 @@ public final class Matrix3DFloat
     {
         checkSize(other);
 
-        var cells = other._cells;
         var result = 0.0;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            var difference = (double)_cells[i] - cells[i];
+            var difference = (double)_cells[i] - other._cells[i];
 
             result += difference * difference;
         }
@@ -2053,7 +2071,6 @@ public final class Matrix3DFloat
         var height = height();
         var depth = depth();
         var result = new Matrix3DFloat(height, _width, depth);
-        var target = result._cells;
 
         for (var layer = 0; layer < _cells.length; layer += _layerSize)
         {
@@ -2063,7 +2080,7 @@ public final class Matrix3DFloat
 
                 for (var x = 0; x < _width; x++)
                 {
-                    target[layer + x * height + y] = _cells[offset + x];
+                    result._cells[layer + x * height + y] = _cells[offset + x];
                 }
             }
         }
@@ -2078,8 +2095,6 @@ public final class Matrix3DFloat
         var height = height();
         var depth = depth();
         var result = new Matrix3DFloat(depth, height, _width);
-        var target = result._cells;
-        var targetLayer = result._layerSize;
 
         for (var z = 0; z < depth; z++)
         {
@@ -2092,7 +2107,7 @@ public final class Matrix3DFloat
 
                 for (var x = 0; x < _width; x++)
                 {
-                    target[x * targetLayer + targetOffset] =
+                    result._cells[x * result._layerSize + targetOffset] =
                             _cells[offset + x];
                 }
             }
@@ -2246,7 +2261,6 @@ public final class Matrix3DFloat
         var height = height();
         var depth = depth();
         var result = new Matrix3DFloat(depth, height, _width);
-        var target = result._cells;
 
         for (var z = 0; z < depth; z++)
         {
@@ -2259,7 +2273,7 @@ public final class Matrix3DFloat
 
                 for (var x = 0; x < _width; x++)
                 {
-                    target[(_width - 1 - x) * result._layerSize
+                    result._cells[(_width - 1 - x) * result._layerSize
                             + targetOffset] = _cells[offset + x];
                 }
             }
@@ -2276,7 +2290,6 @@ public final class Matrix3DFloat
         var height = height();
         var depth = depth();
         var result = new Matrix3DFloat(height, _width, depth);
-        var target = result._cells;
 
         for (var layer = 0; layer < _cells.length; layer += _layerSize)
         {
@@ -2287,7 +2300,7 @@ public final class Matrix3DFloat
 
                 for (var x = 0; x < _width; x++)
                 {
-                    target[layer + x * height + targetX] =
+                    result._cells[layer + x * height + targetX] =
                             _cells[offset + x];
                 }
             }
@@ -2357,7 +2370,6 @@ public final class Matrix3DFloat
         var height = height();
         var depth = depth();
         var result = new Matrix3DFloat(depth, height, _width);
-        var target = result._cells;
 
         for (var z = 0; z < depth; z++)
         {
@@ -2371,7 +2383,7 @@ public final class Matrix3DFloat
 
                 for (var x = 0; x < _width; x++)
                 {
-                    target[x * result._layerSize + targetOffset] =
+                    result._cells[x * result._layerSize + targetOffset] =
                             _cells[offset + x];
                 }
             }
@@ -2387,7 +2399,6 @@ public final class Matrix3DFloat
         var height = height();
         var depth = depth();
         var result = new Matrix3DFloat(height, _width, depth);
-        var target = result._cells;
 
         for (var layer = 0; layer < _cells.length; layer += _layerSize)
         {
@@ -2397,7 +2408,7 @@ public final class Matrix3DFloat
 
                 for (var x = 0; x < _width; x++)
                 {
-                    target[layer + (_width - 1 - x) * height + y] =
+                    result._cells[layer + (_width - 1 - x) * height + y] =
                             _cells[offset + x];
                 }
             }
@@ -2780,7 +2791,6 @@ public final class Matrix3DFloat
             xWeights[x] = sourceX - xIndices[x];
         }
 
-        var target = result._cells;
         var targetIndex = 0;
 
         for (var z = 0; z < depth; z++)
@@ -2846,7 +2856,7 @@ public final class Matrix3DFloat
                     var c0 = lerpValue(c00, c01, ty);
                     var c1 = lerpValue(c10, c11, ty);
 
-                    target[targetIndex++] = (float)lerpValue(c0, c1, tz);
+                    result._cells[targetIndex++] = (float)lerpValue(c0, c1, tz);
                 }
             }
         }
@@ -3094,6 +3104,7 @@ public final class Matrix3DFloat
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если координаты допустимы.
+    @Override
     public boolean contains(int x, int y, int z)
     {
         return (x | y | z) >= 0
@@ -3105,6 +3116,7 @@ public final class Matrix3DFloat
     /// Проверяет принадлежность позиции матрице.
     /// @param position Координаты ячейки.
     /// @return true, если позиция допустима.
+    @Override
     public boolean contains(Vector3Int position)
     {
         return contains(position.x(), position.y(), position.z());
@@ -3113,6 +3125,7 @@ public final class Matrix3DFloat
     /// Проверяет допустимость линейного индекса.
     /// @param index Линейный индекс ячейки.
     /// @return true, если индекс допустим.
+    @Override
     public boolean contains(int index)
     {
         return index >= 0 && index < _cells.length;
@@ -3144,6 +3157,7 @@ public final class Matrix3DFloat
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если ячейка находится на поверхности.
+    @Override
     public boolean isBorder(int x, int y, int z)
     {
         var height = height();
@@ -3164,6 +3178,7 @@ public final class Matrix3DFloat
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если ячейка находится на ребре.
+    @Override
     public boolean isEdge(int x, int y, int z)
     {
         if (!contains(x, y, z))
@@ -3185,6 +3200,7 @@ public final class Matrix3DFloat
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если ячейка находится в углу.
+    @Override
     public boolean isCorner(int x, int y, int z)
     {
         return (x == 0 || x == _width - 1)
@@ -3194,6 +3210,7 @@ public final class Matrix3DFloat
 
     /// Проверяет равенство размеров по всем трём осям.
     /// @return true, если матрица кубическая.
+    @Override
     public boolean isCube()
     {
         return (long)_width * _width == _layerSize
@@ -3213,6 +3230,7 @@ public final class Matrix3DFloat
     /// Проверяет равенство всех ячеек нулю.
     /// Положительный и отрицательный нули считаются равными.
     /// @return true, если матрица нулевая.
+    @Override
     public boolean isZero()
     {
         for (var value : _cells)
@@ -3334,7 +3352,7 @@ public final class Matrix3DFloat
 
                 for (var x = y; x < _width; x++)
                 {
-                    if (!approximatelyEqual(
+                    if (approximatelyDifferent(
                             _cells[offset + x],
                             _cells[layer + x * _width + y],
                             epsilon))
@@ -3379,7 +3397,7 @@ public final class Matrix3DFloat
 
                 for (var x = z; x < _width; x++)
                 {
-                    if (!approximatelyEqual(
+                    if (approximatelyDifferent(
                             _cells[layer + offset + x],
                             _cells[x * _layerSize + offset + z],
                             epsilon))
@@ -3423,7 +3441,7 @@ public final class Matrix3DFloat
 
                 for (var x = 0; x < _width; x++)
                 {
-                    if (!approximatelyEqual(
+                    if (approximatelyDifferent(
                             _cells[first + x],
                             _cells[second + x],
                             epsilon))
@@ -3453,11 +3471,10 @@ public final class Matrix3DFloat
             return false;
         }
 
-        var cells = other._cells;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            if (!approximatelyEqual(_cells[i], cells[i], epsilon))
+            if (approximatelyDifferent(_cells[i], other._cells[i], epsilon))
             {
                 return false;
             }
@@ -3501,14 +3518,14 @@ public final class Matrix3DFloat
     /// @param first Первое значение.
     /// @param second Второе значение.
     /// @param epsilon Допустимая погрешность.
-    /// @return true, если значения совпадают.
-    private static boolean approximatelyEqual(
+    /// @return true, если значения различаются.
+    private static boolean approximatelyDifferent(
             float first,
             float second,
             float epsilon)
     {
-        return first == second
-                || Math.abs((double)first - second) <= epsilon;
+        return !(first == second
+                || Math.abs((double)first - second) <= epsilon);
     }
 
     /// Обменивает два неперекрывающихся диапазона массива.

@@ -5,14 +5,16 @@ import java.util.Arrays;
 
 /// Изменяемая двумерная матрица на основе одномерного массива int.
 /// Ячейки располагаются последовательно вдоль осей X и Y.
-/// Высота вычисляется по длине массива и ширине матрицы.
+/// Ширина и высота сохраняются при создании матрицы.
 /// Поддерживает знаковые и беззнаковые значения, арифметические,
 /// побитовые, статистические и геометрические операции,
 /// а также работу с прямоугольными областями.
 /// Арифметические операции допускают циклическое переполнение int.
-public final class Matrix2DInt
+@SuppressWarnings({"unused", "SuspiciousNameCombination", "SpellCheckingInspection"})
+public final class Matrix2DInt implements Matrix2D
 {
     private final int _width;
+    private final int _height;
     private final int[] _cells;
 
     /// Создаёт матрицу с нулевыми значениями.
@@ -22,6 +24,7 @@ public final class Matrix2DInt
     {
         _cells = new int[calculateLength(width, height)];
         _width = width;
+        _height = height;
     }
 
     /// Создаёт матрицу с заданным начальным значением.
@@ -50,6 +53,7 @@ public final class Matrix2DInt
         }
 
         _width = width;
+        _height = height;
         _cells = cells.clone();
     }
 
@@ -58,6 +62,7 @@ public final class Matrix2DInt
     public Matrix2DInt(Matrix2DInt other)
     {
         _width = other._width;
+        _height = other._height;
         _cells = other._cells.clone();
     }
 
@@ -78,6 +83,7 @@ public final class Matrix2DInt
 
     /// Возвращает ширину матрицы.
     /// @return Количество ячеек по оси X.
+    @Override
     public int width()
     {
         return _width;
@@ -85,13 +91,15 @@ public final class Matrix2DInt
 
     /// Возвращает высоту матрицы.
     /// @return Количество ячеек по оси Y.
+    @Override
     public int height()
     {
-        return _cells.length / _width;
+        return _height;
     }
 
     /// Возвращает размеры матрицы.
     /// @return Вектор размеров матрицы.
+    @Override
     public Vector2Int size()
     {
         return new Vector2Int(_width, height());
@@ -99,6 +107,7 @@ public final class Matrix2DInt
 
     /// Возвращает количество ячеек матрицы.
     /// @return Общее количество ячеек.
+    @Override
     public int length()
     {
         return _cells.length;
@@ -108,6 +117,7 @@ public final class Matrix2DInt
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(int x, int y)
     {
         checkBounds(x, y);
@@ -118,6 +128,7 @@ public final class Matrix2DInt
     /// Преобразует позицию в линейный индекс.
     /// @param position Координаты ячейки.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(Vector2Int position)
     {
         return index(position.x(), position.y());
@@ -128,6 +139,7 @@ public final class Matrix2DInt
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return Линейный индекс ячейки.
+    @Override
     public int indexUnchecked(int x, int y)
     {
         return y * _width + x;
@@ -136,6 +148,7 @@ public final class Matrix2DInt
     /// Возвращает координату X по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси X.
+    @Override
     public int x(int index)
     {
         checkIndex(index);
@@ -146,6 +159,7 @@ public final class Matrix2DInt
     /// Возвращает координату Y по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси Y.
+    @Override
     public int y(int index)
     {
         checkIndex(index);
@@ -156,6 +170,7 @@ public final class Matrix2DInt
     /// Преобразует линейный индекс в координаты.
     /// @param index Линейный индекс ячейки.
     /// @return Вектор координат ячейки.
+    @Override
     public Vector2Int position(int index)
     {
         checkIndex(index);
@@ -468,6 +483,7 @@ public final class Matrix2DInt
     }
 
     /// Обнуляет все ячейки матрицы.
+    @Override
     public void clear()
     {
         Arrays.fill(_cells, 0);
@@ -572,9 +588,8 @@ public final class Matrix2DInt
     /// @param value Значение заполнения.
     public void fillBorder(int value)
     {
-        var height = height();
 
-        if (_width <= 2 || height <= 2)
+        if (_width <= 2 || _height <= 2)
         {
             fill(value);
 
@@ -833,11 +848,9 @@ public final class Matrix2DInt
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] += cells[i];
+            _cells[i] += other._cells[i];
         }
     }
 
@@ -869,11 +882,9 @@ public final class Matrix2DInt
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] -= cells[i];
+            _cells[i] -= other._cells[i];
         }
     }
 
@@ -912,11 +923,9 @@ public final class Matrix2DInt
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] *= cells[i];
+            _cells[i] *= other._cells[i];
         }
     }
 
@@ -963,9 +972,7 @@ public final class Matrix2DInt
     {
         checkSize(other);
 
-        var cells = other._cells;
-
-        for (var value : cells)
+        for (var value : other._cells)
         {
             if (value == 0)
             {
@@ -982,7 +989,7 @@ public final class Matrix2DInt
 
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] /= cells[i];
+            _cells[i] /= other._cells[i];
         }
     }
 
@@ -1016,9 +1023,7 @@ public final class Matrix2DInt
     {
         checkSize(other);
 
-        var cells = other._cells;
-
-        for (var value : cells)
+        for (var value : other._cells)
         {
             if (value == 0)
             {
@@ -1035,7 +1040,7 @@ public final class Matrix2DInt
 
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Integer.divideUnsigned(_cells[i], cells[i]);
+            _cells[i] = Integer.divideUnsigned(_cells[i], other._cells[i]);
         }
     }
 
@@ -1240,7 +1245,7 @@ public final class Matrix2DInt
 
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.max(min, Math.min(max, _cells[i]));
+            _cells[i] = Math.clamp(_cells[i], min, max);
         }
     }
 
@@ -1273,7 +1278,7 @@ public final class Matrix2DInt
         {
             var value = Integer.toUnsignedLong(_cells[i]);
 
-            _cells[i] = (int)Math.max(min, Math.min(max, value));
+            _cells[i] = (int)Math.clamp(value, min, max);
         }
     }
 
@@ -1288,11 +1293,9 @@ public final class Matrix2DInt
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.min(_cells[i], cells[i]);
+            _cells[i] = Math.min(_cells[i], other._cells[i]);
         }
     }
 
@@ -1307,11 +1310,9 @@ public final class Matrix2DInt
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.max(_cells[i], cells[i]);
+            _cells[i] = Math.max(_cells[i], other._cells[i]);
         }
     }
 
@@ -1326,13 +1327,11 @@ public final class Matrix2DInt
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            if (Integer.compareUnsigned(_cells[i], cells[i]) > 0)
+            if (Integer.compareUnsigned(_cells[i], other._cells[i]) > 0)
             {
-                _cells[i] = cells[i];
+                _cells[i] = other._cells[i];
             }
         }
     }
@@ -1348,13 +1347,11 @@ public final class Matrix2DInt
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            if (Integer.compareUnsigned(_cells[i], cells[i]) < 0)
+            if (Integer.compareUnsigned(_cells[i], other._cells[i]) < 0)
             {
-                _cells[i] = cells[i];
+                _cells[i] = other._cells[i];
             }
         }
     }
@@ -1392,11 +1389,9 @@ public final class Matrix2DInt
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] &= cells[i];
+            _cells[i] &= other._cells[i];
         }
     }
 
@@ -1433,11 +1428,9 @@ public final class Matrix2DInt
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] |= cells[i];
+            _cells[i] |= other._cells[i];
         }
     }
 
@@ -1476,11 +1469,9 @@ public final class Matrix2DInt
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] ^= cells[i];
+            _cells[i] ^= other._cells[i];
         }
     }
 
@@ -1838,13 +1829,12 @@ public final class Matrix2DInt
     {
         checkSize(other);
 
-        var cells = other._cells;
         var result = 0.0;
         var compensation = 0.0;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            var product = (double)((long)_cells[i] * cells[i]);
+            var product = (double)((long)_cells[i] * other._cells[i]);
             var next = result + product;
 
             compensation += Math.abs(result) >= Math.abs(product)
@@ -1864,12 +1854,11 @@ public final class Matrix2DInt
     {
         checkSize(other);
 
-        var cells = other._cells;
         var result = 0.0;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            var difference = (double)((long)_cells[i] - cells[i]);
+            var difference = (double)((long)_cells[i] - other._cells[i]);
 
             result += difference * difference;
         }
@@ -1892,12 +1881,11 @@ public final class Matrix2DInt
     {
         checkSize(other);
 
-        var cells = other._cells;
         var result = 0L;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            result += Math.abs((long)_cells[i] - cells[i]);
+            result += Math.abs((long)_cells[i] - other._cells[i]);
         }
 
         return result;
@@ -1910,14 +1898,13 @@ public final class Matrix2DInt
     {
         checkSize(other);
 
-        var cells = other._cells;
         var result = 0L;
 
         for (var i = 0; i < _cells.length; i++)
         {
             result = Math.max(
                     result,
-                    Math.abs((long)_cells[i] - cells[i])
+                    Math.abs((long)_cells[i] - other._cells[i])
             );
         }
 
@@ -2443,17 +2430,14 @@ public final class Matrix2DInt
     /// @return Новая транспонированная матрица.
     public Matrix2DInt transpose()
     {
-        var height = height();
-        var result = new Matrix2DInt(height, _width);
-        var target = result._cells;
-
-        for (var y = 0; y < height; y++)
+        var result = new Matrix2DInt(_height, _width);
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * _width;
 
             for (var x = 0; x < _width; x++)
             {
-                target[x * height + y] = _cells[offset + x];
+                result._cells[x * _height + y] = _cells[offset + x];
             }
         }
 
@@ -2492,14 +2476,13 @@ public final class Matrix2DInt
     /// Инвертирует координаты ячеек по оси Y.
     public void flipVertical()
     {
-        var height = height();
-        var half = height >> 1;
+        var half = _height >> 1;
 
         for (var y = 0; y < half; y++)
         {
             swapRanges(
                     y * _width,
-                    (height - 1 - y) * _width,
+                    (_height - 1 - y) * _width,
                     _width
             );
         }
@@ -2510,18 +2493,15 @@ public final class Matrix2DInt
     /// @return Повёрнутая матрица.
     public Matrix2DInt rotateLeft()
     {
-        var height = height();
-        var result = new Matrix2DInt(height, _width);
-        var target = result._cells;
-
-        for (var y = 0; y < height; y++)
+        var result = new Matrix2DInt(_height, _width);
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * _width;
-            var targetX = height - 1 - y;
+            var targetX = _height - 1 - y;
 
             for (var x = 0; x < _width; x++)
             {
-                target[x * height + targetX] = _cells[offset + x];
+                result._cells[x * _height + targetX] = _cells[offset + x];
             }
         }
 
@@ -2533,17 +2513,14 @@ public final class Matrix2DInt
     /// @return Повёрнутая матрица.
     public Matrix2DInt rotateRight()
     {
-        var height = height();
-        var result = new Matrix2DInt(height, _width);
-        var target = result._cells;
-
-        for (var y = 0; y < height; y++)
+        var result = new Matrix2DInt(_height, _width);
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * _width;
 
             for (var x = 0; x < _width; x++)
             {
-                target[(_width - 1 - x) * height + y] =
+                result._cells[(_width - 1 - x) * _height + y] =
                         _cells[offset + x];
             }
         }
@@ -2805,7 +2782,6 @@ public final class Matrix2DInt
             xIndices[x] = nearestIndex(x, width, _width);
         }
 
-        var target = result._cells;
         var targetIndex = 0;
 
         for (var y = 0; y < height; y++)
@@ -2815,7 +2791,7 @@ public final class Matrix2DInt
 
             for (var x = 0; x < width; x++)
             {
-                target[targetIndex++] =
+                result._cells[targetIndex++] =
                         _cells[sourceOffset + xIndices[x]];
             }
         }
@@ -2829,10 +2805,9 @@ public final class Matrix2DInt
     /// @return Значение ближайшей ячейки.
     public int sampleNearest(double x, double y)
     {
-        var height = height();
 
         if (!(x >= 0.0 && x <= _width - 1.0
-                && y >= 0.0 && y <= height - 1.0))
+                && y >= 0.0 && y <= _height - 1.0))
         {
             throw new IndexOutOfBoundsException("Invalid coordinates");
         }
@@ -2854,8 +2829,8 @@ public final class Matrix2DInt
             throw new IllegalArgumentException("Invalid coordinates");
         }
 
-        var clampedX = Math.max(0.0, Math.min(_width - 1.0, x));
-        var clampedY = Math.max(0.0, Math.min(height() - 1.0, y));
+        var clampedX = Math.clamp(x, 0.0, _width - 1.0);
+        var clampedY = Math.clamp(y, 0.0, _height - 1.0);
 
         return getUnchecked(
                 (int)Math.round(clampedX),
@@ -2885,13 +2860,9 @@ public final class Matrix2DInt
             throw new IllegalArgumentException("Matrix dimensions mismatch");
         }
 
-        var height = height();
         var targetWidth = other._width;
-        var result = new Matrix2DInt(targetWidth, height);
-        var target = result._cells;
-        var cells = other._cells;
-
-        for (var y = 0; y < height; y++)
+        var result = new Matrix2DInt(targetWidth, _height);
+        for (var y = 0; y < _height; y++)
         {
             var sourceOffset = y * _width;
             var targetOffset = y * targetWidth;
@@ -2909,8 +2880,8 @@ public final class Matrix2DInt
 
                 for (var x = 0; x < targetWidth; x++)
                 {
-                    target[targetOffset + x] +=
-                            value * cells[otherOffset + x];
+                    result._cells[targetOffset + x] +=
+                            value * other._cells[otherOffset + x];
                 }
             }
         }
@@ -3010,7 +2981,7 @@ public final class Matrix2DInt
 
         for (var i = 0; i < _cells.length; i++)
         {
-            result.set(i, (double)_cells[i]);
+            result.set(i, _cells[i]);
         }
 
         return result;
@@ -3165,10 +3136,9 @@ public final class Matrix2DInt
     /// @return Независимый двумерный массив.
     public int[][] toArray2D()
     {
-        var height = height();
-        var result = new int[height][_width];
+        var result = new int[_height][_width];
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             System.arraycopy(
                     _cells,
@@ -3222,16 +3192,18 @@ public final class Matrix2DInt
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если координаты допустимы.
+    @Override
     public boolean contains(int x, int y)
     {
         return (x | y) >= 0
                 && x < _width
-                && (long)y * _width < _cells.length;
+                && y < _height;
     }
 
     /// Проверяет принадлежность позиции матрице.
     /// @param position Координаты ячейки.
     /// @return true, если позиция допустима.
+    @Override
     public boolean contains(Vector2Int position)
     {
         return contains(position.x(), position.y());
@@ -3240,6 +3212,7 @@ public final class Matrix2DInt
     /// Проверяет допустимость линейного индекса.
     /// @param index Линейный индекс ячейки.
     /// @return true, если индекс допустим.
+    @Override
     public boolean contains(int index)
     {
         return index >= 0 && index < _cells.length;
@@ -3266,15 +3239,15 @@ public final class Matrix2DInt
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если ячейка находится на границе.
+    @Override
     public boolean isBorder(int x, int y)
     {
-        var height = height();
 
         return (x | y) >= 0
                 && x < _width
-                && y < height
+                && y < _height
                 && (x == 0 || x == _width - 1
-                || y == 0 || y == height - 1);
+                || y == 0 || y == _height - 1);
     }
 
     /// Проверяет принадлежность ячейки внешней границе.
@@ -3289,6 +3262,7 @@ public final class Matrix2DInt
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если ячейка находится в углу.
+    @Override
     public boolean isCorner(int x, int y)
     {
         return (x == 0 || x == _width - 1)
@@ -3297,9 +3271,10 @@ public final class Matrix2DInt
 
     /// Проверяет равенство ширины и высоты матрицы.
     /// @return true, если матрица квадратная.
+    @Override
     public boolean isSquare()
     {
-        return (long)_width * _width == _cells.length;
+        return _width == _height;
     }
 
     /// Проверяет совпадение размеров матриц.
@@ -3313,6 +3288,7 @@ public final class Matrix2DInt
 
     /// Проверяет равенство всех ячеек нулю.
     /// @return true, если матрица нулевая.
+    @Override
     public boolean isZero()
     {
         for (var value : _cells)
@@ -3448,13 +3424,12 @@ public final class Matrix2DInt
     /// @return true, если зеркальные строки совпадают.
     public boolean isSymmetricY()
     {
-        var height = height();
-        var half = height >> 1;
+        var half = _height >> 1;
 
         for (var y = 0; y < half; y++)
         {
             var first = y * _width;
-            var second = (height - 1 - y) * _width;
+            var second = (_height - 1 - y) * _width;
 
             if (!Arrays.equals(
                     _cells, first, first + _width,
@@ -3689,7 +3664,7 @@ public final class Matrix2DInt
     /// @param y Координата строки.
     private void checkRow(int y)
     {
-        if (y < 0 || (long)y * _width >= _cells.length)
+        if (y < 0 || y >= _height)
         {
             throw new IndexOutOfBoundsException("Invalid row");
         }
@@ -3791,17 +3766,16 @@ public final class Matrix2DInt
     @Override
     public String toString()
     {
-        var height = height();
         var builder = new StringBuilder();
         var index = 0;
 
         builder.append("Matrix2DInt[")
                 .append(_width)
                 .append('x')
-                .append(height)
+                .append(_height)
                 .append(']');
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             builder.append('\n').append('[');
 

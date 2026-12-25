@@ -5,13 +5,15 @@ import java.util.Arrays;
 
 /// Изменяемая двумерная матрица на основе одномерного массива byte.
 /// Ячейки располагаются последовательно вдоль осей X и Y.
-/// Высота вычисляется по длине массива и ширине матрицы.
+/// Высота хранится отдельно для быстрого доступа.
 /// Поддерживает знаковые и беззнаковые значения, арифметические,
 /// побитовые и геометрические операции, а также работу с областями.
 /// Арифметические операции допускают циклическое переполнение byte.
-public final class Matrix2DByte
+@SuppressWarnings({"unused", "SuspiciousNameCombination"})
+public final class Matrix2DByte implements Matrix2D
 {
     private final int _width;
+    private final int _height;
     private final byte[] _cells;
 
     /// Создаёт матрицу с нулевыми значениями.
@@ -20,6 +22,7 @@ public final class Matrix2DByte
     public Matrix2DByte(int width, int height)
     {
         _width = width;
+        _height = height;
         _cells = new byte[calculateLength(width, height)];
     }
 
@@ -49,6 +52,7 @@ public final class Matrix2DByte
         }
 
         _width = width;
+        _height = height;
         _cells = cells.clone();
     }
 
@@ -57,6 +61,7 @@ public final class Matrix2DByte
     public Matrix2DByte(Matrix2DByte other)
     {
         _width = other._width;
+        _height = other._height;
         _cells = other._cells.clone();
     }
 
@@ -77,6 +82,7 @@ public final class Matrix2DByte
 
     /// Возвращает ширину матрицы.
     /// @return Количество ячеек по оси X.
+    @Override
     public int width()
     {
         return _width;
@@ -84,13 +90,15 @@ public final class Matrix2DByte
 
     /// Возвращает высоту матрицы.
     /// @return Количество ячеек по оси Y.
+    @Override
     public int height()
     {
-        return _cells.length / _width;
+        return _height;
     }
 
     /// Возвращает размеры матрицы.
     /// @return Вектор размеров матрицы.
+    @Override
     public Vector2Int size()
     {
         return new Vector2Int(_width, height());
@@ -98,6 +106,7 @@ public final class Matrix2DByte
 
     /// Возвращает количество ячеек матрицы.
     /// @return Общее количество ячеек.
+    @Override
     public int length()
     {
         return _cells.length;
@@ -107,6 +116,7 @@ public final class Matrix2DByte
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(int x, int y)
     {
         checkBounds(x, y);
@@ -117,6 +127,7 @@ public final class Matrix2DByte
     /// Преобразует позицию в линейный индекс.
     /// @param position Координаты ячейки.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(Vector2Int position)
     {
         return index(position.x(), position.y());
@@ -127,6 +138,7 @@ public final class Matrix2DByte
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return Линейный индекс ячейки.
+    @Override
     public int indexUnchecked(int x, int y)
     {
         return y * _width + x;
@@ -135,6 +147,7 @@ public final class Matrix2DByte
     /// Возвращает координату X по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси X.
+    @Override
     public int x(int index)
     {
         checkIndex(index);
@@ -145,6 +158,7 @@ public final class Matrix2DByte
     /// Возвращает координату Y по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси Y.
+    @Override
     public int y(int index)
     {
         checkIndex(index);
@@ -155,6 +169,7 @@ public final class Matrix2DByte
     /// Преобразует линейный индекс в координаты.
     /// @param index Линейный индекс ячейки.
     /// @return Вектор координат ячейки.
+    @Override
     public Vector2Int position(int index)
     {
         checkIndex(index);
@@ -417,6 +432,7 @@ public final class Matrix2DByte
     }
 
     /// Обнуляет все ячейки матрицы.
+    @Override
     public void clear()
     {
         Arrays.fill(_cells, (byte)0);
@@ -691,11 +707,9 @@ public final class Matrix2DByte
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = (byte)(_cells[i] + cells[i]);
+            _cells[i] = (byte)(_cells[i] + other._cells[i]);
         }
     }
 
@@ -721,11 +735,9 @@ public final class Matrix2DByte
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = (byte)(_cells[i] - cells[i]);
+            _cells[i] = (byte)(_cells[i] - other._cells[i]);
         }
     }
 
@@ -761,11 +773,9 @@ public final class Matrix2DByte
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = (byte)(_cells[i] * cells[i]);
+            _cells[i] = (byte)(_cells[i] * other._cells[i]);
         }
     }
 
@@ -902,7 +912,7 @@ public final class Matrix2DByte
         {
             var value = _cells[i] & 0xFF;
 
-            _cells[i] = (byte)(value < min ? min : value > max ? max : value);
+            _cells[i] = (byte)(value < min ? min : Math.min(value, max));
         }
     }
 
@@ -939,11 +949,9 @@ public final class Matrix2DByte
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] &= cells[i];
+            _cells[i] &= other._cells[i];
         }
     }
 
@@ -980,11 +988,9 @@ public final class Matrix2DByte
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] |= cells[i];
+            _cells[i] |= other._cells[i];
         }
     }
 
@@ -1016,11 +1022,9 @@ public final class Matrix2DByte
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] ^= cells[i];
+            _cells[i] ^= other._cells[i];
         }
     }
 
@@ -1079,12 +1083,7 @@ public final class Matrix2DByte
 
         for (var i = 1; i < _cells.length; i++)
         {
-            var value = _cells[i] & 0xFF;
-
-            if (value < result)
-            {
-                result = value;
-            }
+            result = Math.min(result, _cells[i] & 0xFF);
         }
 
         return result;
@@ -1246,7 +1245,6 @@ public final class Matrix2DByte
     {
         var height = height();
         var result = new Matrix2DByte(height, _width);
-        var target = result._cells;
 
         for (var y = 0; y < height; y++)
         {
@@ -1254,7 +1252,7 @@ public final class Matrix2DByte
 
             for (var x = 0; x < _width; x++)
             {
-                target[x * height + y] = _cells[offset + x];
+                result._cells[x * height + y] = _cells[offset + x];
             }
         }
 
@@ -1302,13 +1300,12 @@ public final class Matrix2DByte
     }
 
     /// Создаёт матрицу, повёрнутую на +90 градусов.
-    /// Положительное направление оси Y направлено вверх.
+    /// Ось Y направлена вверх.
     /// @return Повёрнутая матрица.
     public Matrix2DByte rotateLeft()
     {
         var height = height();
         var result = new Matrix2DByte(height, _width);
-        var target = result._cells;
 
         for (var y = 0; y < height; y++)
         {
@@ -1317,7 +1314,7 @@ public final class Matrix2DByte
 
             for (var x = 0; x < _width; x++)
             {
-                target[x * height + targetX] = _cells[sourceOffset + x];
+                result._cells[x * height + targetX] = _cells[sourceOffset + x];
             }
         }
 
@@ -1325,13 +1322,12 @@ public final class Matrix2DByte
     }
 
     /// Создаёт матрицу, повёрнутую на -90 градусов.
-    /// Положительное направление оси Y направлено вверх.
+    /// Ось Y направлена вверх.
     /// @return Повёрнутая матрица.
     public Matrix2DByte rotateRight()
     {
         var height = height();
         var result = new Matrix2DByte(height, _width);
-        var target = result._cells;
 
         for (var y = 0; y < height; y++)
         {
@@ -1339,7 +1335,7 @@ public final class Matrix2DByte
 
             for (var x = 0; x < _width; x++)
             {
-                target[(_width - 1 - x) * height + y] = _cells[sourceOffset + x];
+                result._cells[(_width - 1 - x) * height + y] = _cells[sourceOffset + x];
             }
         }
 
@@ -1615,6 +1611,7 @@ public final class Matrix2DByte
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если координаты допустимы.
+    @Override
     public boolean contains(int x, int y)
     {
         return x >= 0
@@ -1626,6 +1623,7 @@ public final class Matrix2DByte
     /// Проверяет принадлежность позиции матрице.
     /// @param position Координаты ячейки.
     /// @return true, если позиция допустима.
+    @Override
     public boolean contains(Vector2Int position)
     {
         return contains(position.x(), position.y());
@@ -1634,6 +1632,7 @@ public final class Matrix2DByte
     /// Проверяет допустимость линейного индекса.
     /// @param index Линейный индекс ячейки.
     /// @return true, если индекс допустим.
+    @Override
     public boolean contains(int index)
     {
         return index >= 0 && index < _cells.length;
@@ -1659,6 +1658,7 @@ public final class Matrix2DByte
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если ячейка находится на границе.
+    @Override
     public boolean isBorder(int x, int y)
     {
         var height = height();
@@ -1670,8 +1670,21 @@ public final class Matrix2DByte
                 && (x == 0 || y == 0 || x == _width - 1 || y == height - 1);
     }
 
+    /// Проверяет принадлежность ячейки углу матрицы.
+    /// @param x Координата по оси X.
+    /// @param y Координата по оси Y.
+    /// @return true, если ячейка находится в углу матрицы.
+    @Override
+    public boolean isCorner(int x, int y)
+    {
+        return contains(x, y)
+                && (x == 0 || x == _width - 1)
+                && (y == 0 || y == _height - 1);
+    }
+
     /// Проверяет равенство ширины и высоты.
     /// @return true, если матрица квадратная.
+    @Override
     public boolean isSquare()
     {
         return _width == height();
@@ -1688,6 +1701,7 @@ public final class Matrix2DByte
 
     /// Проверяет равенство всех ячеек нулю.
     /// @return true, если матрица нулевая.
+    @Override
     public boolean isZero()
     {
         return isFilled((byte)0);

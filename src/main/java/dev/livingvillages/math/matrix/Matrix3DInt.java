@@ -1,4 +1,3 @@
-
 package dev.livingvillages.math.matrix;
 
 import dev.livingvillages.math.vector.Vector3Int;
@@ -6,14 +5,16 @@ import java.util.Arrays;
 
 /// Изменяемая трёхмерная матрица на основе одномерного массива int.
 /// Ячейки располагаются последовательно вдоль осей X, Z и Y.
-/// Высота вычисляется по длине массива, ширине и глубине матрицы.
+/// Ширина, высота и глубина хранятся отдельно.
 /// Поддерживает знаковые и беззнаковые значения, арифметические,
 /// побитовые, статистические и геометрические операции,
 /// работу с линиями, плоскостями и объёмными областями.
 /// Арифметические операции допускают циклическое переполнение int.
-public final class Matrix3DInt
+@SuppressWarnings({"unused", "SuspiciousNameCombination", "SpellCheckingInspection"})
+public final class Matrix3DInt implements Matrix3D
 {
     private final int _width;
+    private final int _height;
     private final int _depth;
     private final int[] _cells;
 
@@ -25,6 +26,7 @@ public final class Matrix3DInt
     {
         _cells = new int[calculateLength(width, height, depth)];
         _width = width;
+        _height = height;
         _depth = depth;
     }
 
@@ -56,6 +58,7 @@ public final class Matrix3DInt
         }
 
         _width = width;
+        _height = height;
         _depth = depth;
         _cells = cells.clone();
     }
@@ -65,6 +68,7 @@ public final class Matrix3DInt
     public Matrix3DInt(Matrix3DInt other)
     {
         _width = other._width;
+        _height = other._height;
         _depth = other._depth;
         _cells = other._cells.clone();
     }
@@ -86,6 +90,7 @@ public final class Matrix3DInt
 
     /// Возвращает ширину матрицы.
     /// @return Количество ячеек по оси X.
+    @Override
     public int width()
     {
         return _width;
@@ -93,13 +98,15 @@ public final class Matrix3DInt
 
     /// Возвращает высоту матрицы.
     /// @return Количество ячеек по оси Y.
+    @Override
     public int height()
     {
-        return _cells.length / layerSize();
+        return _height;
     }
 
     /// Возвращает глубину матрицы.
     /// @return Количество ячеек по оси Z.
+    @Override
     public int depth()
     {
         return _depth;
@@ -107,6 +114,7 @@ public final class Matrix3DInt
 
     /// Возвращает размеры матрицы.
     /// @return Вектор размеров матрицы.
+    @Override
     public Vector3Int size()
     {
         return new Vector3Int(_width, height(), _depth);
@@ -114,6 +122,7 @@ public final class Matrix3DInt
 
     /// Возвращает количество ячеек матрицы.
     /// @return Общее количество ячеек.
+    @Override
     public int length()
     {
         return _cells.length;
@@ -131,6 +140,7 @@ public final class Matrix3DInt
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(int x, int y, int z)
     {
         checkBounds(x, y, z);
@@ -141,6 +151,7 @@ public final class Matrix3DInt
     /// Преобразует позицию в линейный индекс.
     /// @param position Координаты ячейки.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(Vector3Int position)
     {
         return index(position.x(), position.y(), position.z());
@@ -152,6 +163,7 @@ public final class Matrix3DInt
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return Линейный индекс ячейки.
+    @Override
     public int indexUnchecked(int x, int y, int z)
     {
         return (y * _depth + z) * _width + x;
@@ -160,6 +172,7 @@ public final class Matrix3DInt
     /// Возвращает координату X по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси X.
+    @Override
     public int x(int index)
     {
         checkIndex(index);
@@ -170,6 +183,7 @@ public final class Matrix3DInt
     /// Возвращает координату Y по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси Y.
+    @Override
     public int y(int index)
     {
         checkIndex(index);
@@ -180,6 +194,7 @@ public final class Matrix3DInt
     /// Возвращает координату Z по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси Z.
+    @Override
     public int z(int index)
     {
         checkIndex(index);
@@ -190,6 +205,7 @@ public final class Matrix3DInt
     /// Преобразует линейный индекс в координаты.
     /// @param index Линейный индекс ячейки.
     /// @return Вектор координат ячейки.
+    @Override
     public Vector3Int position(int index)
     {
         checkIndex(index);
@@ -522,6 +538,7 @@ public final class Matrix3DInt
     }
 
     /// Обнуляет все ячейки матрицы.
+    @Override
     public void clear()
     {
         Arrays.fill(_cells, 0);
@@ -555,9 +572,7 @@ public final class Matrix3DInt
     {
         var offset = index(x, 0, z);
         var stride = layerSize();
-        var height = height();
-
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             _cells[offset + y * stride] = value;
         }
@@ -586,9 +601,7 @@ public final class Matrix3DInt
 
         var stride = layerSize();
         var offset = z * _width;
-        var height = height();
-
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var start = offset + y * stride;
 
@@ -711,9 +724,7 @@ public final class Matrix3DInt
     /// @param value Значение заполнения.
     public void fillBorder(int value)
     {
-        var height = height();
-
-        if (_width <= 2 || height <= 2 || _depth <= 2)
+        if (_width <= 2 || _height <= 2 || _depth <= 2)
         {
             fill(value);
 
@@ -726,7 +737,7 @@ public final class Matrix3DInt
         Arrays.fill(_cells, 0, stride, value);
         Arrays.fill(_cells, lastLayer, _cells.length, value);
 
-        for (var y = 1; y < height - 1; y++)
+        for (var y = 1; y < _height - 1; y++)
         {
             var offset = y * stride;
             var lastRow = offset + stride - _width;
@@ -885,12 +896,11 @@ public final class Matrix3DInt
     public void copyLineY(int x, int z, int[] destination, int offset)
     {
         var start = index(x, 0, z);
-        var height = height();
         var stride = layerSize();
 
-        checkArrayRange(destination, offset, height);
+        checkArrayRange(destination, offset, _height);
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             destination[offset + y] = _cells[start + y * stride];
         }
@@ -979,12 +989,11 @@ public final class Matrix3DInt
     public void copyLineYFrom(int x, int z, int[] source, int offset)
     {
         var start = index(x, 0, z);
-        var height = height();
         var stride = layerSize();
 
-        checkArrayRange(source, offset, height);
+        checkArrayRange(source, offset, _height);
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             _cells[start + y * stride] = source[offset + y];
         }
@@ -1014,12 +1023,11 @@ public final class Matrix3DInt
     {
         checkZ(z);
 
-        var height = height();
-        var result = new Matrix2DInt(_width, height);
+        var result = new Matrix2DInt(_width, _height);
         var stride = layerSize();
         var offset = z * _width;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             result.copyRowFrom(y, _cells, offset + y * stride);
         }
@@ -1048,16 +1056,15 @@ public final class Matrix3DInt
     {
         checkX(x);
 
-        var height = height();
         var stride = layerSize();
-        var result = new Matrix2DInt(height, _depth);
+        var result = new Matrix2DInt(_height, _depth);
 
         for (var z = 0; z < _depth; z++)
         {
             var offset = z * _width + x;
-            var target = z * height;
+            var target = z * _height;
 
-            for (var y = 0; y < height; y++)
+            for (var y = 0; y < _height; y++)
             {
                 result.set(target + y, _cells[offset + y * stride]);
             }
@@ -1073,9 +1080,7 @@ public final class Matrix3DInt
     {
         checkZ(z);
 
-        var height = height();
-
-        if (values.width() != _width || values.height() != height)
+        if (values.width() != _width || values.height() != _height)
         {
             throw new IllegalArgumentException("Invalid plane dimensions");
         }
@@ -1083,7 +1088,7 @@ public final class Matrix3DInt
         var stride = layerSize();
         var offset = z * _width;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             values.copyRow(y, _cells, offset + y * stride);
         }
@@ -1111,9 +1116,7 @@ public final class Matrix3DInt
     {
         checkX(x);
 
-        var height = height();
-
-        if (values.width() != height || values.height() != _depth)
+        if (values.width() != _height || values.height() != _depth)
         {
             throw new IllegalArgumentException("Invalid plane dimensions");
         }
@@ -1123,9 +1126,9 @@ public final class Matrix3DInt
         for (var z = 0; z < _depth; z++)
         {
             var offset = z * _width + x;
-            var source = z * height;
+            var source = z * _height;
 
-            for (var y = 0; y < height; y++)
+            for (var y = 0; y < _height; y++)
             {
                 _cells[offset + y * stride] = values.get(source + y);
             }
@@ -1145,12 +1148,11 @@ public final class Matrix3DInt
             return;
         }
 
-        var height = height();
         var stride = layerSize();
         var firstOffset = first * _width;
         var secondOffset = second * _width;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * stride;
 
@@ -1218,11 +1220,9 @@ public final class Matrix3DInt
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] += cells[i];
+            _cells[i] += other._cells[i];
         }
     }
 
@@ -1254,11 +1254,9 @@ public final class Matrix3DInt
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] -= cells[i];
+            _cells[i] -= other._cells[i];
         }
     }
 
@@ -1297,11 +1295,9 @@ public final class Matrix3DInt
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] *= cells[i];
+            _cells[i] *= other._cells[i];
         }
     }
 
@@ -1348,9 +1344,7 @@ public final class Matrix3DInt
     {
         checkSize(other);
 
-        var cells = other._cells;
-
-        for (var value : cells)
+        for (var value : other._cells)
         {
             if (value == 0)
             {
@@ -1367,7 +1361,7 @@ public final class Matrix3DInt
 
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] /= cells[i];
+            _cells[i] /= other._cells[i];
         }
     }
 
@@ -1401,9 +1395,7 @@ public final class Matrix3DInt
     {
         checkSize(other);
 
-        var cells = other._cells;
-
-        for (var value : cells)
+        for (var value : other._cells)
         {
             if (value == 0)
             {
@@ -1420,7 +1412,7 @@ public final class Matrix3DInt
 
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Integer.divideUnsigned(_cells[i], cells[i]);
+            _cells[i] = Integer.divideUnsigned(_cells[i], other._cells[i]);
         }
     }
 
@@ -1624,7 +1616,7 @@ public final class Matrix3DInt
 
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.max(min, Math.min(max, _cells[i]));
+            _cells[i] = Math.clamp(_cells[i], min, max);
         }
     }
 
@@ -1657,7 +1649,7 @@ public final class Matrix3DInt
         {
             var value = Integer.toUnsignedLong(_cells[i]);
 
-            _cells[i] = (int)Math.max(min, Math.min(max, value));
+            _cells[i] = (int)Math.clamp(value, min, max);
         }
     }
 
@@ -1672,11 +1664,9 @@ public final class Matrix3DInt
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.min(_cells[i], cells[i]);
+            _cells[i] = Math.min(_cells[i], other._cells[i]);
         }
     }
 
@@ -1691,11 +1681,9 @@ public final class Matrix3DInt
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = Math.max(_cells[i], cells[i]);
+            _cells[i] = Math.max(_cells[i], other._cells[i]);
         }
     }
 
@@ -1710,13 +1698,11 @@ public final class Matrix3DInt
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            if (Integer.compareUnsigned(_cells[i], cells[i]) > 0)
+            if (Integer.compareUnsigned(_cells[i], other._cells[i]) > 0)
             {
-                _cells[i] = cells[i];
+                _cells[i] = other._cells[i];
             }
         }
     }
@@ -1732,13 +1718,11 @@ public final class Matrix3DInt
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            if (Integer.compareUnsigned(_cells[i], cells[i]) < 0)
+            if (Integer.compareUnsigned(_cells[i], other._cells[i]) < 0)
             {
-                _cells[i] = cells[i];
+                _cells[i] = other._cells[i];
             }
         }
     }
@@ -1776,11 +1760,9 @@ public final class Matrix3DInt
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] &= cells[i];
+            _cells[i] &= other._cells[i];
         }
     }
 
@@ -1817,11 +1799,9 @@ public final class Matrix3DInt
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] |= cells[i];
+            _cells[i] |= other._cells[i];
         }
     }
 
@@ -1860,11 +1840,9 @@ public final class Matrix3DInt
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] ^= cells[i];
+            _cells[i] ^= other._cells[i];
         }
     }
 
@@ -2196,13 +2174,12 @@ public final class Matrix3DInt
     {
         checkSize(other);
 
-        var cells = other._cells;
         var result = 0.0;
         var compensation = 0.0;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            var product = (double)((long)_cells[i] * cells[i]);
+            var product = (double)((long)_cells[i] * other._cells[i]);
             var next = result + product;
 
             compensation += Math.abs(result) >= Math.abs(product)
@@ -2222,12 +2199,11 @@ public final class Matrix3DInt
     {
         checkSize(other);
 
-        var cells = other._cells;
         var result = 0.0;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            var difference = (double)((long)_cells[i] - cells[i]);
+            var difference = (double)((long)_cells[i] - other._cells[i]);
 
             result += difference * difference;
         }
@@ -2250,12 +2226,11 @@ public final class Matrix3DInt
     {
         checkSize(other);
 
-        var cells = other._cells;
         var result = 0L;
 
         for (var i = 0; i < _cells.length; i++)
         {
-            result += Math.abs((long)_cells[i] - cells[i]);
+            result += Math.abs((long)_cells[i] - other._cells[i]);
         }
 
         return result;
@@ -2268,14 +2243,13 @@ public final class Matrix3DInt
     {
         checkSize(other);
 
-        var cells = other._cells;
         var result = 0L;
 
         for (var i = 0; i < _cells.length; i++)
         {
             result = Math.max(
                     result,
-                    Math.abs((long)_cells[i] - cells[i])
+                    Math.abs((long)_cells[i] - other._cells[i])
             );
         }
 
@@ -2323,10 +2297,9 @@ public final class Matrix3DInt
     {
         var offset = index(x, 0, z);
         var stride = layerSize();
-        var height = height();
         var result = 0L;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             result += _cells[offset + y * stride];
         }
@@ -2358,12 +2331,11 @@ public final class Matrix3DInt
     {
         checkZ(z);
 
-        var height = height();
         var stride = layerSize();
         var offset = z * _width;
         var result = 0L;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var start = offset + y * stride;
             var end = start + _width;
@@ -2853,14 +2825,13 @@ public final class Matrix3DInt
     public void flipY()
     {
         var stride = layerSize();
-        var height = height();
-        var half = height >> 1;
+        var half = _height >> 1;
 
         for (var y = 0; y < half; y++)
         {
             swapRanges(
                     y * stride,
-                    (height - 1 - y) * stride,
+                    (_height - 1 - y) * stride,
                     stride
             );
         }
@@ -2870,10 +2841,9 @@ public final class Matrix3DInt
     public void flipZ()
     {
         var stride = layerSize();
-        var height = height();
         var half = _depth >> 1;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * stride;
 
@@ -2898,18 +2868,16 @@ public final class Matrix3DInt
     /// @return Новая транспонированная матрица.
     public Matrix3DInt transposeXY()
     {
-        var height = height();
-        var result = new Matrix3DInt(height, _width, _depth);
-        var target = result._cells;
+        var result = new Matrix3DInt(_height, _width, _depth);
         var index = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
                 for (var x = 0; x < _width; x++)
                 {
-                    target[(x * _depth + z) * height + y] =
+                    result._cells[(x * _depth + z) * _height + y] =
                             _cells[index++];
                 }
             }
@@ -2922,12 +2890,10 @@ public final class Matrix3DInt
     /// @return Новая транспонированная матрица.
     public Matrix3DInt transposeXZ()
     {
-        var height = height();
-        var result = new Matrix3DInt(_depth, height, _width);
-        var target = result._cells;
+        var result = new Matrix3DInt(_depth, _height, _width);
         var stride = layerSize();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * stride;
 
@@ -2937,7 +2903,7 @@ public final class Matrix3DInt
 
                 for (var x = 0; x < _width; x++)
                 {
-                    target[offset + x * _depth + z] =
+                    result._cells[offset + x * _depth + z] =
                             _cells[source + x];
                 }
             }
@@ -2950,10 +2916,9 @@ public final class Matrix3DInt
     /// @return Новая транспонированная матрица.
     public Matrix3DInt transposeYZ()
     {
-        var height = height();
-        var result = new Matrix3DInt(_width, _depth, height);
+        var result = new Matrix3DInt(_width, _depth, _height);
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -3003,10 +2968,9 @@ public final class Matrix3DInt
             throw new IllegalStateException("Axis dimensions mismatch");
         }
 
-        var height = height();
         var stride = layerSize();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * stride;
 
@@ -3050,10 +3014,9 @@ public final class Matrix3DInt
     /// @return Повёрнутая матрица.
     public Matrix3DInt rotateX90()
     {
-        var height = height();
-        var result = new Matrix3DInt(_width, _depth, height);
+        var result = new Matrix3DInt(_width, _depth, _height);
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -3075,12 +3038,10 @@ public final class Matrix3DInt
     /// @return Повёрнутая матрица.
     public Matrix3DInt rotateY90()
     {
-        var height = height();
-        var result = new Matrix3DInt(_depth, height, _width);
-        var target = result._cells;
+        var result = new Matrix3DInt(_depth, _height, _width);
         var stride = layerSize();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * stride;
 
@@ -3090,7 +3051,7 @@ public final class Matrix3DInt
 
                 for (var x = 0; x < _width; x++)
                 {
-                    target[offset + (_width - 1 - x) * _depth + z] =
+                    result._cells[offset + (_width - 1 - x) * _depth + z] =
                             _cells[source + x];
                 }
             }
@@ -3104,20 +3065,18 @@ public final class Matrix3DInt
     /// @return Повёрнутая матрица.
     public Matrix3DInt rotateZ90()
     {
-        var height = height();
-        var result = new Matrix3DInt(height, _width, _depth);
-        var target = result._cells;
+        var result = new Matrix3DInt(_height, _width, _depth);
         var index = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
-            var targetX = height - 1 - y;
+            var targetX = _height - 1 - y;
 
             for (var z = 0; z < _depth; z++)
             {
                 for (var x = 0; x < _width; x++)
                 {
-                    target[(x * _depth + z) * height + targetX] =
+                    result._cells[(x * _depth + z) * _height + targetX] =
                             _cells[index++];
                 }
             }
@@ -3164,10 +3123,9 @@ public final class Matrix3DInt
     /// @return Повёрнутая матрица.
     public Matrix3DInt rotateX270()
     {
-        var height = height();
-        var result = new Matrix3DInt(_width, _depth, height);
+        var result = new Matrix3DInt(_width, _depth, _height);
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -3175,7 +3133,7 @@ public final class Matrix3DInt
                         _cells,
                         indexUnchecked(0, y, z),
                         result._cells,
-                        result.indexUnchecked(0, z, height - 1 - y),
+                        result.indexUnchecked(0, z, _height - 1 - y),
                         _width
                 );
             }
@@ -3188,12 +3146,10 @@ public final class Matrix3DInt
     /// @return Повёрнутая матрица.
     public Matrix3DInt rotateY270()
     {
-        var height = height();
-        var result = new Matrix3DInt(_depth, height, _width);
-        var target = result._cells;
+        var result = new Matrix3DInt(_depth, _height, _width);
         var stride = layerSize();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * stride;
 
@@ -3204,7 +3160,7 @@ public final class Matrix3DInt
 
                 for (var x = 0; x < _width; x++)
                 {
-                    target[offset + x * _depth + targetX] =
+                    result._cells[offset + x * _depth + targetX] =
                             _cells[source + x];
                 }
             }
@@ -3217,18 +3173,16 @@ public final class Matrix3DInt
     /// @return Повёрнутая матрица.
     public Matrix3DInt rotateZ270()
     {
-        var height = height();
-        var result = new Matrix3DInt(height, _width, _depth);
-        var target = result._cells;
+        var result = new Matrix3DInt(_height, _width, _depth);
         var index = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
                 for (var x = 0; x < _width; x++)
                 {
-                    target[((_width - 1 - x) * _depth + z) * height + y] =
+                    result._cells[((_width - 1 - x) * _depth + z) * _height + y] =
                             _cells[index++];
                 }
             }
@@ -3491,7 +3445,6 @@ public final class Matrix3DInt
         for (var y = firstY; y != endY; y += step)
         {
             var sourceLayer = sourceOffset + y * sourceStride;
-            var targetLayer = targetOffset + y * targetStride;
 
             for (var z = firstZ; z != endZ; z += step)
             {
@@ -3499,7 +3452,7 @@ public final class Matrix3DInt
                         source._cells,
                         sourceLayer + z * source._width,
                         _cells,
-                        targetLayer + z * _width,
+                        targetOffset + y * targetStride + z * _width,
                         width
                 );
             }
@@ -3572,7 +3525,6 @@ public final class Matrix3DInt
             zOffsets[z] = nearestIndex(z, depth, _depth) * _width;
         }
 
-        var target = result._cells;
         var targetIndex = 0;
 
         for (var y = 0; y < height; y++)
@@ -3586,7 +3538,7 @@ public final class Matrix3DInt
 
                 for (var x = 0; x < width; x++)
                 {
-                    target[targetIndex++] =
+                    result._cells[targetIndex++] =
                             _cells[sourceOffset + xIndices[x]];
                 }
             }
@@ -3628,9 +3580,9 @@ public final class Matrix3DInt
             throw new IllegalArgumentException("Invalid coordinates");
         }
 
-        var clampedX = Math.max(0.0, Math.min(_width - 1.0, x));
-        var clampedY = Math.max(0.0, Math.min(height() - 1.0, y));
-        var clampedZ = Math.max(0.0, Math.min(_depth - 1.0, z));
+        var clampedX = Math.clamp(x, 0.0, _width - 1.0);
+        var clampedY = Math.clamp(y, 0.0, height() - 1.0);
+        var clampedZ = Math.clamp(z, 0.0, _depth - 1.0);
 
         return getUnchecked(
                 (int)Math.round(clampedX),
@@ -3703,7 +3655,7 @@ public final class Matrix3DInt
 
         for (var i = 0; i < _cells.length; i++)
         {
-            result.set(i, (double)_cells[i]);
+            result.set(i, _cells[i]);
         }
 
         return result;
@@ -3868,11 +3820,10 @@ public final class Matrix3DInt
     /// @return Независимый трёхмерный массив.
     public int[][][] toArray3D()
     {
-        var height = height();
-        var result = new int[height][_depth][_width];
+        var result = new int[_height][_depth][_width];
         var offset = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -3948,6 +3899,7 @@ public final class Matrix3DInt
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если координаты допустимы.
+    @Override
     public boolean contains(int x, int y, int z)
     {
         return (x | y | z) >= 0
@@ -3959,6 +3911,7 @@ public final class Matrix3DInt
     /// Проверяет принадлежность позиции матрице.
     /// @param position Координаты ячейки.
     /// @return true, если позиция допустима.
+    @Override
     public boolean contains(Vector3Int position)
     {
         return contains(position.x(), position.y(), position.z());
@@ -3967,6 +3920,7 @@ public final class Matrix3DInt
     /// Проверяет допустимость линейного индекса.
     /// @param index Линейный индекс ячейки.
     /// @return true, если индекс допустим.
+    @Override
     public boolean contains(int index)
     {
         return index >= 0 && index < _cells.length;
@@ -4010,16 +3964,15 @@ public final class Matrix3DInt
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если ячейка находится на поверхности.
+    @Override
     public boolean isBorder(int x, int y, int z)
     {
-        var height = height();
-
         return (x | y | z) >= 0
                 && x < _width
-                && y < height
+                && y < _height
                 && z < _depth
                 && (x == 0 || x == _width - 1
-                || y == 0 || y == height - 1
+                || y == 0 || y == _height - 1
                 || z == 0 || z == _depth - 1);
     }
 
@@ -4037,6 +3990,7 @@ public final class Matrix3DInt
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если ячейка находится на ребре.
+    @Override
     public boolean isEdge(int x, int y, int z)
     {
         if (!contains(x, y, z))
@@ -4066,6 +4020,7 @@ public final class Matrix3DInt
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если ячейка находится в углу.
+    @Override
     public boolean isCorner(int x, int y, int z)
     {
         return (x == 0 || x == _width - 1)
@@ -4083,6 +4038,7 @@ public final class Matrix3DInt
 
     /// Проверяет равенство размеров всех трёх осей.
     /// @return true, если матрица кубическая.
+    @Override
     public boolean isCube()
     {
         return _width == _depth && _width == height();
@@ -4100,6 +4056,7 @@ public final class Matrix3DInt
 
     /// Проверяет равенство всех ячеек нулю.
     /// @return true, если матрица нулевая.
+    @Override
     public boolean isZero()
     {
         return isFilled(0);
@@ -4227,14 +4184,13 @@ public final class Matrix3DInt
     /// @return true, если зеркальные ячейки по оси Y совпадают.
     public boolean isSymmetricY()
     {
-        var height = height();
         var stride = layerSize();
-        var half = height >> 1;
+        var half = _height >> 1;
 
         for (var y = 0; y < half; y++)
         {
             var first = y * stride;
-            var second = (height - 1 - y) * stride;
+            var second = (_height - 1 - y) * stride;
 
             if (!Arrays.equals(
                     _cells, first, first + stride,
@@ -4251,11 +4207,10 @@ public final class Matrix3DInt
     /// @return true, если зеркальные ячейки по оси Z совпадают.
     public boolean isSymmetricZ()
     {
-        var height = height();
         var stride = layerSize();
         var half = _depth >> 1;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * stride;
 
@@ -4329,9 +4284,7 @@ public final class Matrix3DInt
             return false;
         }
 
-        var height = height();
-
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -4591,19 +4544,18 @@ public final class Matrix3DInt
     @Override
     public String toString()
     {
-        var height = height();
         var builder = new StringBuilder();
         var index = 0;
 
         builder.append("Matrix3DInt[")
                 .append(_width)
                 .append('x')
-                .append(height)
+                .append(_height)
                 .append('x')
                 .append(_depth)
                 .append(']');
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             builder.append("\nY=").append(y);
 

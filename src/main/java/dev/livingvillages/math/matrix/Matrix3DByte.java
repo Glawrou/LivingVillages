@@ -5,14 +5,16 @@ import java.util.Arrays;
 
 /// Изменяемая трёхмерная матрица на основе одномерного массива byte.
 /// Ячейки располагаются последовательно вдоль осей X, Z и Y.
-/// Высота вычисляется по длине массива, ширине и глубине матрицы.
+/// Высота хранится отдельно.
 /// Поддерживает знаковые и беззнаковые значения, арифметические,
 /// побитовые и геометрические операции, работу с линиями,
 /// плоскостями и объёмными областями.
 /// Арифметические операции допускают циклическое переполнение byte.
-public final class Matrix3DByte
+@SuppressWarnings({"unused", "SuspiciousNameCombination", "SpellCheckingInspection", "GrazieInspection"})
+public final class Matrix3DByte implements Matrix3D
 {
     private final int _width;
+    private final int _height;
     private final int _depth;
     private final byte[] _cells;
 
@@ -23,6 +25,7 @@ public final class Matrix3DByte
     public Matrix3DByte(int width, int height, int depth)
     {
         _width = width;
+        _height = height;
         _depth = depth;
         _cells = new byte[calculateLength(width, height, depth)];
     }
@@ -55,6 +58,7 @@ public final class Matrix3DByte
         }
 
         _width = width;
+        _height = height;
         _depth = depth;
         _cells = cells.clone();
     }
@@ -64,6 +68,7 @@ public final class Matrix3DByte
     public Matrix3DByte(Matrix3DByte other)
     {
         _width = other._width;
+        _height = other._height;
         _depth = other._depth;
         _cells = other._cells.clone();
     }
@@ -85,6 +90,7 @@ public final class Matrix3DByte
 
     /// Возвращает ширину матрицы.
     /// @return Количество ячеек по оси X.
+    @Override
     public int width()
     {
         return _width;
@@ -92,13 +98,15 @@ public final class Matrix3DByte
 
     /// Возвращает высоту матрицы.
     /// @return Количество ячеек по оси Y.
+    @Override
     public int height()
     {
-        return _cells.length / layerSize();
+        return _height;
     }
 
     /// Возвращает глубину матрицы.
     /// @return Количество ячеек по оси Z.
+    @Override
     public int depth()
     {
         return _depth;
@@ -106,13 +114,15 @@ public final class Matrix3DByte
 
     /// Возвращает размеры матрицы.
     /// @return Вектор размеров матрицы.
+    @Override
     public Vector3Int size()
     {
-        return new Vector3Int(_width, height(), _depth);
+        return new Vector3Int(_width, _height, _depth);
     }
 
     /// Возвращает количество ячеек матрицы.
     /// @return Общее количество ячеек.
+    @Override
     public int length()
     {
         return _cells.length;
@@ -130,6 +140,7 @@ public final class Matrix3DByte
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(int x, int y, int z)
     {
         checkBounds(x, y, z);
@@ -140,6 +151,7 @@ public final class Matrix3DByte
     /// Преобразует позицию в линейный индекс.
     /// @param position Координаты ячейки.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(Vector3Int position)
     {
         return index(position.x(), position.y(), position.z());
@@ -152,6 +164,7 @@ public final class Matrix3DByte
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return Линейный индекс ячейки.
+    @Override
     public int indexUnchecked(int x, int y, int z)
     {
         return (y * _depth + z) * _width + x;
@@ -160,6 +173,7 @@ public final class Matrix3DByte
     /// Возвращает координату X по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси X.
+    @Override
     public int x(int index)
     {
         checkIndex(index);
@@ -170,6 +184,7 @@ public final class Matrix3DByte
     /// Возвращает координату Y по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси Y.
+    @Override
     public int y(int index)
     {
         checkIndex(index);
@@ -180,6 +195,7 @@ public final class Matrix3DByte
     /// Возвращает координату Z по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси Z.
+    @Override
     public int z(int index)
     {
         checkIndex(index);
@@ -190,6 +206,7 @@ public final class Matrix3DByte
     /// Преобразует линейный индекс в координаты.
     /// @param index Линейный индекс ячейки.
     /// @return Вектор координат ячейки.
+    @Override
     public Vector3Int position(int index)
     {
         checkIndex(index);
@@ -475,6 +492,7 @@ public final class Matrix3DByte
     }
 
     /// Обнуляет все ячейки матрицы.
+    @Override
     public void clear()
     {
         Arrays.fill(_cells, (byte)0);
@@ -513,10 +531,9 @@ public final class Matrix3DByte
         checkZ(z);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
         var offset = z * _width + x;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             _cells[y * layerSize + offset] = value;
         }
@@ -547,10 +564,9 @@ public final class Matrix3DByte
         checkZ(z);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
         var offset = z * _width;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var start = y * layerSize + offset;
 
@@ -706,11 +722,10 @@ public final class Matrix3DByte
         checkZ(z);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
-        var result = new byte[height];
+        var result = new byte[_height];
         var offset = z * _width + x;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             result[y] = _cells[y * layerSize + offset];
         }
@@ -771,16 +786,14 @@ public final class Matrix3DByte
         checkZ(z);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
-
-        if (values.length != height)
+        if (values.length != _height)
         {
             throw new IllegalArgumentException("Invalid line length");
         }
 
         var offset = z * _width + x;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             _cells[y * layerSize + offset] = values[y];
         }
@@ -838,13 +851,11 @@ public final class Matrix3DByte
         checkZ(z);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
-
-        checkArrayRange(destination, offset, height);
+        checkArrayRange(destination, offset, _height);
 
         var sourceOffset = z * _width + x;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             destination[offset + y] = _cells[y * layerSize + sourceOffset];
         }
@@ -876,12 +887,9 @@ public final class Matrix3DByte
     {
         checkZ(z);
 
-        var layerSize = layerSize();
-        var height = _cells.length / layerSize;
-        var result = new Matrix2DByte(_width, height);
-        var offset = z * _width;
+        var result = new Matrix2DByte(_width, _height);
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             result.setRow(y, getLineX(y, z));
         }
@@ -911,15 +919,14 @@ public final class Matrix3DByte
         checkX(x);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
-        var result = new Matrix2DByte(height, _depth);
+        var result = new Matrix2DByte(_height, _depth);
 
         for (var z = 0; z < _depth; z++)
         {
             var offset = z * _width + x;
-            var targetOffset = z * height;
+            var targetOffset = z * _height;
 
-            for (var y = 0; y < height; y++)
+            for (var y = 0; y < _height; y++)
             {
                 result.set(targetOffset + y, _cells[y * layerSize + offset]);
             }
@@ -936,16 +943,14 @@ public final class Matrix3DByte
         checkZ(z);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
-
-        if (source.width() != _width || source.height() != height)
+        if (source.width() != _width || source.height() != _height)
         {
             throw new IllegalArgumentException("Invalid plane dimensions");
         }
 
         var offset = z * _width;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             source.copyRow(y, _cells, y * layerSize + offset);
         }
@@ -974,9 +979,7 @@ public final class Matrix3DByte
         checkX(x);
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
-
-        if (source.width() != height || source.height() != _depth)
+        if (source.width() != _height || source.height() != _depth)
         {
             throw new IllegalArgumentException("Invalid plane dimensions");
         }
@@ -984,9 +987,9 @@ public final class Matrix3DByte
         for (var z = 0; z < _depth; z++)
         {
             var offset = z * _width + x;
-            var sourceOffset = z * height;
+            var sourceOffset = z * _height;
 
-            for (var y = 0; y < height; y++)
+            for (var y = 0; y < _height; y++)
             {
                 _cells[y * layerSize + offset] = source.get(sourceOffset + y);
             }
@@ -1007,11 +1010,10 @@ public final class Matrix3DByte
         }
 
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
         var firstOffset = first * _width;
         var secondOffset = second * _width;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * layerSize;
 
@@ -1086,11 +1088,9 @@ public final class Matrix3DByte
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = (byte)(_cells[i] + cells[i]);
+            _cells[i] = (byte)(_cells[i] + other._cells[i]);
         }
     }
 
@@ -1116,11 +1116,9 @@ public final class Matrix3DByte
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = (byte)(_cells[i] - cells[i]);
+            _cells[i] = (byte)(_cells[i] - other._cells[i]);
         }
     }
 
@@ -1156,11 +1154,9 @@ public final class Matrix3DByte
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = (byte)(_cells[i] * cells[i]);
+            _cells[i] = (byte)(_cells[i] * other._cells[i]);
         }
     }
 
@@ -1297,7 +1293,7 @@ public final class Matrix3DByte
         {
             var value = _cells[i] & 0xFF;
 
-            _cells[i] = (byte)(value < min ? min : value > max ? max : value);
+            _cells[i] = (byte)(value < min ? min : Math.min(value, max));
         }
     }
 
@@ -1334,11 +1330,9 @@ public final class Matrix3DByte
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] &= cells[i];
+            _cells[i] &= other._cells[i];
         }
     }
 
@@ -1375,11 +1369,9 @@ public final class Matrix3DByte
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] |= cells[i];
+            _cells[i] |= other._cells[i];
         }
     }
 
@@ -1411,11 +1403,9 @@ public final class Matrix3DByte
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] ^= cells[i];
+            _cells[i] ^= other._cells[i];
         }
     }
 
@@ -1476,10 +1466,7 @@ public final class Matrix3DByte
         {
             var value = _cells[i] & 0xFF;
 
-            if (value < result)
-            {
-                result = value;
-            }
+            result = Math.min(result, value);
         }
 
         return result;
@@ -1658,14 +1645,13 @@ public final class Matrix3DByte
     public void flipY()
     {
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
-        var half = height >> 1;
+        var half = _height >> 1;
 
         for (var y = 0; y < half; y++)
         {
             swapRanges(
                     y * layerSize,
-                    (height - 1 - y) * layerSize,
+                    (_height - 1 - y) * layerSize,
                     layerSize
             );
         }
@@ -1694,18 +1680,16 @@ public final class Matrix3DByte
     /// @return Новая матрица с координатами (y, x, z).
     public Matrix3DByte transposeXY()
     {
-        var height = height();
-        var result = new Matrix3DByte(height, _width, _depth);
-        var target = result._cells;
+        var result = new Matrix3DByte(_height, _width, _depth);
         var sourceIndex = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
                 for (var x = 0; x < _width; x++)
                 {
-                    target[(x * _depth + z) * height + y] =
+                    result._cells[(x * _depth + z) * _height + y] =
                             _cells[sourceIndex++];
                 }
             }
@@ -1718,11 +1702,8 @@ public final class Matrix3DByte
     /// @return Новая матрица с координатами (z, y, x).
     public Matrix3DByte transposeXZ()
     {
-        var height = height();
         var layerSize = layerSize();
-        var result = new Matrix3DByte(_depth, height, _width);
-        var target = result._cells;
-
+        var result = new Matrix3DByte(_depth, _height, _width);
         for (var offset = 0; offset < _cells.length; offset += layerSize)
         {
             for (var z = 0; z < _depth; z++)
@@ -1731,7 +1712,7 @@ public final class Matrix3DByte
 
                 for (var x = 0; x < _width; x++)
                 {
-                    target[offset + x * _depth + z] = _cells[row + x];
+                    result._cells[offset + x * _depth + z] = _cells[row + x];
                 }
             }
         }
@@ -1743,21 +1724,19 @@ public final class Matrix3DByte
     /// @return Новая матрица с координатами (x, z, y).
     public Matrix3DByte transposeYZ()
     {
-        var height = height();
-        var result = new Matrix3DByte(_width, _depth, height);
-        var target = result._cells;
+        var result = new Matrix3DByte(_width, _depth, _height);
         var sourceOffset = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
-                var targetOffset = (z * height + y) * _width;
+                var targetOffset = (z * _height + y) * _width;
 
                 System.arraycopy(
                         _cells,
                         sourceOffset,
-                        target,
+                        result._cells,
                         targetOffset,
                         _width
                 );
@@ -1774,22 +1753,20 @@ public final class Matrix3DByte
     /// @return Повёрнутая матрица.
     public Matrix3DByte rotateX90()
     {
-        var height = height();
-        var result = new Matrix3DByte(_width, _depth, height);
-        var target = result._cells;
+        var result = new Matrix3DByte(_width, _depth, _height);
         var sourceOffset = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
                 var targetOffset =
-                        ((_depth - 1 - z) * height + y) * _width;
+                        ((_depth - 1 - z) * _height + y) * _width;
 
                 System.arraycopy(
                         _cells,
                         sourceOffset,
-                        target,
+                        result._cells,
                         targetOffset,
                         _width
                 );
@@ -1806,11 +1783,8 @@ public final class Matrix3DByte
     /// @return Повёрнутая матрица.
     public Matrix3DByte rotateY90()
     {
-        var height = height();
         var layerSize = layerSize();
-        var result = new Matrix3DByte(_depth, height, _width);
-        var target = result._cells;
-
+        var result = new Matrix3DByte(_depth, _height, _width);
         for (var offset = 0; offset < _cells.length; offset += layerSize)
         {
             for (var z = 0; z < _depth; z++)
@@ -1819,7 +1793,7 @@ public final class Matrix3DByte
 
                 for (var x = 0; x < _width; x++)
                 {
-                    target[offset + (_width - 1 - x) * _depth + z] =
+                    result._cells[offset + (_width - 1 - x) * _depth + z] =
                             _cells[sourceOffset + x];
                 }
             }
@@ -1833,20 +1807,18 @@ public final class Matrix3DByte
     /// @return Повёрнутая матрица.
     public Matrix3DByte rotateZ90()
     {
-        var height = height();
-        var result = new Matrix3DByte(height, _width, _depth);
-        var target = result._cells;
+        var result = new Matrix3DByte(_height, _width, _depth);
         var sourceIndex = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
-            var targetX = height - 1 - y;
+            var targetX = _height - 1 - y;
 
             for (var z = 0; z < _depth; z++)
             {
                 for (var x = 0; x < _width; x++)
                 {
-                    target[(x * _depth + z) * height + targetX] =
+                    result._cells[(x * _depth + z) * _height + targetX] =
                             _cells[sourceIndex++];
                 }
             }
@@ -1859,22 +1831,20 @@ public final class Matrix3DByte
     /// @return Повёрнутая матрица.
     public Matrix3DByte rotateX270()
     {
-        var height = height();
-        var result = new Matrix3DByte(_width, _depth, height);
-        var target = result._cells;
+        var result = new Matrix3DByte(_width, _depth, _height);
         var sourceOffset = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
                 var targetOffset =
-                        (z * height + height - 1 - y) * _width;
+                        (z * _height + _height - 1 - y) * _width;
 
                 System.arraycopy(
                         _cells,
                         sourceOffset,
-                        target,
+                        result._cells,
                         targetOffset,
                         _width
                 );
@@ -1890,11 +1860,8 @@ public final class Matrix3DByte
     /// @return Повёрнутая матрица.
     public Matrix3DByte rotateY270()
     {
-        var height = height();
         var layerSize = layerSize();
-        var result = new Matrix3DByte(_depth, height, _width);
-        var target = result._cells;
-
+        var result = new Matrix3DByte(_depth, _height, _width);
         for (var offset = 0; offset < _cells.length; offset += layerSize)
         {
             for (var z = 0; z < _depth; z++)
@@ -1904,7 +1871,7 @@ public final class Matrix3DByte
 
                 for (var x = 0; x < _width; x++)
                 {
-                    target[offset + x * _depth + targetX] =
+                    result._cells[offset + x * _depth + targetX] =
                             _cells[sourceOffset + x];
                 }
             }
@@ -1917,18 +1884,16 @@ public final class Matrix3DByte
     /// @return Повёрнутая матрица.
     public Matrix3DByte rotateZ270()
     {
-        var height = height();
-        var result = new Matrix3DByte(height, _width, _depth);
-        var target = result._cells;
+        var result = new Matrix3DByte(_height, _width, _depth);
         var sourceIndex = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
                 for (var x = 0; x < _width; x++)
                 {
-                    target[((_width - 1 - x) * _depth + z) * height + y] =
+                    result._cells[((_width - 1 - x) * _depth + z) * _height + y] =
                             _cells[sourceIndex++];
                 }
             }
@@ -1979,13 +1944,12 @@ public final class Matrix3DByte
     public void rotateZ180()
     {
         var layerSize = layerSize();
-        var height = _cells.length / layerSize;
-        var half = height >> 1;
+        var half = _height >> 1;
 
         for (var y = 0; y < half; y++)
         {
             var firstLayer = y * layerSize;
-            var secondLayer = (height - 1 - y) * layerSize;
+            var secondLayer = (_height - 1 - y) * layerSize;
 
             for (var z = 0; z < _depth; z++)
             {
@@ -2004,7 +1968,7 @@ public final class Matrix3DByte
             }
         }
 
-        if ((height & 1) != 0)
+        if ((_height & 1) != 0)
         {
             var layerOffset = half * layerSize;
             var halfWidth = _width >> 1;
@@ -2242,7 +2206,7 @@ public final class Matrix3DByte
                 0, 0, 0,
                 0, 0, 0,
                 Math.min(_width, width),
-                Math.min(height(), height),
+                Math.min(_height, height),
                 Math.min(_depth, depth)
         );
 
@@ -2276,11 +2240,10 @@ public final class Matrix3DByte
     /// @return Независимый трёхмерный массив.
     public byte[][][] toArray3D()
     {
-        var height = height();
-        var result = new byte[height][_depth][_width];
+        var result = new byte[_height][_depth][_width];
         var offset = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             for (var z = 0; z < _depth; z++)
             {
@@ -2318,16 +2281,16 @@ public final class Matrix3DByte
         var result = new Matrix3DByte(width, height, depth);
         var offset = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var layer : values)
         {
-            if (values[y].length != depth)
+            if (layer.length != depth)
             {
                 throw new IllegalArgumentException("Non-rectangular array");
             }
 
             for (var z = 0; z < depth; z++)
             {
-                var row = values[y][z];
+                var row = layer[z];
 
                 if (row.length != width)
                 {
@@ -2348,6 +2311,7 @@ public final class Matrix3DByte
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если координаты допустимы.
+    @Override
     public boolean contains(int x, int y, int z)
     {
         return x >= 0
@@ -2355,12 +2319,13 @@ public final class Matrix3DByte
                 && z >= 0
                 && z < _depth
                 && y >= 0
-                && y < height();
+                && y < _height;
     }
 
     /// Проверяет принадлежность позиции матрице.
     /// @param position Координаты ячейки.
     /// @return true, если позиция допустима.
+    @Override
     public boolean contains(Vector3Int position)
     {
         return contains(position.x(), position.y(), position.z());
@@ -2369,6 +2334,7 @@ public final class Matrix3DByte
     /// Проверяет допустимость линейного индекса.
     /// @param index Линейный индекс ячейки.
     /// @return true, если индекс допустим.
+    @Override
     public boolean contains(int index)
     {
         return index >= 0 && index < _cells.length;
@@ -2394,7 +2360,7 @@ public final class Matrix3DByte
                 && depth > 0
                 && x <= _width - width
                 && z <= _depth - depth
-                && y <= height() - height;
+                && y <= _height - height;
     }
 
     /// Проверяет принадлежность ячейки внешней поверхности.
@@ -2402,18 +2368,17 @@ public final class Matrix3DByte
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если ячейка находится на границе.
+    @Override
     public boolean isBorder(int x, int y, int z)
     {
-        var height = height();
-
         return x >= 0
                 && x < _width
                 && y >= 0
-                && y < height
+                && y < _height
                 && z >= 0
                 && z < _depth
                 && (x == 0 || x == _width - 1
-                || y == 0 || y == height - 1
+                || y == 0 || y == _height - 1
                 || z == 0 || z == _depth - 1);
     }
 
@@ -2423,19 +2388,18 @@ public final class Matrix3DByte
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если ячейка находится на ребре.
+    @Override
     public boolean isEdge(int x, int y, int z)
     {
-        var height = height();
-
         if (x < 0 || x >= _width
-                || y < 0 || y >= height
+                || y < 0 || y >= _height
                 || z < 0 || z >= _depth)
         {
             return false;
         }
 
         var borderX = x == 0 || x == _width - 1;
-        var borderY = y == 0 || y == height - 1;
+        var borderY = y == 0 || y == _height - 1;
         var borderZ = z == 0 || z == _depth - 1;
 
         return borderX && (borderY || borderZ)
@@ -2447,18 +2411,20 @@ public final class Matrix3DByte
     /// @param y Координата по оси Y.
     /// @param z Координата по оси Z.
     /// @return true, если ячейка находится в углу.
+    @Override
     public boolean isCorner(int x, int y, int z)
     {
         return (x == 0 || x == _width - 1)
                 && (z == 0 || z == _depth - 1)
-                && (y == 0 || y == height() - 1);
+                && (y == 0 || y == _height - 1);
     }
 
     /// Проверяет равенство всех размеров матрицы.
     /// @return true, если матрица имеет форму куба.
+    @Override
     public boolean isCube()
     {
-        return _width == _depth && _width == height();
+        return _width == _depth && _width == _height;
     }
 
     /// Проверяет совпадение размеров матриц.
@@ -2473,6 +2439,7 @@ public final class Matrix3DByte
 
     /// Проверяет равенство всех ячеек нулю.
     /// @return true, если матрица нулевая.
+    @Override
     public boolean isZero()
     {
         return isFilled((byte)0);
@@ -2569,7 +2536,7 @@ public final class Matrix3DByte
     /// @throws IndexOutOfBoundsException Если координата недопустима.
     private void checkY(int y)
     {
-        if (y < 0 || y >= height())
+        if (y < 0 || y >= _height)
         {
             throw new IndexOutOfBoundsException("Invalid Y coordinate");
         }
@@ -2667,19 +2634,18 @@ public final class Matrix3DByte
     @Override
     public String toString()
     {
-        var height = height();
         var builder = new StringBuilder();
         var index = 0;
 
         builder.append("Matrix3DByte[")
                 .append(_width)
                 .append('x')
-                .append(height)
+                .append(_height)
                 .append('x')
                 .append(_depth)
                 .append(']');
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             builder.append("\nY=").append(y);
 
@@ -2704,3 +2670,4 @@ public final class Matrix3DByte
         return builder.toString();
     }
 }
+

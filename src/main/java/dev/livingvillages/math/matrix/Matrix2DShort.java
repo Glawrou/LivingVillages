@@ -5,13 +5,15 @@ import java.util.Arrays;
 
 /// Изменяемая двумерная матрица на основе одномерного массива short.
 /// Ячейки располагаются последовательно вдоль осей X и Y.
-/// Высота вычисляется по длине массива и ширине матрицы.
+/// Ширина и высота хранятся в отдельных полях.
 /// Поддерживает знаковые и беззнаковые значения, арифметические,
 /// побитовые и геометрические операции, а также работу с областями.
 /// Арифметические операции допускают циклическое переполнение short.
-public final class Matrix2DShort
+@SuppressWarnings({"unused", "SuspiciousNameCombination", "GrazieInspection"})
+public final class Matrix2DShort implements Matrix2D
 {
     private final int _width;
+    private final int _height;
     private final short[] _cells;
 
     /// Создаёт двумерную матрицу с нулевыми значениями.
@@ -20,6 +22,7 @@ public final class Matrix2DShort
     public Matrix2DShort(int width, int height)
     {
         _width = width;
+        _height = height;
         _cells = new short[calculateLength(width, height)];
     }
 
@@ -49,6 +52,7 @@ public final class Matrix2DShort
         }
 
         _width = width;
+        _height = height;
         _cells = cells.clone();
     }
 
@@ -57,6 +61,7 @@ public final class Matrix2DShort
     public Matrix2DShort(Matrix2DShort other)
     {
         _width = other._width;
+        _height = other._height;
         _cells = other._cells.clone();
     }
 
@@ -77,6 +82,7 @@ public final class Matrix2DShort
 
     /// Возвращает ширину матрицы.
     /// @return Количество ячеек по оси X.
+    @Override
     public int width()
     {
         return _width;
@@ -84,13 +90,15 @@ public final class Matrix2DShort
 
     /// Возвращает высоту матрицы.
     /// @return Количество ячеек по оси Y.
+    @Override
     public int height()
     {
-        return _cells.length / _width;
+        return _height;
     }
 
     /// Возвращает размеры матрицы.
     /// @return Вектор размеров матрицы.
+    @Override
     public Vector2Int size()
     {
         return new Vector2Int(_width, height());
@@ -98,6 +106,7 @@ public final class Matrix2DShort
 
     /// Возвращает количество ячеек матрицы.
     /// @return Общее количество ячеек.
+    @Override
     public int length()
     {
         return _cells.length;
@@ -107,6 +116,7 @@ public final class Matrix2DShort
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(int x, int y)
     {
         checkBounds(x, y);
@@ -117,6 +127,7 @@ public final class Matrix2DShort
     /// Преобразует позицию в линейный индекс.
     /// @param position Координаты ячейки.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(Vector2Int position)
     {
         return index(position.x(), position.y());
@@ -127,6 +138,7 @@ public final class Matrix2DShort
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return Линейный индекс ячейки.
+    @Override
     public int indexUnchecked(int x, int y)
     {
         return y * _width + x;
@@ -135,6 +147,7 @@ public final class Matrix2DShort
     /// Возвращает координату X по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси X.
+    @Override
     public int x(int index)
     {
         checkIndex(index);
@@ -145,6 +158,7 @@ public final class Matrix2DShort
     /// Возвращает координату Y по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси Y.
+    @Override
     public int y(int index)
     {
         checkIndex(index);
@@ -155,6 +169,7 @@ public final class Matrix2DShort
     /// Преобразует линейный индекс в координаты.
     /// @param index Линейный индекс ячейки.
     /// @return Вектор координат ячейки.
+    @Override
     public Vector2Int position(int index)
     {
         checkIndex(index);
@@ -416,6 +431,7 @@ public final class Matrix2DShort
     }
 
     /// Обнуляет все ячейки матрицы.
+    @Override
     public void clear()
     {
         Arrays.fill(_cells, (short)0);
@@ -722,11 +738,9 @@ public final class Matrix2DShort
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = (short)(_cells[i] + cells[i]);
+            _cells[i] = (short)(_cells[i] + other._cells[i]);
         }
     }
 
@@ -752,11 +766,9 @@ public final class Matrix2DShort
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = (short)(_cells[i] - cells[i]);
+            _cells[i] = (short)(_cells[i] - other._cells[i]);
         }
     }
 
@@ -792,11 +804,9 @@ public final class Matrix2DShort
     {
         checkSize(other);
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] = (short)(_cells[i] * cells[i]);
+            _cells[i] = (short)(_cells[i] * other._cells[i]);
         }
     }
 
@@ -816,9 +826,6 @@ public final class Matrix2DShort
         var targetWidth = other._width;
         var result = new Matrix2DShort(targetWidth, height);
 
-        var right = other._cells;
-        var target = result._cells;
-
         for (var y = 0; y < height; y++)
         {
             var sourceOffset = y * _width;
@@ -837,8 +844,9 @@ public final class Matrix2DShort
 
                 for (var x = 0; x < targetWidth; x++)
                 {
-                    target[targetOffset + x] +=
-                            value * right[rightOffset + x];
+                    result._cells[targetOffset + x] = (short)(
+                            result._cells[targetOffset + x]
+                                    + value * other._cells[rightOffset + x]);
                 }
             }
         }
@@ -980,7 +988,7 @@ public final class Matrix2DShort
         {
             var value = _cells[i] & 0xFFFF;
 
-            _cells[i] = (short)(value < min ? min : value > max ? max : value);
+            _cells[i] = (short)(value < min ? min : Math.min(value, max));
         }
     }
 
@@ -1017,11 +1025,9 @@ public final class Matrix2DShort
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] &= cells[i];
+            _cells[i] &= other._cells[i];
         }
     }
 
@@ -1058,11 +1064,9 @@ public final class Matrix2DShort
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] |= cells[i];
+            _cells[i] |= other._cells[i];
         }
     }
 
@@ -1094,11 +1098,9 @@ public final class Matrix2DShort
             return;
         }
 
-        var cells = other._cells;
-
         for (var i = 0; i < _cells.length; i++)
         {
-            _cells[i] ^= cells[i];
+            _cells[i] ^= other._cells[i];
         }
     }
 
@@ -1159,10 +1161,7 @@ public final class Matrix2DShort
         {
             var value = _cells[i] & 0xFFFF;
 
-            if (value < result)
-            {
-                result = value;
-            }
+            result = Math.min(result, value);
         }
 
         return result;
@@ -1370,7 +1369,6 @@ public final class Matrix2DShort
     {
         var height = height();
         var result = new Matrix2DShort(height, _width);
-        var target = result._cells;
 
         for (var y = 0; y < height; y++)
         {
@@ -1378,7 +1376,7 @@ public final class Matrix2DShort
 
             for (var x = 0; x < _width; x++)
             {
-                target[x * height + y] = _cells[offset + x];
+                result._cells[x * height + y] = _cells[offset + x];
             }
         }
 
@@ -1417,7 +1415,6 @@ public final class Matrix2DShort
     {
         var height = height();
         var result = new Matrix2DShort(height, _width);
-        var target = result._cells;
 
         for (var y = 0; y < height; y++)
         {
@@ -1426,7 +1423,7 @@ public final class Matrix2DShort
 
             for (var x = 0; x < _width; x++)
             {
-                target[x * height + targetX] =
+                result._cells[x * height + targetX] =
                         _cells[sourceOffset + x];
             }
         }
@@ -1447,7 +1444,6 @@ public final class Matrix2DShort
     {
         var height = height();
         var result = new Matrix2DShort(height, _width);
-        var target = result._cells;
 
         for (var y = 0; y < height; y++)
         {
@@ -1455,7 +1451,7 @@ public final class Matrix2DShort
 
             for (var x = 0; x < _width; x++)
             {
-                target[(_width - 1 - x) * height + y] =
+                result._cells[(_width - 1 - x) * height + y] =
                         _cells[sourceOffset + x];
             }
         }
@@ -1812,6 +1808,7 @@ public final class Matrix2DShort
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если координаты допустимы.
+    @Override
     public boolean contains(int x, int y)
     {
         return x >= 0
@@ -1823,6 +1820,7 @@ public final class Matrix2DShort
     /// Проверяет принадлежность позиции матрице.
     /// @param position Координаты ячейки.
     /// @return true, если позиция допустима.
+    @Override
     public boolean contains(Vector2Int position)
     {
         return contains(position.x(), position.y());
@@ -1831,6 +1829,7 @@ public final class Matrix2DShort
     /// Проверяет допустимость линейного индекса.
     /// @param index Линейный индекс ячейки.
     /// @return true, если индекс допустим.
+    @Override
     public boolean contains(int index)
     {
         return index >= 0 && index < _cells.length;
@@ -1858,6 +1857,7 @@ public final class Matrix2DShort
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если ячейка находится на границе.
+    @Override
     public boolean isBorder(int x, int y)
     {
         var height = height();
@@ -1874,6 +1874,7 @@ public final class Matrix2DShort
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если ячейка находится в углу.
+    @Override
     public boolean isCorner(int x, int y)
     {
         return (x == 0 || x == _width - 1)
@@ -1882,6 +1883,7 @@ public final class Matrix2DShort
 
     /// Проверяет равенство ширины и высоты матрицы.
     /// @return true, если матрица квадратная.
+    @Override
     public boolean isSquare()
     {
         return _width == height();
@@ -1898,6 +1900,7 @@ public final class Matrix2DShort
 
     /// Проверяет равенство всех ячеек нулю.
     /// @return true, если матрица нулевая.
+    @Override
     public boolean isZero()
     {
         return isFilled((short)0);
@@ -1994,7 +1997,7 @@ public final class Matrix2DShort
         return true;
     }
 
-    /// Обменивает два неперекрывающихся диапазона массива.
+    /// Обменивает два диапазона массива, которые не пересекаются.
     /// @param first Начальный индекс первого диапазона.
     /// @param second Начальный индекс второго диапазона.
     /// @param length Количество обмениваемых ячеек.

@@ -6,15 +6,17 @@ import java.util.Arrays;
 
 /// Изменяемая двумерная матрица с компонентами типа long.
 /// Хранит элементы в одномерном массиве в порядке X, Y.
-/// Высота вычисляется на основе длины массива и ширины.
+/// Ширина и высота хранятся отдельно.
 /// Поддерживает знаковые и беззнаковые арифметические операции,
 /// побитовые операции, статистику, геометрические преобразования
 /// и операции над прямоугольными областями.
 /// Целочисленные операции допускают циклическое переполнение.
 /// Компиляция и тестирование реализации не проводились.
-public final class Matrix2DLong
+@SuppressWarnings({"unused", "SpellCheckingInspection", "GrazieInspection"})
+public final class Matrix2DLong implements Matrix2D
 {
     private final int _width;
+    private final int _height;
     private final long[] _cells;
 
     /// Создаёт матрицу, заполненную нулями.
@@ -24,6 +26,7 @@ public final class Matrix2DLong
     {
         _cells = new long[calculateLength(width, height)];
         _width = width;
+        _height = height;
     }
 
     /// Создаёт матрицу, заполненную указанным значением.
@@ -52,6 +55,7 @@ public final class Matrix2DLong
         }
 
         _width = width;
+        _height = height;
         _cells = cells.clone();
     }
 
@@ -60,6 +64,7 @@ public final class Matrix2DLong
     public Matrix2DLong(Matrix2DLong other)
     {
         _width = other._width;
+        _height = other._height;
         _cells = other._cells.clone();
     }
 
@@ -80,6 +85,7 @@ public final class Matrix2DLong
 
     /// Возвращает ширину матрицы.
     /// @return Размер по оси X.
+    @Override
     public int width()
     {
         return _width;
@@ -87,13 +93,15 @@ public final class Matrix2DLong
 
     /// Возвращает высоту матрицы.
     /// @return Размер по оси Y.
+    @Override
     public int height()
     {
-        return _cells.length / _width;
+        return _height;
     }
 
     /// Возвращает размеры матрицы.
     /// @return Вектор размеров по осям X и Y.
+    @Override
     public Vector2Int size()
     {
         return new Vector2Int(_width, height());
@@ -101,6 +109,7 @@ public final class Matrix2DLong
 
     /// Возвращает количество элементов.
     /// @return Длина внутреннего массива.
+    @Override
     public int length()
     {
         return _cells.length;
@@ -110,6 +119,7 @@ public final class Matrix2DLong
     /// @param x Координата X.
     /// @param y Координата Y.
     /// @return Линейный индекс.
+    @Override
     public int index(int x, int y)
     {
         checkBounds(x, y);
@@ -119,6 +129,7 @@ public final class Matrix2DLong
     /// Преобразует позицию в линейный индекс.
     /// @param position Позиция элемента.
     /// @return Линейный индекс.
+    @Override
     public int index(Vector2Int position)
     {
         return index(position.x(), position.y());
@@ -128,6 +139,7 @@ public final class Matrix2DLong
     /// @param x Допустимая координата X.
     /// @param y Допустимая координата Y.
     /// @return Линейный индекс.
+    @Override
     public int indexUnchecked(int x, int y)
     {
         return y * _width + x;
@@ -136,6 +148,7 @@ public final class Matrix2DLong
     /// Возвращает координату X по линейному индексу.
     /// @param index Линейный индекс.
     /// @return Координата X.
+    @Override
     public int x(int index)
     {
         checkIndex(index);
@@ -145,6 +158,7 @@ public final class Matrix2DLong
     /// Возвращает координату Y по линейному индексу.
     /// @param index Линейный индекс.
     /// @return Координата Y.
+    @Override
     public int y(int index)
     {
         checkIndex(index);
@@ -154,6 +168,7 @@ public final class Matrix2DLong
     /// Преобразует линейный индекс в позицию.
     /// @param index Линейный индекс.
     /// @return Позиция элемента.
+    @Override
     public Vector2Int position(int index)
     {
         checkIndex(index);
@@ -358,6 +373,7 @@ public final class Matrix2DLong
     }
 
     /// Обнуляет все элементы матрицы.
+    @Override
     public void clear()
     {
         Arrays.fill(_cells, 0L);
@@ -390,9 +406,7 @@ public final class Matrix2DLong
     {
         checkColumn(x);
 
-        var height = height();
-
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             _cells[y * _width + x] = value;
         }
@@ -475,9 +489,8 @@ public final class Matrix2DLong
     /// @param value Значение заполнения.
     public void fillBorder(long value)
     {
-        var height = height();
 
-        if (_width <= 2 || height <= 2)
+        if (_width <= 2 || _height <= 2)
         {
             fill(value);
             return;
@@ -492,7 +505,7 @@ public final class Matrix2DLong
                 value
         );
 
-        for (var y = 1; y < height - 1; y++)
+        for (var y = 1; y < _height - 1; y++)
         {
             var offset = y * _width;
 
@@ -579,10 +592,9 @@ public final class Matrix2DLong
     {
         checkColumn(x);
 
-        var height = height();
-        var result = new long[height];
+        var result = new long[_height];
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             result[y] = _cells[y * _width + x];
         }
@@ -614,11 +626,9 @@ public final class Matrix2DLong
     {
         checkColumn(x);
 
-        var height = height();
+        checkArrayRange(destination.length, offset, _height);
 
-        checkArrayRange(destination.length, offset, height);
-
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             destination[offset + y] = _cells[y * _width + x];
         }
@@ -666,11 +676,9 @@ public final class Matrix2DLong
     {
         checkColumn(x);
 
-        var height = height();
+        checkArrayRange(source.length, offset, _height);
 
-        checkArrayRange(source.length, offset, height);
-
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             _cells[y * _width + x] = source[offset + y];
         }
@@ -2121,13 +2129,12 @@ public final class Matrix2DLong
     /// Отражает матрицу вдоль оси Y без создания копии.
     public void flipVertical()
     {
-        var height = height();
 
-        for (var y = 0; y < height / 2; y++)
+        for (var y = 0; y < _height / 2; y++)
         {
             swapRanges(
                     y * _width,
-                    (height - 1 - y) * _width,
+                    (_height - 1 - y) * _width,
                     _width
             );
         }
@@ -2147,6 +2154,7 @@ public final class Matrix2DLong
 
     /// Транспонирует матрицу, меняя местами оси X и Y.
     /// @return Новая транспонированная матрица.
+    @SuppressWarnings("SuspiciousNameCombination")
     public Matrix2DLong transpose()
     {
         var newWidth = height();
@@ -2185,8 +2193,9 @@ public final class Matrix2DLong
     }
 
     /// Поворачивает матрицу на 90 градусов против часовой стрелки.
-    /// Предполагает направление оси Y вверх.
+    /// Ось Y направлена вверх.
     /// @return Новая повёрнутая матрица.
+    @SuppressWarnings("SuspiciousNameCombination")
     public Matrix2DLong rotateLeft()
     {
         var newWidth = height();
@@ -2209,8 +2218,9 @@ public final class Matrix2DLong
     }
 
     /// Поворачивает матрицу на 90 градусов по часовой стрелке.
-    /// Предполагает направление оси Y вверх.
+    /// Ось Y направлена вверх.
     /// @return Новая повёрнутая матрица.
+    @SuppressWarnings("SuspiciousNameCombination")
     public Matrix2DLong rotateRight()
     {
         var newWidth = height();
@@ -2306,11 +2316,10 @@ public final class Matrix2DLong
             return copy();
         }
 
-        var height = height();
-        var result = new Matrix2DLong(_width, height, defaultValue);
+        var result = new Matrix2DLong(_width, _height, defaultValue);
 
         if (x <= -_width || x >= _width
-                || y <= -height || y >= height)
+                || y <= -_height || y >= _height)
         {
             return result;
         }
@@ -2321,7 +2330,7 @@ public final class Matrix2DLong
         var targetY = Math.max(0, y);
 
         var copyWidth = _width - Math.abs(x);
-        var copyHeight = height - Math.abs(y);
+        var copyHeight = _height - Math.abs(y);
 
         result.copyRegionUnchecked(
                 this,
@@ -2549,11 +2558,10 @@ public final class Matrix2DLong
     /// @return Значение ближайшего элемента.
     public long sampleNearest(double x, double y)
     {
-        var height = height();
 
         if (!Double.isFinite(x) || !Double.isFinite(y)
                 || x < 0.0 || x > _width - 1.0
-                || y < 0.0 || y > height - 1.0)
+                || y < 0.0 || y > _height - 1.0)
         {
             throw new IndexOutOfBoundsException(
                     "Position outside matrix."
@@ -2948,10 +2956,9 @@ public final class Matrix2DLong
     /// @return Массив с индексами [y][x].
     public long[][] toArray2D()
     {
-        var height = height();
-        var result = new long[height][_width];
+        var result = new long[_height][_width];
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             System.arraycopy(
                     _cells, y * _width,
@@ -3006,16 +3013,18 @@ public final class Matrix2DLong
     /// @param x Координата X.
     /// @param y Координата Y.
     /// @return true, если координаты находятся внутри матрицы.
+    @Override
     public boolean contains(int x, int y)
     {
         return (x | y) >= 0
                 && x < _width
-                && (long) y * _width < _cells.length;
+                && y < _height;
     }
 
     /// Проверяет принадлежность позиции матрице.
     /// @param position Проверяемая позиция.
     /// @return true, если позиция находится внутри матрицы.
+    @Override
     public boolean contains(Vector2Int position)
     {
         return contains(position.x(), position.y());
@@ -3024,6 +3033,7 @@ public final class Matrix2DLong
     /// Проверяет допустимость линейного индекса.
     /// @param index Проверяемый индекс.
     /// @return true, если индекс находится внутри массива.
+    @Override
     public boolean contains(int index)
     {
         return index >= 0 && index < _cells.length;
@@ -3062,6 +3072,7 @@ public final class Matrix2DLong
     /// @param x Координата X.
     /// @param y Координата Y.
     /// @return true, если элемент находится на границе.
+    @Override
     public boolean isBorder(int x, int y)
     {
         return contains(x, y)
@@ -3081,6 +3092,7 @@ public final class Matrix2DLong
     /// @param x Координата X.
     /// @param y Координата Y.
     /// @return true, если элемент находится в углу.
+    @Override
     public boolean isCorner(int x, int y)
     {
         return contains(x, y)
@@ -3107,9 +3119,10 @@ public final class Matrix2DLong
 
     /// Проверяет равенство ширины и высоты.
     /// @return true, если матрица квадратная.
+    @Override
     public boolean isSquare()
     {
-        return (long) _width * _width == _cells.length;
+        return _width == _height;
     }
 
     /// Проверяет равенство размеров двух матриц.
@@ -3124,6 +3137,7 @@ public final class Matrix2DLong
 
     /// Проверяет, заполнена ли матрица нулями.
     /// @return true, если все элементы равны нулю.
+    @Override
     public boolean isZero()
     {
         return isFilled(0L);
@@ -3175,9 +3189,7 @@ public final class Matrix2DLong
     {
         checkColumn(x);
 
-        var height = height();
-
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             if (_cells[y * _width + x] != value)
             {
@@ -3192,9 +3204,8 @@ public final class Matrix2DLong
     /// @return true, если все внедиагональные элементы равны нулю.
     public boolean isDiagonal()
     {
-        var height = height();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * _width;
 
@@ -3288,12 +3299,11 @@ public final class Matrix2DLong
     /// @return true, если противоположные строки равны.
     public boolean isSymmetricY()
     {
-        var height = height();
 
-        for (var y = 0; y < height / 2; y++)
+        for (var y = 0; y < _height / 2; y++)
         {
             var first = y * _width;
-            var second = (height - 1 - y) * _width;
+            var second = (_height - 1 - y) * _width;
 
             if (!Arrays.equals(
                     _cells, first, first + _width,

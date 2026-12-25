@@ -6,14 +6,16 @@ import java.util.Arrays;
 /// Изменяемая двумерная битовая матрица на основе массива long.
 /// Каждая ячейка занимает один бит и хранит значение true или false.
 /// Ячейки располагаются последовательно вдоль осей X и Y.
-/// Высота вычисляется по количеству ячеек и ширине матрицы.
+/// Высота хранится отдельно для быстрого доступа.
 /// Поддерживает логические, статистические и геометрические операции,
 /// работу со строками, столбцами и прямоугольными областями.
 /// Неиспользуемые биты последнего элемента массива всегда обнулены.
 /// Массовые логические операции обрабатывают до 64 ячеек одновременно.
-public final class Matrix2DBit
+@SuppressWarnings({"unused", "SpellCheckingInspection", "GrazieInspection"})
+public final class Matrix2DBit implements Matrix2D
 {
     private final int _width;
+    private final int _height;
     private final int _length;
     private final long[] _cells;
 
@@ -24,6 +26,7 @@ public final class Matrix2DBit
     {
         _length = calculateLength(width, height);
         _width = width;
+        _height = height;
         _cells = new long[calculateWordCount(_length)];
     }
 
@@ -50,6 +53,7 @@ public final class Matrix2DBit
     {
         _length = calculateLength(width, height);
         _width = width;
+        _height = height;
 
         if (cells.length != calculateWordCount(_length))
         {
@@ -66,6 +70,7 @@ public final class Matrix2DBit
     public Matrix2DBit(Matrix2DBit other)
     {
         _width = other._width;
+        _height = other._height;
         _length = other._length;
         _cells = other._cells.clone();
     }
@@ -87,6 +92,7 @@ public final class Matrix2DBit
 
     /// Возвращает ширину матрицы.
     /// @return Количество ячеек по оси X.
+    @Override
     public int width()
     {
         return _width;
@@ -94,13 +100,15 @@ public final class Matrix2DBit
 
     /// Возвращает высоту матрицы.
     /// @return Количество ячеек по оси Y.
+    @Override
     public int height()
     {
-        return _length / _width;
+        return _height;
     }
 
     /// Возвращает размеры матрицы.
     /// @return Вектор размеров матрицы.
+    @Override
     public Vector2Int size()
     {
         return new Vector2Int(_width, height());
@@ -108,6 +116,7 @@ public final class Matrix2DBit
 
     /// Возвращает количество ячеек матрицы.
     /// @return Общее количество битовых ячеек.
+    @Override
     public int length()
     {
         return _length;
@@ -132,6 +141,7 @@ public final class Matrix2DBit
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(int x, int y)
     {
         checkBounds(x, y);
@@ -142,6 +152,7 @@ public final class Matrix2DBit
     /// Преобразует позицию в линейный индекс.
     /// @param position Координаты ячейки.
     /// @return Линейный индекс ячейки.
+    @Override
     public int index(Vector2Int position)
     {
         return index(position.x(), position.y());
@@ -152,6 +163,7 @@ public final class Matrix2DBit
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return Линейный индекс ячейки.
+    @Override
     public int indexUnchecked(int x, int y)
     {
         return y * _width + x;
@@ -160,6 +172,7 @@ public final class Matrix2DBit
     /// Возвращает координату X по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси X.
+    @Override
     public int x(int index)
     {
         checkIndex(index);
@@ -170,6 +183,7 @@ public final class Matrix2DBit
     /// Возвращает координату Y по линейному индексу.
     /// @param index Линейный индекс ячейки.
     /// @return Координата по оси Y.
+    @Override
     public int y(int index)
     {
         checkIndex(index);
@@ -180,6 +194,7 @@ public final class Matrix2DBit
     /// Преобразует линейный индекс в координаты.
     /// @param index Линейный индекс ячейки.
     /// @return Вектор координат ячейки.
+    @Override
     public Vector2Int position(int index)
     {
         checkIndex(index);
@@ -620,6 +635,7 @@ public final class Matrix2DBit
     }
 
     /// Обнуляет все ячейки матрицы.
+    @Override
     public void clear()
     {
         Arrays.fill(_cells, 0L);
@@ -754,11 +770,10 @@ public final class Matrix2DBit
             return;
         }
 
-        var height = height();
 
         var index = x;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             setUnchecked(index, value);
             index += _width;
@@ -782,11 +797,10 @@ public final class Matrix2DBit
     {
         checkColumn(x);
 
-        var height = height();
 
         var index = x;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             toggleUnchecked(index);
             index += _width;
@@ -893,9 +907,8 @@ public final class Matrix2DBit
     /// @param value Значение заполнения.
     public void fillBorder(boolean value)
     {
-        var height = height();
 
-        if (_width <= 2 || height <= 2)
+        if (_width <= 2 || _height <= 2)
         {
             fill(value);
 
@@ -905,7 +918,7 @@ public final class Matrix2DBit
         fillRangeUnchecked(0, _width, value);
         fillRangeUnchecked(_length - _width, _length, value);
 
-        for (var y = 1; y < height - 1; y++)
+        for (var y = 1; y < _height - 1; y++)
         {
             var offset = y * _width;
 
@@ -1009,10 +1022,9 @@ public final class Matrix2DBit
     {
         checkColumn(x);
 
-        var height = height();
-        var result = new long[calculateWordCount(height)];
+        var result = new long[calculateWordCount(_height)];
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             if (getUnchecked(x, y))
             {
@@ -1047,16 +1059,15 @@ public final class Matrix2DBit
     {
         checkColumn(x);
 
-        var height = height();
 
-        if (height > 64)
+        if (_height > 64)
         {
             throw new IllegalStateException("Column exceeds 64 bits");
         }
 
         var result = 0L;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var index = y * _width + x;
             var bit = (_cells[index >>> 6] >>> index) & 1L;
@@ -1091,14 +1102,13 @@ public final class Matrix2DBit
     {
         checkColumn(x);
 
-        var height = height();
 
-        if (height > 64)
+        if (_height > 64)
         {
             throw new IllegalStateException("Column exceeds 64 bits");
         }
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             setUnchecked(x, y, ((mask >>> y) & 1L) != 0);
         }
@@ -1129,11 +1139,10 @@ public final class Matrix2DBit
     {
         checkColumn(x);
 
-        var height = height();
 
-        checkArrayRange(destination.length, offset, height);
+        checkArrayRange(destination.length, offset, _height);
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             destination[offset + y] = getUnchecked(x, y);
         }
@@ -1237,11 +1246,10 @@ public final class Matrix2DBit
     {
         checkColumn(x);
 
-        var height = height();
 
-        checkArrayRange(source.length, offset, height);
+        checkArrayRange(source.length, offset, _height);
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             setUnchecked(x, y, source[offset + y]);
         }
@@ -1308,14 +1316,13 @@ public final class Matrix2DBit
     {
         checkColumn(x);
 
-        var height = height();
 
-        if (values.length != calculateWordCount(height))
+        if (values.length != calculateWordCount(_height))
         {
             throw new IllegalArgumentException("Invalid packed column length");
         }
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var value = (values[y >>> 6] & (1L << (y & 63))) != 0;
 
@@ -1356,9 +1363,8 @@ public final class Matrix2DBit
             return;
         }
 
-        var height = height();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * _width;
 
@@ -1737,10 +1743,9 @@ public final class Matrix2DBit
     {
         checkColumn(x);
 
-        var height = height();
         var result = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var index = y * _width + x;
 
@@ -2308,9 +2313,8 @@ public final class Matrix2DBit
             return;
         }
 
-        var height = height();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             reverseRangeUnchecked(y * _width, _width);
         }
@@ -2319,14 +2323,13 @@ public final class Matrix2DBit
     /// Отражает матрицу по вертикали.
     public void flipVertical()
     {
-        var height = height();
-        var half = height >>> 1;
+        var half = _height >>> 1;
 
         for (var y = 0; y < half; y++)
         {
             swapRangesUnchecked(
                     y * _width,
-                    (height - 1 - y) * _width,
+                    (_height - 1 - y) * _width,
                     _width
             );
         }
@@ -2347,12 +2350,10 @@ public final class Matrix2DBit
     /// Создаёт транспонированную матрицу.
     /// Меняет местами координаты X и Y.
     /// @return Новая транспонированная матрица.
+    @SuppressWarnings("SuspiciousNameCombination")
     public Matrix2DBit transpose()
     {
-        var height = height();
-        var newWidth = height;
-        var newHeight = _width;
-        var result = new Matrix2DBit(newWidth, newHeight);
+        var result = new Matrix2DBit(_height, _width);
 
         for (var i = 0; i < _cells.length; i++)
         {
@@ -2365,7 +2366,7 @@ public final class Matrix2DBit
                 var y = index / _width;
                 var x = index - y * _width;
 
-                result.setUnchecked(x * height + y, true);
+                result.setUnchecked(x * _height + y, true);
 
                 word &= word - 1;
             }
@@ -2398,12 +2399,10 @@ public final class Matrix2DBit
     /// Создаёт матрицу, повёрнутую на 90 градусов против часовой стрелки.
     /// Использует декартову систему координат с осью Y вверх.
     /// @return Новая повёрнутая матрица.
+    @SuppressWarnings("SuspiciousNameCombination")
     public Matrix2DBit rotateLeft()
     {
-        var height = height();
-        var newWidth = height;
-        var newHeight = _width;
-        var result = new Matrix2DBit(newWidth, newHeight);
+        var result = new Matrix2DBit(_height, _width);
 
         for (var i = 0; i < _cells.length; i++)
         {
@@ -2416,11 +2415,7 @@ public final class Matrix2DBit
                 var y = index / _width;
                 var x = index - y * _width;
 
-                result.setUnchecked(
-                        height - 1 - y,
-                        x,
-                        true
-                );
+                result.setUnchecked(x * _height + _height - 1 - y, true);
 
                 word &= word - 1;
             }
@@ -2432,12 +2427,10 @@ public final class Matrix2DBit
     /// Создаёт матрицу, повёрнутую на 90 градусов по часовой стрелке.
     /// Использует декартову систему координат с осью Y вверх.
     /// @return Новая повёрнутая матрица.
+    @SuppressWarnings("SuspiciousNameCombination")
     public Matrix2DBit rotateRight()
     {
-        var height = height();
-        var newWidth = height;
-        var newHeight = _width;
-        var result = new Matrix2DBit(newWidth, newHeight);
+        var result = new Matrix2DBit(_height, _width);
 
         for (var i = 0; i < _cells.length; i++)
         {
@@ -2450,11 +2443,7 @@ public final class Matrix2DBit
                 var y = index / _width;
                 var x = index - y * _width;
 
-                result.setUnchecked(
-                        y,
-                        _width - 1 - x,
-                        true
-                );
+                result.setUnchecked((_width - 1 - x) * _height + y, true);
 
                 word &= word - 1;
             }
@@ -2501,11 +2490,10 @@ public final class Matrix2DBit
     /// @return Новая смещённая матрица.
     public Matrix2DBit shift(int x, int y, boolean defaultValue)
     {
-        var height = height();
-        var result = new Matrix2DBit(_width, height, defaultValue);
+        var result = new Matrix2DBit(_width, _height, defaultValue);
 
         if (x <= -_width || x >= _width
-                || y <= -height || y >= height)
+                || y <= -_height || y >= _height)
         {
             return result;
         }
@@ -2516,7 +2504,7 @@ public final class Matrix2DBit
         var targetY = Math.max(0, y);
 
         var width = _width - Math.abs(x);
-        var copyHeight = height - Math.abs(y);
+        var copyHeight = _height - Math.abs(y);
 
         result.copyRegionUnchecked(
                 this,
@@ -3446,10 +3434,9 @@ public final class Matrix2DBit
     /// @return Независимый двумерный массив boolean.
     public boolean[][] toArray2D()
     {
-        var height = height();
-        var result = new boolean[height][_width];
+        var result = new boolean[_height][_width];
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             copyRow(y, result[y], 0);
         }
@@ -3513,16 +3500,18 @@ public final class Matrix2DBit
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если координаты допустимы.
+    @Override
     public boolean contains(int x, int y)
     {
         return (x | y) >= 0
                 && x < _width
-                && (long)y * _width < _length;
+                && y < _height;
     }
 
     /// Проверяет принадлежность позиции матрице.
     /// @param position Координаты ячейки.
     /// @return true, если позиция допустима.
+    @Override
     public boolean contains(Vector2Int position)
     {
         return contains(position.x(), position.y());
@@ -3531,6 +3520,7 @@ public final class Matrix2DBit
     /// Проверяет допустимость линейного индекса.
     /// @param index Линейный индекс ячейки.
     /// @return true, если индекс допустим.
+    @Override
     public boolean contains(int index)
     {
         return index >= 0 && index < _length;
@@ -3569,15 +3559,15 @@ public final class Matrix2DBit
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если ячейка находится на границе.
+    @Override
     public boolean isBorder(int x, int y)
     {
-        var height = height();
 
         return (x | y) >= 0
                 && x < _width
-                && y < height
+                && y < _height
                 && (x == 0 || x == _width - 1
-                || y == 0 || y == height - 1);
+                || y == 0 || y == _height - 1);
     }
 
     /// Проверяет принадлежность ячейки внешней границе.
@@ -3592,6 +3582,7 @@ public final class Matrix2DBit
     /// @param x Координата по оси X.
     /// @param y Координата по оси Y.
     /// @return true, если ячейка находится в углу.
+    @Override
     public boolean isCorner(int x, int y)
     {
         return (x == 0 || x == _width - 1)
@@ -3617,6 +3608,7 @@ public final class Matrix2DBit
 
     /// Проверяет равенство ширины и высоты матрицы.
     /// @return true, если матрица квадратная.
+    @Override
     public boolean isSquare()
     {
         return _width == height();
@@ -3633,6 +3625,7 @@ public final class Matrix2DBit
 
     /// Проверяет отсутствие установленных битов.
     /// @return true, если все ячейки равны false.
+    @Override
     public boolean isZero()
     {
         for (var word : _cells)
@@ -3709,9 +3702,8 @@ public final class Matrix2DBit
     {
         checkColumn(x);
 
-        var height = height();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             if (!getUnchecked(x, y))
             {
@@ -3729,9 +3721,8 @@ public final class Matrix2DBit
     {
         checkColumn(x);
 
-        var height = height();
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             if (getUnchecked(x, y))
             {
@@ -3746,10 +3737,9 @@ public final class Matrix2DBit
     /// @return true, если противоположные ячейки строк совпадают.
     public boolean isSymmetricX()
     {
-        var height = height();
         var half = _width >>> 1;
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             var offset = y * _width;
             var processed = 0;
@@ -3784,13 +3774,12 @@ public final class Matrix2DBit
     /// @return true, если противоположные строки совпадают.
     public boolean isSymmetricY()
     {
-        var height = height();
-        var half = height >>> 1;
+        var half = _height >>> 1;
 
         for (var y = 0; y < half; y++)
         {
             var first = y * _width;
-            var second = (height - 1 - y) * _width;
+            var second = (_height - 1 - y) * _width;
 
             if (!rangesEqualUnchecked(first, second, _width))
             {
@@ -3843,7 +3832,7 @@ public final class Matrix2DBit
         {
             for (var x = y + 1; x < _width; x++)
             {
-                if (getUnchecked(x, y) != getUnchecked(y, x))
+                if (getUnchecked(y * _width + x) != getUnchecked(x * _width + y))
                 {
                     return false;
                 }
@@ -4266,7 +4255,7 @@ public final class Matrix2DBit
     /// @param y Координата строки.
     private void checkRow(int y)
     {
-        if (y < 0 || (long)y * _width >= _length)
+        if (y < 0 || y >= _height)
         {
             throw new IndexOutOfBoundsException("Invalid row");
         }
@@ -4398,16 +4387,15 @@ public final class Matrix2DBit
     @Override
     public String toString()
     {
-        var height = height();
         var builder = new StringBuilder();
 
         builder.append("Matrix2DBit[")
                 .append(_width)
                 .append('x')
-                .append(height)
+                .append(_height)
                 .append(']');
 
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < _height; y++)
         {
             builder.append('\n').append('[');
 
