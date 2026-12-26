@@ -1,6 +1,7 @@
 package dev.livingvillages;
 
-import dev.livingvillages.client.ArmPose;
+import dev.livingvillages.client.render.ArmPose;
+import dev.livingvillages.construction.HouseSign;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.npc.VillagerModel;

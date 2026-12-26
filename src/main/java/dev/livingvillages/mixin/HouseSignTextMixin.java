@@ -1,6 +1,6 @@
 package dev.livingvillages.mixin;
 
-import dev.livingvillages.client.HouseSignLanguage;
+import dev.livingvillages.client.house.HouseSignLanguage;
 import java.util.function.Function;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Просит клиент заново подготовить строки таблички дома после смены языка. */
+/// Просит клиент заново подготовить строки таблички дома после смены языка.
 @Mixin(SignText.class)
 abstract class HouseSignTextMixin {
     @Shadow private FormattedCharSequence[] renderMessages;

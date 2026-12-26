@@ -2,6 +2,11 @@ package dev.livingvillages.math.geometry.bounds;
 
 import java.util.List;
 
+/// Результат пересечения областей, содержащий источники, их индексы и общую область.
+/// @param <T> Тип области.
+/// @param bounds Исходные области в порядке входных данных.
+/// @param indices Индексы исходных областей.
+/// @param intersection Общая область пересечения.
 public record BoundsHit<T>(
         List<T> bounds,
         List<Integer> indices,

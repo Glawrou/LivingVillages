@@ -1,6 +1,6 @@
 package dev.livingvillages.mixin;
 
-import dev.livingvillages.client.HouseSignLanguage;
+import dev.livingvillages.client.house.HouseSignLanguage;
 import net.minecraft.client.renderer.blockentity.AbstractSignRenderer;
 import net.minecraft.client.renderer.blockentity.state.SignRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Подготавливает для клиента обе стороны старой подвесной таблички дома. */
+/// Подготавливает для клиента обе стороны старой подвесной таблички дома.
 @Mixin(AbstractSignRenderer.class)
 abstract class HouseSignRendererMixin {
     @Inject(method = "extractRenderState(Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/client/renderer/blockentity/state/SignRenderState;FLnet/minecraft/world/phys/Vec3;Lnet/minecraft/client/renderer/feature/ModelFeatureRenderer$CrumblingOverlay;)V",

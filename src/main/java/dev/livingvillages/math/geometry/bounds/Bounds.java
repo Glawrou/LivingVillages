@@ -1,11 +1,11 @@
 package dev.livingvillages.math.geometry.bounds;
 
 import dev.livingvillages.math.vector.Vector;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+/// Контракт неизменяемой ограничивающей области с включённым минимумом и исключённым максимумом.
 public interface Bounds<T extends Bounds<T, V>, V extends Vector<V>>
 {
     // region Properties

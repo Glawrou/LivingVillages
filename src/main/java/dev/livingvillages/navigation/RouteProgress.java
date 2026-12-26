@@ -5,35 +5,42 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.pathfinder.Path;
 
-/** Запоминает выбранную точку подхода и лучший результат, чтобы отличать обход от хождения по кругу. */
+/// Запоминает выбранную точку подхода и лучший результат, чтобы отличать обход от хождения по кругу.
 public final class RouteProgress {
     private static final int STALL_TICKS = 50;
     private static final int RETRY_TICKS = 120;
     private final CompoundTag state;
     private final long now;
 
-    /** Использует переданное состояние маршрута и текущий игровой тик. */
+    /// Использует переданное состояние маршрута и текущий игровой тик.
+    /// @param state Изменяемое состояние подхода.
+    /// @param now Текущее время мира в игровых тактах.
     public RouteProgress(CompoundTag state, long now) {
         this.state = state;
         this.now = now;
     }
 
-    /** Возвращает выбранную позицию подхода или null. */
+    /// Возвращает выбранную позицию подхода или null.
+    /// @return Позиция подхода или null, если она ещё не выбрана.
     public BlockPos target() {
         return state.contains("stand") ? BlockPos.of(state.getLongOr("stand", 0)) : null;
     }
 
-    /** Проверяет, действует ли задержка после недавней неудачи. */
+    /// Проверяет, действует ли задержка после недавней неудачи.
+    /// @return true, пока действует задержка после неудачной попытки.
     public boolean hasFailures() {
         return now < state.getLongOr("retry", 0);
     }
 
-    /** Проверяет срок задержки для указанной позиции. */
+    /// Проверяет срок задержки для указанной позиции.
+    /// @param pos Проверяемая позиция в блоках мира.
+    /// @return true, если к позиции пока не следует прокладывать путь.
     public boolean coolingDown(BlockPos pos) {
         return now < state.getLongOr(Long.toString(pos.asLong()), 0);
     }
 
-    /** Запоминает позицию и сбрасывает прогресс для новой цели. */
+    /// Запоминает позицию и сбрасывает прогресс для новой цели.
+    /// @param pos Новая позиция подхода.
     public void select(BlockPos pos) {
         if (pos.equals(target())) return;
         state.putLong("stand", pos.asLong());
@@ -42,7 +49,10 @@ public final class RouteProgress {
         state.remove("remaining");
     }
 
-    /** Проверяет прогресс жителя по пути, который может отсутствовать. Откладывает цель при остановке. */
+    /// Проверяет прогресс жителя по пути, который может отсутствовать. Откладывает цель при остановке.
+    /// @param worker Житель, который движется к цели.
+    /// @param path Текущий путь или null.
+    /// @return true, если движение остановилось и цель отложена.
     public boolean stalled(Villager worker, Path path) {
         var goal = target();
         if (goal == null) return false;

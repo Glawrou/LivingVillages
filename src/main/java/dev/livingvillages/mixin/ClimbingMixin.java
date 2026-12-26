@@ -1,6 +1,6 @@
 package dev.livingvillages.mixin;
 
-import dev.livingvillages.Worker;
+import dev.livingvillages.resident.Worker;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Разрешает наземной навигации работника проходить узлы пути на лестнице. */
+/// Разрешает наземной навигации работника проходить узлы пути на лестнице.
 @Mixin(GroundPathNavigation.class)
 abstract class ClimbingMixin extends PathNavigation {
     protected ClimbingMixin(Mob mob, Level level) { super(mob, level); }

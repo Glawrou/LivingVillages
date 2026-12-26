@@ -1,11 +1,18 @@
 package dev.livingvillages.math.vector;
 
+/// Двумерный вектор с вещественными одинарной точности компонентами.
+/// @param x Компонент по оси X.
+/// @param y Компонент по оси Y.
 public record Vector2Float(float x, float y) implements Vector2<Vector2Float>
 {
+    /// Вектор с нулевыми компонентами.
     public static final Vector2Float ZERO = new Vector2Float(0f, 0f);
+    /// Вектор с единичными компонентами.
     public static final Vector2Float ONE = new Vector2Float(1f, 1f);
 
+    /// Единичный вектор вдоль оси X.
     public static final Vector2Float UNIT_X = new Vector2Float(1f, 0f);
+    /// Единичный вектор вдоль оси Y.
     public static final Vector2Float UNIT_Y = new Vector2Float(0f, 1f);
 
     private static final double _diagonalFactor = Math.sqrt(2.0) - 1.0;

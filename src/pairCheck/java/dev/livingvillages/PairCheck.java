@@ -1,6 +1,12 @@
 package dev.livingvillages;
 
-import dev.livingvillages.client.ArmPose;
+import dev.livingvillages.client.render.ArmPose;
+import dev.livingvillages.construction.HouseSign;
+import dev.livingvillages.resident.WorkDisplay;
+import dev.livingvillages.resident.Worker;
+import dev.livingvillages.resident.routine.Routine;
+import java.net.InetAddress;
+import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -29,9 +35,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-
-import java.net.InetAddress;
-import java.util.UUID;
 
 @EventBusSubscriber(modid = "livingvillages", value = Dist.CLIENT)
 final class PairCheck {

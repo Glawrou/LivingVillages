@@ -1,7 +1,7 @@
 package dev.livingvillages.mixin;
 
-import dev.livingvillages.Worker;
-import dev.livingvillages.CreeperAvoidance;
+import dev.livingvillages.resident.Worker;
+import dev.livingvillages.resident.safety.CreeperAvoidance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Закрывает стройки для посторонних жителей и уточняет доступные шаги работников. */
+/// Закрывает стройки для посторонних жителей и уточняет доступные шаги работников.
 @Mixin(WalkNodeEvaluator.class)
 abstract class WorkerPathMixin extends NodeEvaluator {
     @Unique
@@ -55,7 +55,7 @@ abstract class WorkerPathMixin extends NodeEvaluator {
         int count = result.getReturnValue();
         var pos = current.asBlockPos();
         if (!Worker.matches(v)) {
-            result.setReturnValue(dev.livingvillages.ConstructionSite.filter(v, level, pos, neighbors, count));
+            result.setReturnValue(dev.livingvillages.construction.ConstructionSite.filter(v, level, pos, neighbors, count));
             return;
         }
         if (livingvillages$ladderSpace(level, pos)) {
@@ -73,6 +73,6 @@ abstract class WorkerPathMixin extends NodeEvaluator {
             var node = neighbors[i];
             if (node.costMalus >= 0) node.costMalus = Math.max(node.costMalus, Worker.walkingCost(level, node));
         }
-        result.setReturnValue(dev.livingvillages.ConstructionSite.filter(v, level, pos, neighbors, count));
+        result.setReturnValue(dev.livingvillages.construction.ConstructionSite.filter(v, level, pos, neighbors, count));
     }
 }

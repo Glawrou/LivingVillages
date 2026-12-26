@@ -1,14 +1,18 @@
 package dev.livingvillages.math.geometry.bounds;
 
 import dev.livingvillages.math.vector.Vector2Int;
-import dev.livingvillages.math.vector.Vector3Int;
 import dev.livingvillages.math.vector.Vector3Double;
+import dev.livingvillages.math.vector.Vector3Int;
 
+/// Целочисленный параллелепипед с включённым минимумом и исключённым максимумом.
+/// @param min Минимальная точка по трём осям включительно.
+/// @param max Максимальная точка по трём осям исключительно.
 public record Bounds3Int(
         Vector3Int min,
         Vector3Int max)
         implements Bounds<Bounds3Int, Vector3Int>
 {
+    /// Пустая область в начале координат.
     public static final Bounds3Int EMPTY =
             new Bounds3Int(Vector3Int.ZERO, Vector3Int.ZERO);
 
@@ -147,6 +151,32 @@ public record Bounds3Int(
         return Math.multiplyExact(
                 Math.multiplyExact((long) width(), height()),
                 depth()
+        );
+    }
+
+    /// Возвращает клетку по линейному индексу, где быстрее всего меняется X, затем Z и затем Y.
+    /// @param index Индекс клетки от нуля.
+    /// @param descendingY true для обхода горизонтальных слоёв от верхнего к нижнему.
+    /// @return Целочисленные координаты клетки внутри области.
+    /// @throws IndexOutOfBoundsException Если индекс отрицателен или клетка не входит в область.
+    /// @throws ArithmeticException Если размер по одной из осей превышает диапазон int.
+    public Vector3Int cellAt(long index, boolean descendingY)
+    {
+        if (index < 0 || isEmpty())
+        {
+            throw new IndexOutOfBoundsException(Long.toString(index));
+        }
+        int width = width();
+        long layer = (long) width * depth();
+        long yOffset = index / layer;
+        if (yOffset >= height())
+        {
+            throw new IndexOutOfBoundsException(Long.toString(index));
+        }
+        return new Vector3Int(
+                min.x() + (int) (index % width),
+                descendingY ? max.y() - 1 - (int) yOffset : min.y() + (int) yOffset,
+                min.z() + (int) (index % layer / width)
         );
     }
 

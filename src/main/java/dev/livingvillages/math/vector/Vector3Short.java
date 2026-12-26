@@ -1,12 +1,21 @@
 package dev.livingvillages.math.vector;
 
+/// Трёхмерный вектор с короткими целочисленными компонентами.
+/// @param x Компонент по оси X.
+/// @param y Компонент по оси Y.
+/// @param z Компонент по оси Z.
 public record Vector3Short(short x, short y, short z) implements Vector3<Vector3Short, Vector2Short>
 {
+    /// Вектор с нулевыми компонентами.
     public static final Vector3Short ZERO = new Vector3Short(0, 0, 0);
+    /// Вектор с единичными компонентами.
     public static final Vector3Short ONE = new Vector3Short(1, 1, 1);
 
+    /// Единичный вектор вдоль оси X.
     public static final Vector3Short UNIT_X = new Vector3Short(1, 0, 0);
+    /// Единичный вектор вдоль оси Y.
     public static final Vector3Short UNIT_Y = new Vector3Short(0, 1, 0);
+    /// Единичный вектор вдоль оси Z.
     public static final Vector3Short UNIT_Z = new Vector3Short(0, 0, 1);
 
     private static final double _faceDiagonalFactor = Math.sqrt(2.0) - 1.0;

@@ -1,12 +1,21 @@
 package dev.livingvillages.math.vector;
 
+/// Трёхмерный вектор с вещественными двойной точности компонентами.
+/// @param x Компонент по оси X.
+/// @param y Компонент по оси Y.
+/// @param z Компонент по оси Z.
 public record Vector3Double(double x, double y, double z) implements Vector3<Vector3Double, Vector2Double>
 {
+    /// Вектор с нулевыми компонентами.
     public static final Vector3Double ZERO = new Vector3Double(0, 0, 0);
+    /// Вектор с единичными компонентами.
     public static final Vector3Double ONE = new Vector3Double(1, 1, 1);
 
+    /// Единичный вектор вдоль оси X.
     public static final Vector3Double UNIT_X = new Vector3Double(1, 0, 0);
+    /// Единичный вектор вдоль оси Y.
     public static final Vector3Double UNIT_Y = new Vector3Double(0, 1, 0);
+    /// Единичный вектор вдоль оси Z.
     public static final Vector3Double UNIT_Z = new Vector3Double(0, 0, 1);
 
     private static final double _faceDiagonalFactor = Math.sqrt(2.0) - 1.0;

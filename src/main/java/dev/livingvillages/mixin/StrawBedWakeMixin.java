@@ -1,7 +1,7 @@
 package dev.livingvillages.mixin;
 
 import com.llamalad7.mixinextras.injector.WrapWithCondition;
-import dev.livingvillages.Worker;
+import dev.livingvillages.resident.Worker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.villager.Villager;

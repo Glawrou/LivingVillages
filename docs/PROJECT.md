@@ -1,30 +1,35 @@
 # Living Villages source map
 
-Java sources live in [dev.livingvillages](../src/main/java/dev/livingvillages). Use Serena MCP for symbol lookups. [build.gradle](../build.gradle) sets the mod version, JDK 25 and NeoForge 26.3.0.88 targets, and run tasks. The game target is Minecraft 26.3.
+Java sources live under [dev.livingvillages](../src/main/java/dev/livingvillages). `LivingVillages` registers mod content and events. [build.gradle](../build.gradle) sets Minecraft 26.3, NeoForge 26.3.0.88 and Java 25.
 
-| Area | Entry points |
+| Package | Responsibility and entry points |
 | --- | --- |
-| Registration, recruitment and server tick | LivingVillages, Workstations, mixin/VillagerMixin, Worker, Workplace, TradeHousing |
-| Shared worker state and visuals | Activity, WorkAction, BlockRemoval, BlockPlacement, WorkDisplay, ResidentPresentation, WalkingReport, mixin/VillagerModelMixin |
-| Client screens and rendering | [client](../src/main/java/dev/livingvillages/client) contains DebugOverlay, VillageOverlay, DensityMap, HouseScreen, HouseSignLanguage, WorkerRendering, ArmPose and ArmbandLayer. |
-| Daily life | Schedule, Routine, Stroll, GroundItems, Resting, mixin/SleepCollisionMixin, Needs, Safety, FireWatch, FireResponse. Worker and TradeResident share work shifts, night rest and recovery. Archer has a guard schedule. |
-| Explicit resident commands | ResidentActions, ResidentOrders, ResidentTask, ResidentMovement, ResidentCombat, ResidentGestures, ResidentWork, ResidentTerrain |
-| Village reputation | VillageReputation, VillageReputationCommand, Villages. ResidentVoiceContext carries the current resident's village rating into a model request. |
-| Resident voice interactions | ResidentVoiceConfig, ResidentVoiceTarget, ResidentGaze, ResidentVoicePackets, ResidentVoiceConversations, ResidentVoiceActions, ResidentVoiceCommand and ResidentVoiceOrders, ResidentVoiceDebug, ResidentModelProcess, ResidentFunctionGemma, client/ResidentVoiceScreen, client/ResidentVoiceClient, client/ResidentAudioInput, client/ResidentMicrophone, client/LocalWhisper |
-| Resident diagnostics | ResidentDiagnosticsConfig, ResidentDiagnostics, WorldDiagnosticLog. Worker, resident orders and village records supply gameplay events. ResidentVoicePackets carries client speech diagnostic states to the world log. |
-| Land and short-range movement | Access, DryRoute, navigation/RouteProgress, navigation/RouteCooldown, SiteSurvey, PlotClearing, SiteTrees, ForestrySite, BenchMove, HomeEntry, Territory, PlotLayout, Groundwork, DirtGathering, SiteClearance |
-| Walking preferences and climbing | WalkingMap (per-dimension SavedData `livingvillages:walking_map`), HousePassage, Plots, Territory, mixin/WorkerPathMixin, mixin/ClimbingMixin, mixin/TerrainChangeMixin |
-| Forestry | Forestry, TreeSearch, TreeApproach, LeafPassage, TreeSurvey, LeafHarvest, Wood, Seedlings |
-| Stock, visits and tools | Stock, PersonalStorage, VillageStock, SupplyRun, SupplyVisits, Workshop, Production, LumberjackProduction, Recipe, Equipment |
-| Houses | Blueprint, HouseSites, HouseSign, HouseReport, Construction, Roadwork, Upgrade, Rebuild, TemporaryStorage |
-| Miner and wheat farmer homes | TradePlots, TradeOrders, TradeHousing, TradeHouseWork, TradeCargo, OrderSupplies |
-| Road planning and long trips | RoadPlanner finds 3 × 3 corridors. VillageRoads indexes and saves them. [navigation](../src/main/java/dev/livingvillages/navigation) contains RoadRoutes, which finds connections. VillageTravel follows them before local navigation takes over. client/VillageOverlay shows the plan. |
-| Miner work | Trade, TradeResident, Quarry, MinerWorkshop, MinerStock |
-| Wheat farmer work | Trade, TradeResident, WheatFields, WheatField, WheatFence, WheatWorkshop |
-| Village registry and saves | Plots saves villages, plots, roads and work claims per dimension under `livingvillages:plots`. Villages and TradePlots manage village and trade records. Worker state is stored with the villager. |
-| Background work | CatchUp, Economy |
-| Development fixtures | WorkerTests, Scenarios and `*Test` in the main Java package. Opt-in client checks live in [src/clientCheck](../src/clientCheck) and [src/pairCheck](../src/pairCheck). |
+| [resident](../src/main/java/dev/livingvillages/resident) | Worker state, lumberjack AI, workplace selection, background simulation and presentation. Start with `Worker`, `Workplace`, `CatchUp` and `ResidentPresentation`. |
+| [resident.action](../src/main/java/dev/livingvillages/resident/action) | Shared resident commands. `ResidentActions` checks actions and `ResidentOrders` runs orders over multiple ticks. |
+| [resident.routine](../src/main/java/dev/livingvillages/resident/routine) | Work shifts, rest, food and free time. `Routine`, `Schedule` and `Resting` serve more than one profession. |
+| [resident.safety](../src/main/java/dev/livingvillages/resident/safety) | Immediate danger response and combat movement. Start with `Safety` or `FireWatch`. |
+| [resident.guard](../src/main/java/dev/livingvillages/resident/guard) | Archer recruitment, equipment, patrols and guard posts. Start with `Archer` and `GuardRoster`. |
+| [resident.voice](../src/main/java/dev/livingvillages/resident/voice) | Server-side voice conversations, targeting, model requests and packet handlers. Start with `ResidentVoiceConversations` and `ResidentVoicePackets`. |
+| [diagnostics](../src/main/java/dev/livingvillages/diagnostics) | Resident and world event logs, with per-world settings. Start with `ResidentDiagnostics`. |
+| [navigation](../src/main/java/dev/livingvillages/navigation) | Local navigation, door traffic and walking preferences. Start with `Access`, `DryRoute` and `WalkingMap`. |
+| [navigation.road](../src/main/java/dev/livingvillages/navigation/road) | `RoadPlanner` builds corridors from `RoadTerrain`. `VillageRoads` maintains the network, `RoadRoutes` finds routes within it and `VillageTravel` follows them. |
+| [site](../src/main/java/dev/livingvillages/site) | Land selection, survey, grading and clearing. Start with `SiteSurvey`, `Groundwork`, `PlotLayout` and `TerrainSurface`. |
+| [construction](../src/main/java/dev/livingvillages/construction) | Building templates, construction, repairs, upgrades and home entry. Start with `Blueprint`, `Construction` and `TradeHouseWork`. |
+| [forestry](../src/main/java/dev/livingvillages/forestry) | Trees, harvesting and planting. Start with `Forestry`, `TreeSearch` and `Seedlings`. |
+| [stock](../src/main/java/dev/livingvillages/stock) | Inventories, recipes, equipment, crafting and supply visits. Start with `Stock`, `Workshop`, `SupplyVisits` and `VillageStock`. |
+| [trade](../src/main/java/dev/livingvillages/trade) | Miner and wheat farmer recruitment, orders and work. `TradeResident` dispatches to `Quarry` and `WheatFields`. |
+| [village](../src/main/java/dev/livingvillages/village) | Villages, land claims and saved records. `Plots` stores village and road data by dimension as `livingvillages:plots`. `WalkingMap` in `navigation` separately stores `livingvillages:walking_map`. |
+| [workstation](../src/main/java/dev/livingvillages/workstation) | Wooden workstation blocks and recognition of workstations from earlier saves. |
+| [math](Math.md) | Reusable geometry, matrices, graph search and terrain calculation. Game code supplies block data and uses the calculated results. |
+| [client.house](../src/main/java/dev/livingvillages/client/house) | House screen and localized sign text. |
+| [client.overlay](../src/main/java/dev/livingvillages/client/overlay) | Village, density and pathfinding overlays. |
+| [client.render](../src/main/java/dev/livingvillages/client/render) | Resident models, arm poses and armbands. |
+| [client.voice](../src/main/java/dev/livingvillages/client/voice) | Voice settings screen, audio capture, transcription and client packets. |
+| [mixin](../src/main/java/dev/livingvillages/mixin) | Hooks into Minecraft residents, navigation, rendering and world updates. |
+| [gametest](../src/main/java/dev/livingvillages/gametest) | Server fixtures. `Scenarios` registers runs and `WorkerTests` exercises the main behavior. Opt-in client fixtures live in [clientCheck](../src/clientCheck) and [pairCheck](../src/pairCheck). |
 
-[Resources](../src/main/resources) contain the mixin config, NeoForge metadata, client assets and data files. `assets/livingvillages` contains translations, models and textures. `data/livingvillages` contains recipes and structures. `data/minecraft` contains vanilla tag additions. [Tools](../tools) contains the importer, skin generators and two-client check script. See [blueprints](BLUEPRINTS.md) for import and [checks](TESTING.md) for verification.
+[Resources](../src/main/resources) contain client assets, data, NeoForge metadata and mixin registration. [Tools](../tools) contain the importer, skin generators and the two-client check script. See [blueprints](BLUEPRINTS.md) for template imports and [checks](TESTING.md) for verification.
+
+Use Serena for Java symbol lookups and Graphify for relationships between classes. Run `graphify extract . --code-only` from the repository root to rebuild the local graph after changing packages or dependencies.
 
 Run `.\gradlew.bat --offline jar` with cached dependencies to build the versioned JAR under `build/libs/`. Gradle uses `run/` for local worlds and logs.

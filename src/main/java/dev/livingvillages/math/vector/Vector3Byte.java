@@ -1,12 +1,21 @@
 package dev.livingvillages.math.vector;
 
+/// Трёхмерный вектор с байтовыми компонентами.
+/// @param x Компонент по оси X.
+/// @param y Компонент по оси Y.
+/// @param z Компонент по оси Z.
 public record Vector3Byte(byte x, byte y, byte z) implements Vector3<Vector3Byte, Vector2Byte>
 {
+    /// Вектор с нулевыми компонентами.
     public static final Vector3Byte ZERO = new Vector3Byte(0, 0, 0);
+    /// Вектор с единичными компонентами.
     public static final Vector3Byte ONE = new Vector3Byte(1, 1, 1);
 
+    /// Единичный вектор вдоль оси X.
     public static final Vector3Byte UNIT_X = new Vector3Byte(1, 0, 0);
+    /// Единичный вектор вдоль оси Y.
     public static final Vector3Byte UNIT_Y = new Vector3Byte(0, 1, 0);
+    /// Единичный вектор вдоль оси Z.
     public static final Vector3Byte UNIT_Z = new Vector3Byte(0, 0, 1);
 
     private static final double _faceDiagonalFactor = Math.sqrt(2.0) - 1.0;

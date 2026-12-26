@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-26
+
+- Set up local Serena and Graphify MCP servers for Living Villages in Codex.
+- Group Java classes by responsibility. Share graph search, height grids, matrix storage and square spirals across roads, house navigation and site surveys.
+- Reuse bounded graph search for storage and tree work, and use Math bounds for terrain orders. Complete the Markdown Javadoc for Java declarations.
+- Prepare 0.4.0-rc.14. Use the miner's actual front door for movement and road planning. Recognize ground floors in trade homes and clear grass and ferns from occupied home plots, fields, and quarries.
+
 ## 2026-12-23
 
 - Prepare 0.4.0-rc.13. Improve voice capture and keep spoken commands in the original language. Listen from three blocks away, resume work after ten seconds of silence, and ignore players while asleep. Check chest ownership before showing labels and distinguish missing materials from stuck work.

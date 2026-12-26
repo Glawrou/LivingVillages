@@ -1,13 +1,17 @@
 package dev.livingvillages.math.geometry.bounds;
 
-import dev.livingvillages.math.vector.Vector2Int;
 import dev.livingvillages.math.vector.Vector2Double;
+import dev.livingvillages.math.vector.Vector2Int;
 
+/// Целочисленная прямоугольная область с включённым минимумом и исключённым максимумом.
+/// @param min Минимальная точка по обеим осям включительно.
+/// @param max Максимальная точка по обеим осям исключительно.
 public record Bounds2Int(
         Vector2Int min,
         Vector2Int max)
         implements Bounds<Bounds2Int, Vector2Int>
 {
+    /// Пустая область в начале координат.
     public static final Bounds2Int EMPTY =
             new Bounds2Int(Vector2Int.ZERO, Vector2Int.ZERO);
 

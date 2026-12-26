@@ -1,7 +1,6 @@
 package dev.livingvillages.mixin;
 
-import dev.livingvillages.Worker;
-
+import dev.livingvillages.resident.Worker;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -21,7 +20,7 @@ abstract class VillagerMixin {
         if (Worker.handles(worker, level)) {
             ci.cancel();
             Worker.tick(worker, level);
-        } else if (dev.livingvillages.ConstructionSite.leave(worker, level, null)) {
+        } else if (dev.livingvillages.construction.ConstructionSite.leave(worker, level, null)) {
             ci.cancel();
         }
     }

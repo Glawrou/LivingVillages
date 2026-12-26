@@ -1,6 +1,6 @@
 package dev.livingvillages.mixin;
 
-import dev.livingvillages.Worker;
+import dev.livingvillages.resident.Worker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Уведомляет кеш о реальной замене блока игроком, жителем или самим миром. */
+/// Уведомляет кеш о реальной замене блока игроком, жителем или самим миром.
 @Mixin(LevelChunk.class)
 abstract class TerrainChangeMixin {
     @Inject(method = "setBlockState", at = @At("RETURN"))
